@@ -35,7 +35,9 @@
   const screenEl = document.getElementById('screen');
   let K = 1;
   function fit() {
-    K = Math.max(1, Math.floor(Math.min(innerWidth / W, innerHeight / H)));
+    const dpr = window.devicePixelRatio || 1;
+    const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, innerHeight * dpr / H))); // 기기 픽셀 정수배
+    K = dev / dpr;
     canvas.style.width = W * K + 'px';
     canvas.style.height = H * K + 'px';
     wrap.style.width = W * K + 'px';
@@ -61,7 +63,7 @@
   const DOOR_HALF = C.dungeon.door_width / 2;
   // 인터페이스는 위쪽 얇은 띠 하나로 줄이고, 방은 남은 화면에 맞춰 확대해서 그린다(게임 속 좌표는 그대로)
   const HUD_H = 18;
-  const VIEW = { z: Math.min((W - 4) / RW, (H - HUD_H) / RH), cx: W / 2, cy: HUD_H + (H - HUD_H) / 2 };
+  const VIEW = { z: Math.max(1, Math.floor(Math.min(W / RW, (H - HUD_H) / RH + 0.3))), cx: W / 2, cy: HUD_H + Math.round((H - HUD_H) / 2) };
   function beginWorldView() {
     ctx.save();
     ctx.imageSmoothingEnabled = false; // 확대할 때 도트가 번지지 않게(번지면 움직일 때 가장자리가 어른거림)
@@ -73,6 +75,14 @@
   // ---------- 스프라이트 (없으면 플레이스홀더) ----------
   const spriteCache = {};
   for (const pt of D.partners) if (pt.avatar) setTimeout(() => sprite(pt.avatar), 0); // 주인공 그림 미리 읽기
+  // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
+  const UI_IMG = { title: 'assets/ui/title_bg.png', hub: 'assets/ui/hub_bg.png', mug: 'assets/ui/mugshot.png' };
+  setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
+  function drawBg(key, dim) {
+    const img = sprite(UI_IMG[key]);
+    if (img) ctx.drawImage(img, 0, 0, W, H); else { ctx.fillStyle = '#0c0a09'; ctx.fillRect(0, 0, W, H); }
+    if (dim) { ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(0, 0, W, H); }
+  }
   function sprite(path) {
     if (!path) return null;
     let s = spriteCache[path];
@@ -2451,6 +2461,13 @@
 
   // 거점 배경: 바다 위 작은 섬 (코드로 그린 임시 그림)
   function drawIsland(focusX) {
+    // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
+    drawBg('hub', 0.35);
+    drawBody(Math.round(focusX), 236, 96, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
+    D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
+      drawBody(Math.round(focusX) - 60 + i * 18, 236, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
+    });
+    return;
     ctx.fillStyle = '#16324f'; ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = '#1e4468';
     for (let y = 8; y < H; y += 14) for (let x = (y * 7) % 24; x < W; x += 24) {
@@ -2507,8 +2524,9 @@
     infoEl.innerHTML = ''; infoEl._last = null;
     panelEl.style.display = 'none';
     if (mode === 'title') {
-      drawIsland(W / 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
+      drawBg('title');
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 176, W, H - 176);
+      drawBody(70, 262 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 96, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       screenShow('title', `<div class="logo">땍꾸의 여정</div><div class="dim">웹툰 작가 땍꾸의 마감 로그라이트</div>
         <div class="foot blink">Enter 또는 Space</div>`);
       if (menuKeys().ok) goHub();
@@ -2524,8 +2542,11 @@
         else renderEnding();
       }
     } else if (mode === 'result') {
-      drawIsland(W / 2);
-      ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H);
+      drawBg('title', 0.55);
+      if (result && (result.how === 'dead' || result.late)) {
+        const mug = sprite(UI_IMG.mug);
+        if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(22, 46, 124, 116); ctx.drawImage(mug, 24, 48); }
+      } else drawBody(84, 200, 96, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       if (menuKeys().ok) goHub();
     }
   }

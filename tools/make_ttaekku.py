@@ -9,16 +9,16 @@ import os
 
 S = 32
 PAL = {
-    'ear': (226, 98, 56), 'ear_d': (184, 72, 40), 'ear_in': (246, 214, 166),
+    'ear': (236, 112, 48), 'ear_d': (190, 78, 34), 'ear_in': (250, 224, 180),
     'hair': (52, 50, 54), 'hair_l': (78, 76, 82),
     'skin': (236, 184, 150), 'skin_d': (206, 150, 118), 'blush': (232, 138, 130),
     'glass': (24, 20, 22), 'lens': (214, 228, 236), 'eye': (40, 30, 30),
     'stache': (92, 64, 50),
-    'hood': (170, 172, 178), 'hood_d': (128, 130, 138),
-    'vest': (134, 74, 48), 'vest_d': (98, 52, 34), 'vest_dot': (214, 150, 96), 'zip': (226, 214, 196),
-    'pants': (120, 70, 74), 'pants_a': (196, 110, 140), 'pants_b': (70, 52, 46),
+    'hood': (58, 56, 62), 'hood_d': (34, 32, 38),
+    'vest': (200, 30, 40), 'vest_d': (140, 18, 28), 'vest_dot': (236, 96, 96), 'zip': (245, 245, 244),
+    'pants': (72, 66, 74), 'pants_a': (110, 100, 112), 'pants_b': (44, 40, 46),
     'shoe': (36, 34, 40),
-    'line': (32, 22, 26),
+    'line': (12, 10, 10),
 }
 
 
@@ -168,8 +168,7 @@ def draw(k):
                 if y + 0.5 < hairline or (behind and y < 15):
                     cv.put(x, y, 'hair')
         # 머리 결
-        for x in range(int(hx - 5), int(hx + 5), 3):
-            cv.put(x, 5, 'hair_l')
+        pass  # 머리 결 점은 32px에서 지저분해 보여 뺐다
     else:
         cv.ellipse(hx, hy, 7.2, 6.6, 'hair', 'hair_l', 1)
         if k == 3:   # 뒤옆: 오른쪽 귀 · 볼이 살짝
@@ -223,8 +222,23 @@ def draw(k):
         for y in range(4, 8):
             cv.put(hx + 1 - (y - 4) * 0.3, y + 1, 'ear_d')
 
+    cleanup(cv)
     cv.outline()
     return cv.im
+
+
+def cleanup(cv):
+    src = cv.im.copy().load()
+    for y in range(1, S - 1):
+        for x in range(1, S - 1):
+            c = src[x, y]
+            if not c[3]:
+                continue
+            nb = [src[x + 1, y], src[x - 1, y], src[x, y + 1], src[x, y - 1]]
+            if all(n != c for n in nb):
+                opaque = [n for n in nb if n[3]]
+                if len(opaque) >= 3:
+                    cv.px[x, y] = max(set(opaque), key=opaque.count)
 
 
 def main():

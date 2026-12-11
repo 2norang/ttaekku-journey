@@ -168,9 +168,9 @@ GAME_DATA.config = {
   },
 
   "hud": {
-    "bezel": "#2a2d36", "bezel_hi": "#4b5060", "bezel_lo": "#16181e",
-    "lcd": "#a9c8b4", "lcd_dim": "#8fb09c", "ink": "#1d3b33", "ink_soft": "#4f6f62",
-    "accent": "#f2c14e"
+    "bezel": "#0c0a09", "bezel_hi": "#dc2626", "bezel_lo": "#000000",
+    "lcd": "#fafaf9", "lcd_dim": "#d6d3d1", "ink": "#1c1917", "ink_soft": "#78716c",
+    "accent": "#fde047"
   },
 
   "code_families": { "machine": "기계", "damaged": "손상", "noise": "잡음" },

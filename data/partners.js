@@ -13,7 +13,7 @@ GAME_DATA.partners = [
     "unlock": null,
     "routes": {
       "normal":   { "forms": ["flareback", "volcano", "corona_drake"], "tags": {},                    "code_unlock": null },
-      "variant":  { "forms": ["flareback", "bluefuse"],                "tags": { "machine": 3 },      "code_unlock": { "family": "machine", "count": 40 } },
+      "variant":  { "forms": ["flareback", "bluefuse"],                "tags": { "machine": 2, "thunder": 1 }, "code_unlock": { "family": "machine", "count": 40 } },
       "overload": { "forms": ["flareback", "thermal_run"],             "tags": { "damaged": 3 },      "code_unlock": { "family": "damaged", "count": 30 } }
     }
     },
@@ -26,7 +26,7 @@ GAME_DATA.partners = [
     "unlock": { "world_clear": 0 },
     "routes": {
       "normal":   { "forms": ["crispine", "glacia", "aurora_spine"], "tags": {},                  "code_unlock": null },
-      "variant":  { "forms": ["crispine", "prismatic"],              "tags": { "purify": 2 },     "code_unlock": { "family": "noise", "count": 40 } },
+      "variant":  { "forms": ["crispine", "prismatic"],              "tags": { "purify": 1, "light": 1 }, "code_unlock": { "family": "noise", "count": 40 } },
       "overload": { "forms": ["crispine", "black_ice"],              "tags": { "damaged": 3 },    "code_unlock": { "family": "damaged", "count": 30 } }
     }
   }

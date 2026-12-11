@@ -13,6 +13,22 @@
     }
   };
 
+  // 원소 배율: 공격 원소가 상대를 strong에 두면 강함, 상대 원소가 나를 strong에 두면 약함. 빛 ↔ 어둠은 서로 강함.
+  const ElementCalc = {
+    multiplier(atkEl, defEl, chart) {
+      if (!atkEl || !defEl || !chart) return 1.0;
+      const st = chart.strong || {};
+      if ((st[atkEl] || []).includes(defEl)) return chart.strong_mult;
+      if ((st[defEl] || []).includes(atkEl)) return chart.weak_mult;
+      return 1.0;
+    },
+    // 속성 배율 × 원소 배율 (소수 둘째 자리)
+    total(atkAttr, defAttr, atkEl, defEl, data) {
+      const m = DamageCalc.multiplier(atkAttr, defAttr, data.attribute_chart) * ElementCalc.multiplier(atkEl, defEl, data.element_chart);
+      return Math.round(m * 100) / 100;
+    }
+  };
+
   const DIAG = Math.SQRT1_2;
 
   // 이동 입력을 길이 1 이하로 맞춘다. 키보드 대각선(1,1)도 직선과 같은 속도가 된다.
@@ -245,7 +261,7 @@
   // ---------- 아이템 ----------
   function itemMods(itemIds, itemDefs) {
     const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0,
-      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1 };
+      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
@@ -254,6 +270,7 @@
         else if (ef.type === 'max_hp') mods.max_hp += ef.amount;
         else if (ef.type === 'invuln') mods.invuln_add += ef.add;
         else if (ef.type === 'pierce') mods.pierce += ef.add;
+        else if (ef.type === 'element') mods.element = ef.element; // 나중에 주운 칩이 이긴다
         else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
       }
     }
@@ -390,6 +407,8 @@
   function validateData(data) {
     const errors = [];
     const attrs = Object.keys(data.attribute_chart || {});
+    const els = Object.keys((data.element_chart || {}).strong || {});
+    const elOk = (x, msg) => { if (els.length) need(els.includes(x), msg); };
     const behaviors = ['charge', 'shooter', 'flyer', 'splitter', 'burrower', 'summoner'];
     const monsterIds = new Set();
     const need = (cond, msg) => { if (!cond) errors.push(msg); };
@@ -399,6 +418,7 @@
       monsterIds.add(m.id);
       need([1, 2, 3, 4].includes(m.stage), `${m.id}: stage는 1~4`);
       need(attrs.includes(m.attribute), `${m.id}: 모르는 attribute ${m.attribute}`);
+      elOk(m.element, `${m.id}: 모르는 element ${m.element}`);
       ['hp', 'speed', 'attack', 'fire_rate', 'range'].forEach(k =>
         need(m.stats && typeof m.stats[k] === 'number', `${m.id}: stats.${k} 없음`));
       need(data.config.shot_patterns[m.shot], `${m.id}: 모르는 shot ${m.shot}`);
@@ -428,6 +448,7 @@
     (data.enemies || []).forEach(e => {
       need(behaviors.includes(e.behavior), `${e.id}: 모르는 behavior ${e.behavior}`);
       need(attrs.includes(e.attribute), `${e.id}: 모르는 attribute ${e.attribute}`);
+      elOk(e.element, `${e.id}: 모르는 element ${e.element}`);
       need(e.hp > 0, `${e.id}: hp 없음`);
       need(typeof e.code_family === 'string', `${e.id}: code_family 없음`);
     });
@@ -442,7 +463,7 @@
       (it.tags || []).forEach(t => need(tagIds.includes(t), `${it.id}: 모르는 tag ${t}`));
       need(Array.isArray(it.effects) && it.effects.length > 0, `${it.id}: effects 없음`);
       (it.effects || []).forEach(ef => need(['stat', 'max_hp', 'heal', 'invuln', 'pierce', 'bond', 'melee', 'move_cd',
-        'special_cd', 'boss', 'bits', 'keys'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
+        'special_cd', 'boss', 'bits', 'keys', 'element'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
     });
     (data.partners || []).forEach(p => Object.values(p.routes).forEach(r =>
       Object.keys(r.tags || {}).forEach(t => need(tagIds.includes(t), `${p.id}: 루트 태그 ${t} 없음`))));
@@ -453,6 +474,7 @@
       need(b.phases && b.phases.length > 0, `${b.id}: phases 없음`);
       (b.phases || []).forEach((ph, i) => {
         need(attrs.includes(ph.attribute), `${b.id} 페이즈 ${i}: 모르는 attribute`);
+        elOk(ph.element, `${b.id} 페이즈 ${i}: 모르는 element ${ph.element}`);
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
@@ -490,7 +512,7 @@
   }
 
   const Core = {
-    DamageCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution,
+    DamageCalc, ElementCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution,
     mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
     pickWeighted, priceOf, canPay, Meta, validateData, spriteFrame
   };

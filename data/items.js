@@ -63,5 +63,10 @@ GAME_DATA.items = [
   {"id": "echo_shell", "name": "메아리 소라", "type": "passive", "tags": [], "desc": "탄 관통 +1, 공격력 -10%", "color": "#e7e5e4", "effects": [{"type": "pierce", "add": 1}, {"type": "stat", "stat": "attack", "mult": 0.9}]},
   {"id": "boss_tracker", "name": "보스 추적기", "type": "passive", "tags": [], "desc": "보스 피해 +40%", "color": "#f87171", "effects": [{"type": "boss", "mult": 1.4}]},
   {"id": "lucky_bit", "name": "행운의 비트", "type": "passive", "tags": [], "desc": "비트 +20", "color": "#fde68a", "effects": [{"type": "bits", "amount": 20}]},
-  {"id": "long_cable", "name": "긴 케이블", "type": "passive", "tags": [], "desc": "사거리 +30%", "color": "#a3a3a3", "effects": [{"type": "stat", "stat": "range", "mult": 1.3}]}
+  {"id": "long_cable", "name": "긴 케이블", "type": "passive", "tags": [], "desc": "사거리 +30%", "color": "#a3a3a3", "effects": [{"type": "stat", "stat": "range", "mult": 1.3}]},
+  {"id": "spark_coil", "name": "번개 코일", "type": "passive", "tags": ["thunder", "machine"], "desc": "공격 원소가 번개로 바뀜, 연사 +10%", "color": "#facc15", "effects": [{"type": "element", "element": "thunder"}, {"type": "stat", "stat": "fire_rate", "mult": 1.1}]},
+  {"id": "prism_lens", "name": "프리즘 렌즈", "type": "passive", "tags": ["light", "purify"], "desc": "공격 원소가 빛으로 바뀜, 사거리 +10%", "color": "#fef3c7", "effects": [{"type": "element", "element": "light"}, {"type": "stat", "stat": "range", "mult": 1.1}]},
+  {"id": "shadow_cache", "name": "그림자 캐시", "type": "passive", "tags": ["dark", "damaged"], "desc": "공격 원소가 어둠으로 바뀜, 공격력 +15%", "color": "#6d28d9", "effects": [{"type": "element", "element": "dark"}, {"type": "stat", "stat": "attack", "mult": 1.15}]},
+  {"id": "tide_buffer", "name": "물결 버퍼", "type": "passive", "tags": ["water"], "desc": "공격 원소가 물로 바뀜, 최대 체력 +0.5", "color": "#3b82f6", "effects": [{"type": "element", "element": "water"}, {"type": "max_hp", "amount": 0.5}, {"type": "heal", "amount": 0.5}]},
+  {"id": "gale_vane", "name": "바람개비 패킷", "type": "passive", "tags": ["wind"], "desc": "공격 원소가 바람으로 바뀜, 이동 +10%", "color": "#86efac", "effects": [{"type": "element", "element": "wind"}, {"type": "stat", "stat": "speed", "mult": 1.1}]}
 ];

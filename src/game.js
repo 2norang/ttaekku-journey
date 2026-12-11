@@ -214,7 +214,7 @@
     const L = C.lob, range = C.player.base_range * stat('range') / 100 * L.range_mult;
     const tx = Math.min(FLOOR.x1 - 6, Math.max(FLOOR.x0 + 6, player.x + dir.x * range));
     const ty = Math.min(FLOOR.y1 - 6, Math.max(FLOOR.y0 + 6, player.y + dir.y * range));
-    lobs.push({ sx: player.x, sy: player.y, tx, ty, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute });
+    lobs.push({ sx: player.x, sy: player.y, tx, ty, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
     player.lobCd = L.cooldown;
     SFX.lob();
   }
@@ -230,7 +230,7 @@
         if (Math.hypot(e.x - b.tx, e.y - b.ty) > R + enemyRadius(e)) continue;
         if (e.hidden && !e.isBoss) { e.hidden = false; e.state = 'up'; e.t = e.def.params.up_time; }
         const d = Math.hypot(e.x - b.tx, e.y - b.ty) || 1;
-        damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60);
+        damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60, b.el);
       }
       splashes.push({ x: b.tx, y: b.ty, r: R * 0.7, t: 0.18, color: '#fdba74' });
       SFX.lobLand();
@@ -257,7 +257,7 @@
       const b = bullets[i];
       if (!b.active) {
         b.active = true; b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy;
-        b.life = o.life; b.r = o.r; b.dmg = o.dmg; b.attr = o.attr;
+        b.life = o.life; b.r = o.r; b.dmg = o.dmg; b.attr = o.attr; b.el = o.el;
         b.friendly = o.friendly; b.pierce = o.pierce || 0; b.big = !!o.big;
         b.hits.length = 0;
         return b;
@@ -731,7 +731,7 @@
       // 걸으면서 쏘면 이동 속도 일부가 탄에 더해진다
       spawnBullet({ x: player.x, y: player.y,
         vx: Math.cos(a) * speed + player.vx * P.shot_inherit, vy: Math.sin(a) * speed + player.vy * P.shot_inherit,
-        life, r: P.bullet_radius, dmg, attr: player.form.attribute, friendly: true, pierce: pat.pierce + run.mods.pierce });
+        life, r: P.bullet_radius, dmg, attr: player.form.attribute, el: playerElement(), friendly: true, pierce: pat.pierce + run.mods.pierce });
     }
     SFX.shoot();
   }
@@ -747,7 +747,7 @@
         ? (i / sp.count) * Math.PI * 2
         : base + (i - (sp.count - 1) / 2) * sp.spread_deg * Math.PI / 180;
       spawnBullet({ x: player.x, y: player.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        life, r: sp.radius, dmg, attr: f.attribute, friendly: true, pierce: sp.pierce, big: true });
+        life, r: sp.radius, dmg, attr: f.attribute, el: playerElement(), friendly: true, pierce: sp.pierce, big: true });
     }
     player.specialCd = f.special.cooldown * run.mods.special_cd;
     SFX.special();
@@ -899,7 +899,7 @@
 
   function makeEnemy(def, x, y) {
     return {
-      def, x, y, hp: def.hp * DIFF.enemy_hp, maxHp: def.hp * DIFF.enemy_hp, attr: def.attribute, spawnT: C.enemy.spawn_telegraph,
+      def, x, y, hp: def.hp * DIFF.enemy_hp, maxHp: def.hp * DIFF.enemy_hp, attr: def.attribute, el: def.element, spawnT: C.enemy.spawn_telegraph,
       state: def.behavior === 'flyer' ? 'drift' : def.behavior === 'charge' ? 'chase' : def.behavior === 'burrower' ? 'under' : 'move',
       hidden: def.behavior === 'burrower',
       t: 0, vx: 0, vy: 0, kx: 0, ky: 0, flash: 0, h: def.behavior === 'flyer' ? def.params.hover_height : 0,
@@ -927,7 +927,7 @@
     const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
     e.isBoss = true;
     e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
-    e.phase = 0; e.attr = def.phases[0].attribute; e.invulnT = 0;
+    e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
     e.patternIdx = 0; e.waitT = 1.2; e.act = null;
     e.spawnT = 0.8;
     enemies.push(e);
@@ -1142,11 +1142,16 @@
     }
   }
 
-  function damageEnemy(e, base, attr, kx, ky) {
+  function playerElement() { return (run && run.mods.element) || player.form.element; }
+  function elemBadge(el) {
+    const x = C.elements[el];
+    return x ? `<span class="badge el" style="background:${x.color}">${x.label}</span>` : '';
+  }
+  function damageEnemy(e, base, attr, kx, ky, el) {
     if (e.dead || e.hidden || (e.isBoss && e.invulnT > 0)) return;
     if (e.isBoss) base *= run.mods.boss;
-    const mult = Core.DamageCalc.multiplier(attr, e.attr, D.attribute_chart);
-    e.hp -= Core.DamageCalc.compute(attr, e.attr, base, D.attribute_chart);
+    const mult = Core.ElementCalc.total(attr, e.attr, el || playerElement(), e.el, D);
+    e.hp -= base * mult;
     e.flash = C.enemy.hit_flash;
     e.kx += kx; e.ky += ky;
     if (mult > 1) { floatText(e.x, e.y - e.def.size * (e.sizeMult || 1), '×' + mult, '#facc15'); SFX.strong(); }
@@ -1158,12 +1163,13 @@
       if (next && e.hp / e.maxHp <= next.hp_from) {
         e.phase++;
         e.attr = next.attribute;
+        e.el = next.element || e.el;
         e.sizeMult = next.size_mult || 1;
         e.invulnT = C.boss.phase_invuln;
         e.act = null; e.waitT = 0.6;
         clearEnemyBullets();
         SFX.bossPhase();
-        showMsg(`${e.def.name} — <span style="color:${ATTR[e.attr].color}">${ATTR[e.attr].label}</span> 속성으로 바뀝니다`, 1.5);
+        showMsg(`${e.def.name} — <span style="color:${ATTR[e.attr].color}">${ATTR[e.attr].label}</span> · <span style="color:${C.elements[e.el].color}">${C.elements[e.el].label}</span>(으)로 바뀝니다`, 1.5);
       }
     }
   }
@@ -1209,7 +1215,7 @@
           if (e.dead || e.spawnT > 0 || e.hidden || b.hits.includes(e)) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) < enemyRadius(e) + b.r) {
             const sp = Math.hypot(b.vx, b.vy) || 1;
-            damageEnemy(e, b.dmg, b.attr, b.vx / sp * C.enemy.knockback, b.vy / sp * C.enemy.knockback);
+            damageEnemy(e, b.dmg, b.attr, b.vx / sp * C.enemy.knockback, b.vy / sp * C.enemy.knockback, b.el);
             b.hits.push(e);
             if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }
           }
@@ -1252,7 +1258,7 @@
       }).join('');
       return `<div class="card ${i === sel ? 'sel' : ''} ${c.available ? '' : 'locked'}">
         <div class="name">${m.name}</div>
-        <div class="sub">${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} · ${C.move_skills[m.move_skill].label}</div>
+        <div class="sub">${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} ${elemBadge(m.element)} · ${C.move_skills[m.move_skill].label}</div>
         <div class="sub">${C.specials[m.special.name].label}</div>
         <div class="sub">용량 <b>${playerCapacity(m)}${C.capacity.unit}</b> (지금 ${playerCapacity(player.baseForm)}${C.capacity.unit})</div>
         ${routes}
@@ -1767,6 +1773,12 @@
     drawMap(Math.round((W - w) / 2) + 50, Math.round((H - h) / 2), cw, ch, gap, true);
   }
 
+  // 원소 상성 한 줄: 강한 상대 · 약한 상대
+  function elemLine(el) {
+    const st = D.element_chart.strong, lab = x => C.elements[x].label;
+    const strong = (st[el] || []).map(lab), weak = Object.keys(st).filter(k => st[k].includes(el)).map(lab);
+    return `<span class="dim">강함 ${strong.join(' · ') || '없음'} / 약함 ${weak.join(' · ') || '없음'}</span>`;
+  }
   function attrBadge(attr) {
     const a = ATTR[attr];
     return `<span class="badge" style="background:${a.color}">${a.label}</span>`;
@@ -1784,7 +1796,7 @@
     const boss = enemies.find(e => e.isBoss && e.spawnT <= 0);
     const rows = [
       { l: L.x + 3, t: L.y + 1, s: `<b>${f.name}</b>`, c: 'lcd' },
-      { l: L.x + 3, t: L.y + 10, s: `${C.stage_labels[f.stage]} ${attrBadge(f.attribute)}`, c: 'lcd small' },
+      { l: L.x + 3, t: L.y + 10, s: `${C.stage_labels[f.stage]} ${attrBadge(f.attribute)} ${elemBadge(playerElement())}`, c: 'lcd small' },
       { l: L.x + 3, t: L.y + 39, s: `용량 <b>${playerCapacity()}${C.capacity.unit}</b>`, c: 'lcd small' },
       { l: L.x + 3, t: L.y + 47, s: state, c: 'lcd small' },
       { l: Dp.x + 3, t: Dp.y + 1, s: tagText, c: 'lcd small' },
@@ -1795,7 +1807,7 @@
       { l: S.x + 53, t: S.y + 27, s: '궁극기', c: 'lcd tiny' },
       { l: S.x + 78, t: S.y + 27, s: '진화', c: 'lcd tiny' },
       { l: S.x + 3, t: S.y + 35, s: `E ${C.specials[f.special.name].label} · F ${f.attacks.lob}`, c: 'lcd tiny' },
-      { l: BOSS_PANEL.x + 6, t: BOSS_PANEL.y + 2, s: boss ? `${boss.def.name} ${attrBadge(boss.attr)} 용량 ${bossCapacity(boss)}${C.capacity.unit}` : '', c: 'small' }
+      { l: BOSS_PANEL.x + 6, t: BOSS_PANEL.y + 2, s: boss ? `${boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)} 용량 ${bossCapacity(boss)}${C.capacity.unit}` : '', c: 'small' }
     ];
     const html = rows.filter(r => r.s).map(r =>
       `<div class="row ${r.c || ''}" style="left:${r.l * K}px;top:${r.t * K}px">${r.s}</div>`).join('');
@@ -1823,7 +1835,8 @@
       `${C.code_families[k]} ${run.codes[k] || 0} <span class="dim">(저장 ${save.codes[k] || 0})</span>`).join(' · ');
     const html = `<div class="ptitle">형태 정보</div>
       <b>${f.name}</b><br>
-      단계 ${C.stage_labels[f.stage]} · 속성 ${attrBadge(f.attribute)}<br>
+      단계 ${C.stage_labels[f.stage]} · 속성 ${attrBadge(f.attribute)} · 원소 ${elemBadge(playerElement())}${run.mods.element ? ' <span class="dim">(칩)</span>' : ''}<br>
+      ${elemLine(playerElement())}<br>
       이동 기술 ${C.move_skills[f.move_skill].label} · 궁극기 ${C.specials[f.special.name].label}<br>
       공격 ${st('attack')} · 연사 ${st('fire_rate')} · 이동 ${st('speed')} · 사거리 ${st('range')}<br>
       용량 <b>${playerCapacity()}${C.capacity.unit}</b> <span class="dim">(강함을 한 숫자로 본 값)</span>
@@ -1958,7 +1971,7 @@
         return `${C.route_labels[name]} 루트 · ${cond}`;
       })();
       detail = seen ? `<div class="big">${m.name}</div>
-        <div>${en.partner.child}의 파트너 · ${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} · 용량 ${Core.dataCapacity(m, {}, C.capacity)}${C.capacity.unit}</div>
+        <div>${en.partner.child}의 파트너 · ${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} ${elemBadge(m.element)} · 용량 ${Core.dataCapacity(m, {}, C.capacity)}${C.capacity.unit}</div>
         <div class="dim">체력 ${m.stats.hp} · 이동 ${m.stats.speed} · 공격 ${m.stats.attack} · 연사 ${m.stats.fire_rate} · 사거리 ${m.stats.range}</div>
         <div class="ptitle">기술</div>${skillLines(m)}
         <div class="ptitle">진화</div>${routeTxt}`
@@ -1969,12 +1982,12 @@
       const where = D.worlds.filter(w => w.floors.some(f => (f.enemies || []).includes(en.id) || f.boss === en.id)).map(w => w.name).join(' · ');
       if (!dexSeen(en)) detail = `<div class="big">？？？</div><div>${en.kind === 'boss' ? '보스' : '적'} · 나오는 곳 ${where || '-'}</div><div class="dim">쓰러뜨리면 기록됩니다</div>`;
       else if (en.kind === 'enemy') detail = `<div class="big">${def.name}</div>
-        <div>${C.behavior_labels[def.behavior]} · ${attrBadge(def.attribute)} · 체력 ${def.hp} · ${C.code_families[def.code_family]} 코드</div>
+        <div>${C.behavior_labels[def.behavior]} · ${attrBadge(def.attribute)} ${elemBadge(def.element)} · 체력 ${def.hp} · ${C.code_families[def.code_family]} 코드</div>
         <div class="dim">나오는 곳 ${where} · 쓰러뜨린 수 ${n}</div>`;
       else detail = `<div class="big">${def.name}</div>
         <div>${def.role === 'world' ? '월드 보스' : '중간 보스'} · 체력 ${def.hp} · 용량 ${def.capacity}${C.capacity.unit} · 쓰러뜨린 수 ${n}</div>
         <div class="dim">나오는 곳 ${where}</div>
-        ${def.phases.map((ph, i) => `<div class="ptitle">${i + 1}페이즈 ${attrBadge(ph.attribute)}</div>${ph.patterns.map(pt => C.pattern_labels[pt.type]).filter((x, j, a) => a.indexOf(x) === j).join(' · ')}`).join('')}`;
+        ${def.phases.map((ph, i) => `<div class="ptitle">${i + 1}페이즈 ${attrBadge(ph.attribute)} ${elemBadge(ph.element)}</div>${ph.patterns.map(pt => C.pattern_labels[pt.type]).filter((x, j, a) => a.indexOf(x) === j).join(' · ')}`).join('')}`;
     }
     const codes = Object.keys(C.code_families).map(k => `${C.code_families[k]} ${save.codes[k] || 0}`).join(' · ');
     const seenN = list.filter(dexSeen).length;

@@ -82,7 +82,12 @@ GAME_DATA.config = {
     "machine":      { "label": "기계", "color": "#38bdf8" },
     "damaged":      { "label": "손상", "color": "#ef4444" },
     "purify":       { "label": "정화", "color": "#f0abfc" },
-    "curiosity":    { "label": "호기심", "color": "#fde047" }
+    "curiosity":    { "label": "호기심", "color": "#fde047" },
+    "thunder":      { "label": "번개", "color": "#facc15" },
+    "light":        { "label": "빛", "color": "#fef3c7" },
+    "dark":         { "label": "어둠", "color": "#a78bfa" },
+    "water":        { "label": "물", "color": "#3b82f6" },
+    "wind":         { "label": "바람", "color": "#86efac" }
   },
 
   "drops": {
@@ -163,6 +168,19 @@ GAME_DATA.config = {
     "logic":   { "label": "연산", "color": "#22c55e" },
     "corrupt": { "label": "침식", "color": "#ef4444" },
     "mixed":   { "label": "섞임", "color": "#9ca3af" }
+  },
+
+  "elements": {
+    "fire":    { "label": "불",   "color": "#f97316" },
+    "water":   { "label": "물",   "color": "#3b82f6" },
+    "ice":     { "label": "얼음", "color": "#7dd3fc" },
+    "wind":    { "label": "바람", "color": "#86efac" },
+    "thunder": { "label": "번개", "color": "#facc15" },
+    "earth":   { "label": "땅",   "color": "#a16207" },
+    "wood":    { "label": "나무", "color": "#16a34a" },
+    "steel":   { "label": "강철", "color": "#94a3b8" },
+    "light":   { "label": "빛",   "color": "#fef3c7" },
+    "dark":    { "label": "어둠", "color": "#6d28d9" }
   },
 
   "stage_labels": { "1": "초기형", "2": "확장형", "3": "완성형", "4": "정점형" },

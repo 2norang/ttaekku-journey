@@ -10,7 +10,7 @@ GAME_DATA.bosses = [
     "code_family": "machine", "sprite": "assets/sprites/rusty_chief.png", "color": "#78716c",
     "phases": [
       {
-        "hp_from": 1.0, "attribute": "logic",
+        "hp_from": 1.0, "attribute": "logic", "element": "steel",
         "patterns": [
           { "type": "charge", "telegraph": 0.5, "speed": 170, "time": 0.5, "wait": 0.8 },
           { "type": "aimed_spread", "count": 3, "spread_deg": 18, "speed": 95, "wait": 1.2 },
@@ -18,7 +18,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "attribute": "guard", "size_mult": 1.15,
+        "hp_from": 0.5, "attribute": "guard", "element": "steel", "size_mult": 1.15,
         "patterns": [
           { "type": "charge", "telegraph": 0.4, "speed": 200, "time": 0.5, "wait": 0.6 },
           { "type": "ring", "count": 10, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.2 },
@@ -34,7 +34,7 @@ GAME_DATA.bosses = [
     "code_family": "noise", "sprite": "assets/sprites/crash_crow.png", "color": "#1f2937",
     "phases": [
       {
-        "hp_from": 1.0, "attribute": "corrupt",
+        "hp_from": 1.0, "attribute": "corrupt", "element": "wind",
         "patterns": [
           { "type": "aimed_spread", "count": 5, "spread_deg": 15, "speed": 100, "wait": 1.4 },
           { "type": "ring", "count": 12, "speed": 80, "repeat": 1, "gap": 0.3, "wait": 1.6 },
@@ -42,7 +42,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "attribute": "logic", "size_mult": 1.25,
+        "hp_from": 0.5, "attribute": "logic", "element": "dark", "size_mult": 1.25,
         "patterns": [
           { "type": "summon", "enemy": "noise_bat", "count": 2, "max_adds": 4, "wait": 1.2 },
           { "type": "ring", "count": 16, "speed": 90, "repeat": 2, "gap": 0.35, "wait": 1.2 },
@@ -57,7 +57,7 @@ GAME_DATA.bosses = [
     "code_family": "damaged", "sprite": "assets/sprites/lizard_alpha.png", "color": "#3f6212",
     "phases": [
       {
-        "hp_from": 1.0, "attribute": "corrupt",
+        "hp_from": 1.0, "attribute": "corrupt", "element": "earth",
         "patterns": [
           { "type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 100, "wait": 1.0 },
           { "type": "summon", "enemy": "lag_lizard", "count": 2, "max_adds": 3, "wait": 1.2 },
@@ -65,7 +65,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "attribute": "logic", "size_mult": 1.15,
+        "hp_from": 0.5, "attribute": "logic", "element": "fire", "size_mult": 1.15,
         "patterns": [
           { "type": "ring", "count": 12, "speed": 85, "repeat": 2, "gap": 0.4, "wait": 1.0 },
           { "type": "summon", "enemy": "lag_lizard", "count": 2, "max_adds": 4, "wait": 1.0 },
@@ -80,7 +80,7 @@ GAME_DATA.bosses = [
     "code_family": "noise", "sprite": "assets/sprites/ping_serpent.png", "color": "#854d0e",
     "phases": [
       {
-        "hp_from": 1.0, "attribute": "corrupt",
+        "hp_from": 1.0, "attribute": "corrupt", "element": "thunder",
         "patterns": [
           { "type": "burrow", "dive": 0.4, "travel": 1.2, "speed": 110, "telegraph": 0.7, "count": 14, "ring_speed": 85, "wait": 1.0 },
           { "type": "aimed_spread", "count": 5, "spread_deg": 16, "speed": 105, "wait": 1.2 },
@@ -88,7 +88,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "attribute": "guard", "size_mult": 1.2,
+        "hp_from": 0.5, "attribute": "guard", "element": "earth", "size_mult": 1.2,
         "patterns": [
           { "type": "burrow", "dive": 0.3, "travel": 0.9, "speed": 140, "telegraph": 0.55, "count": 18, "ring_speed": 95, "wait": 0.6 },
           { "type": "ring", "count": 14, "speed": 90, "repeat": 3, "gap": 0.35, "wait": 1.0 },

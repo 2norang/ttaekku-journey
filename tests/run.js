@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'attribute_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
+for (const f of ['config', 'attribute_chart', 'element_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -17,6 +17,7 @@ function test(name, fn) {
   try { fn(); pass++; console.log('  ok  ' + name); }
   catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message); }
 }
+function ok(c, msg) { if (!c) throw new Error(msg || '조건 실패'); }
 function eq(a, b, msg) { if (a !== b) throw new Error(`${msg || ''} 기대 ${b}, 실제 ${a}`); }
 function near(a, b, msg) { if (Math.abs(a - b) > 1e-9) throw new Error(`${msg || ''} 기대 ${b}, 실제 ${a}`); }
 
@@ -198,8 +199,8 @@ test('플레어백: 코드가 없으면 변이·폭주는 잠김', () => {
   eq(c.find(x => x.formId === 'thermal_run').available, false);
   eq(c.find(x => x.formId === 'volcano').available, true);
 });
-test('플레어백: 기계 태그 3 + 기계 코드 40이면 블루퓨즈 열림, 정규도 그대로 열림', () => {
-  const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3 }, { machine: 40 });
+test('플레어백: 기계 태그 2 · 번개 1 + 기계 코드 40이면 블루퓨즈 열림, 정규도 그대로 열림', () => {
+  const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 2, thunder: 1 }, { machine: 40 });
   const b = c.find(x => x.formId === 'bluefuse');
   eq(b.available, true); eq(b.route, 'variant');
   eq(c.find(x => x.formId === 'volcano').available, true);
@@ -217,7 +218,33 @@ test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(part
 
 console.log('아이템');
 const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
-test('아이템 40종', () => eq(D.items.length, 40));
+test('아이템 45종', () => eq(D.items.length, 45));
+test('원소 10종: 설정 · 상성표가 같은 목록', () => {
+  const a = Object.keys(D.config.elements).sort().join(), b = Object.keys(D.element_chart.strong).sort().join();
+  eq(Object.keys(D.config.elements).length, 10); eq(a, b);
+});
+test('원소 상성: 불 → 나무 강함, 불 → 물 약함, 빛 ↔ 어둠 서로 강함, 무관하면 1', () => {
+  const E = Core.ElementCalc, ch = D.element_chart;
+  eq(E.multiplier('fire', 'wood', ch), 1.3); eq(E.multiplier('fire', 'water', ch), 0.75);
+  eq(E.multiplier('light', 'dark', ch), 1.3); eq(E.multiplier('dark', 'light', ch), 1.3);
+  eq(E.multiplier('fire', 'light', ch), 1); eq(E.multiplier(undefined, 'fire', ch), 1);
+});
+test('원소 상성: 빛 · 어둠 말고는 서로 강한 짝이 없음', () => {
+  const st = D.element_chart.strong;
+  for (const [a, list] of Object.entries(st)) for (const b of list)
+    if (!(a === 'light' && b === 'dark') && !(a === 'dark' && b === 'light')) ok(!(st[b] || []).includes(a), `${a} ↔ ${b}`);
+});
+test('최종 배율 = 속성 × 원소 (수호 불 → 침식 나무 = 1.5 × 1.3)', () =>
+  eq(Core.ElementCalc.total('guard', 'corrupt', 'fire', 'wood', D), 1.95));
+test('원소 칩: 나중에 주운 칩의 원소', () => {
+  const I = Object.fromEntries(D.items.map(i => [i.id, i]));
+  eq(Core.itemMods(['spark_coil', 'prism_lens'], I).element, 'light'); eq(Core.itemMods([], I).element, null);
+});
+test('형태 · 적 · 보스 페이즈 모두 원소가 있음', () => {
+  Object.values(D.monsters).forEach(m => ok(D.config.elements[m.element], m.id));
+  Object.values(D.enemies).forEach(e => ok(D.config.elements[e.element], e.id));
+  Object.values(D.bosses).forEach(b => b.phases.forEach((ph, i) => ok(D.config.elements[ph.element], b.id + i)));
+});
 test('아이템 새 효과: 관통 · 유대 · 근접 · 보스 배율', () => {
   const m = Core.itemMods(['rail_coil', 'echo_shell', 'wild_heart', 'wolf_fang', 'boss_tracker', 'heat_sink'], Object.fromEntries(D.items.map(i => [i.id, i])));
   eq(m.pierce, 2); near(m.bond, 1.5); near(m.melee, 1.5); near(m.boss, 1.4); near(m.special_cd, 0.75);
@@ -301,7 +328,7 @@ test('진화 조건 코드 = 저장 + 이번 런', () => { const t = Meta.totalC
 test('저장 코드로 변이 루트가 열림', () => {
   const P = D.partners[0];
   const codes = Meta.totalCodes({ machine: 40 }, {});
-  const c = Core.EvolutionResolver.resolve(P, 'flareback', { machine: 3 }, codes).find(x => x.formId === 'bluefuse');
+  const c = Core.EvolutionResolver.resolve(P, 'flareback', { machine: 2, thunder: 1 }, codes).find(x => x.formId === 'bluefuse');
   eq(c.available, true);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));

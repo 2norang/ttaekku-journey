@@ -1,4 +1,4 @@
-// 3단계: 타이틀 → 캐시 섬 거점 → 런(월드 0, 4층) → 결과 → 거점.
+// 4단계: 타이틀 → 캐시 섬 거점(파트너 · 월드 · 난이도 고르기) → 런(월드 1개, 4층) → 결과 → 거점.
 // 런: 시드 던전, 문 잠금, 미니맵, 보물 · 상점 · 이벤트 · 저주 · 비밀 방, 비트 · 열쇠, 중간 보스 · 월드 보스, 진화 선택 창.
 // 거점: 소스 코드 · 기록 조각 · 영구 강화 · 도감을 localStorage에 저장한다.
 (function () {
@@ -13,8 +13,14 @@
 
   const byId = list => Object.fromEntries(list.map(x => [x.id, x]));
   const MON = byId(D.monsters), ENEMY = byId(D.enemies), BOSS = byId(D.bosses), ITEM = byId(D.items);
-  const PARTNER = D.partners[0];
-  const WORLD = D.worlds[0];
+  // 런마다 바뀐다: 고른 파트너 · 월드 · 난이도
+  let PARTNER = D.partners[0];
+  let WORLD = D.worlds[0];
+  let DIFF = C.difficulty.normal;
+  const PARTNER_BY = byId(D.partners);
+  // 형태 id → 그 형태를 쓰는 파트너
+  const PARTNER_OF = {};
+  for (const p of D.partners) for (const id of [p.start_monster].concat(...Object.values(p.routes).map(r => r.forms))) PARTNER_OF[id] = p;
   const EVENTS = D.events, HUB = D.hub;
 
   // ---------- 화면 ----------
@@ -95,7 +101,14 @@
     enemyShot: () => beep(400, 0.06, 'triangle', 0.3, 300),
     door: () => beep(260, 0.12, 'square', 0.4, 390),
     item: () => { beep(660, 0.1, 'square', 0.5); setTimeout(() => beep(990, 0.18, 'square', 0.5), 90); },
-    bossPhase: () => beep(120, 0.5, 'sawtooth', 0.8, 400)
+    bossPhase: () => beep(120, 0.5, 'sawtooth', 0.8, 400),
+    // 메뉴: 짧고 높은 단말기 삑 소리. 이동은 한 번, 결정은 두 번 올라가는 소리, 뒤로는 내려가는 소리
+    uiMove: () => beep(1760, 0.03, 'square', 0.22),
+    uiSelect: () => { beep(1568, 0.05, 'square', 0.3); setTimeout(() => beep(2093, 0.08, 'square', 0.3), 55); },
+    uiBack: () => { beep(1318, 0.04, 'square', 0.25); setTimeout(() => beep(880, 0.06, 'square', 0.25), 45); },
+    uiError: () => beep(196, 0.12, 'square', 0.35),
+    lob: () => beep(300, 0.12, 'triangle', 0.45, 520),
+    lobLand: () => beep(110, 0.18, 'sawtooth', 0.5, 50)
   };
 
   // ---------- 입력 ----------
@@ -181,6 +194,60 @@
     return Core.snap8(x, y, dz);
   }
 
+  // 자동 사격(접근성 옵션): 방향키를 안 누르면 가장 가까운 적 쪽 4방향으로 쏜다
+  function autoAim() {
+    if (!save.options.auto_fire || !enemies) return null;
+    let best = null, bd = 1e9;
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0 || e.hidden) continue;
+      const d = Math.hypot(e.x - player.x, e.y - player.y);
+      if (d < bd) { bd = d; best = e; }
+    }
+    if (!best) return null;
+    return C.player.shoot_directions === 4 ? Core.snap4(best.x - player.x, best.y - player.y, 0) : Core.snap8(best.x - player.x, best.y - player.y, 0);
+  }
+
+  // ---------- 간접 공격 (F): 마지막 공격 방향으로 포물선을 그리며 날아가 떨어진 자리를 터뜨린다 ----------
+  // 적과 탄 위를 넘어가고, 모래 속에 숨은 일반 적도 끌어낸다(보스는 제외).
+  const lobs = [];
+  function fireLob(dir) {
+    const L = C.lob, range = C.player.base_range * stat('range') / 100 * L.range_mult;
+    const tx = Math.min(FLOOR.x1 - 6, Math.max(FLOOR.x0 + 6, player.x + dir.x * range));
+    const ty = Math.min(FLOOR.y1 - 6, Math.max(FLOOR.y0 + 6, player.y + dir.y * range));
+    lobs.push({ sx: player.x, sy: player.y, tx, ty, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute });
+    player.lobCd = L.cooldown;
+    SFX.lob();
+  }
+  function updateLobs(dt) {
+    for (let i = lobs.length - 1; i >= 0; i--) {
+      const b = lobs[i];
+      b.t += dt;
+      if (b.t < b.T) continue;
+      lobs.splice(i, 1);
+      const R = C.lob.radius;
+      for (const e of enemies) {
+        if (e.dead || e.spawnT > 0) continue;
+        if (Math.hypot(e.x - b.tx, e.y - b.ty) > R + enemyRadius(e)) continue;
+        if (e.hidden && !e.isBoss) { e.hidden = false; e.state = 'up'; e.t = e.def.params.up_time; }
+        const d = Math.hypot(e.x - b.tx, e.y - b.ty) || 1;
+        damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60);
+      }
+      splashes.push({ x: b.tx, y: b.ty, r: R * 0.7, t: 0.18, color: '#fdba74' });
+      SFX.lobLand();
+    }
+  }
+  function drawLobs() {
+    for (const b of lobs) {
+      const k = b.t / b.T, x = b.sx + (b.tx - b.sx) * k, y = b.sy + (b.ty - b.sy) * k;
+      const h = 4 * C.lob.arc_height * k * (1 - k) + 6 * (1 - k);
+      ctx.strokeStyle = `rgba(253,186,116,${0.4 + 0.4 * Math.sin(time * 20)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(b.tx, b.ty, C.lob.radius, C.lob.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fdba74'; ctx.beginPath(); ctx.arc(x, y - h, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = ATTR[b.attr].color; ctx.stroke();
+    }
+  }
+
   // ---------- 탄 오브젝트 풀 ----------
   const POOL_SIZE = 600;
   const bullets = [];
@@ -240,7 +307,17 @@
   }
   function randomSeed() { return Math.floor(Math.random() * 1e9) >>> 0; }
 
-  function newRun(seed) {
+  // opts: { partner, world, difficulty }. 없으면 지난번 고른 것.
+  function newRun(seed, opts) {
+    const o = Object.assign({}, save.last, opts || {});
+    PARTNER = PARTNER_BY[o.partner] && Core.Meta.isUnlocked(save, PARTNER_BY[o.partner].unlock) ? PARTNER_BY[o.partner] : D.partners[0];
+    WORLD = D.worlds.find(w => w.id === o.world && Core.Meta.isUnlocked(save, w.unlock)) || D.worlds[0];
+    const diffId = C.difficulty[o.difficulty] && Core.Meta.difficultyUnlocked(save, C.difficulty[o.difficulty]) ? o.difficulty : 'normal';
+    DIFF = C.difficulty[diffId];
+    if (DIFF.daily_seed) seed = (Core.Meta.dailySeed() + WORLD.id * 7919) >>> 0;
+    save.last = { partner: PARTNER.id, world: WORLD.id, difficulty: diffId };
+    writeSave();
+    showHitbox = !!save.options.show_hitbox;
     const start = MON[PARTNER.start_monster];
     const poolRng = Core.mulberry32(seed ^ 0x9e3779b9);
     const bonus = Core.Meta.bonuses(save, HUB.upgrades);
@@ -251,7 +328,8 @@
       clear: false, bonus,
       bits: bonus.start_bits, keys: 0,
       kills: {}, bossesKilled: 0, floorsCleared: 0, fragmentsBonus: 0, forms: [start.id],
-      debugCodes: false, rng: Core.mulberry32(seed ^ 0x51ed27)
+      debugCodes: false, rng: Core.mulberry32(seed ^ 0x51ed27),
+      difficulty: diffId, stormClock: 0, stormOn: false
     };
     mode = 'run'; result = null; deathT = 0; choiceMenu = null;
     screenEl.style.display = 'none';
@@ -276,19 +354,36 @@
     return Core.Meta.totalCodes(save.codes, run.codes);
   }
 
+  // 지금 열려 있는 것들 (결과 화면에서 새로 열린 것을 보여 주려고)
+  function unlockSnapshot() {
+    const out = [];
+    for (const p of D.partners) if (Core.Meta.isUnlocked(save, p.unlock)) out.push(`파트너 ${p.child} · ${MON[p.start_monster].name}`);
+    for (const w of D.worlds) if (Core.Meta.isUnlocked(save, w.unlock)) out.push(`월드 ${w.name}`);
+    for (const [id, d] of Object.entries(C.difficulty)) if (Core.Meta.difficultyUnlocked(save, d)) out.push(`난이도 ${d.label}`);
+    for (const key of Core.Meta.codeRoutes(D.partners, save.codes)) {
+      const [pid, route] = key.split(':'), r = PARTNER_BY[pid].routes[route];
+      out.push(`${C.route_labels[route]} 루트 ${MON[r.forms[r.forms.length - 1]].name}`);
+    }
+    return out;
+  }
+
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
-      codes: run.codes, kills: run.kills, forms: run.forms, fragmentsBonus: run.fragmentsBonus
+      codes: run.codes, kills: run.kills, forms: run.forms, fragmentsBonus: run.fragmentsBonus,
+      world: WORLD.id, difficulty: run.difficulty, fragmentMult: DIFF.fragments
     };
+    const before = unlockSnapshot();
     const out = Core.Meta.commitRun(save, res, C.meta.fragments);
     save = out.save;
     writeSave();
+    const after = unlockSnapshot();
+    const unlocked = after.filter(x => !before.includes(x));
     const killTotal = Object.values(run.kills).reduce((a, b) => a + b, 0);
     result = { how, res, fragments: out.fragments, killTotal, floor: floor.index + 1, form: player.baseForm, seed: run.seed,
-      bitsLost: run.bits, items: run.items.length };
+      bitsLost: run.bits, items: run.items.length, unlocked, world: WORLD, diff: DIFF, partner: PARTNER };
     mode = 'result';
     evoMenu = null; choiceMenu = null; evoEl.style.display = 'none';
     msgEl.textContent = ''; msgT = 0;
@@ -306,7 +401,8 @@
         visited: false, known: false,
         cleared: !(r.type === 'normal' || r.type === 'boss'),
         spawned: false, pedestal: null, trapdoor: false, bossDone: false,
-        pickups: [], shop: null, event: null, found: false
+        pickups: [], shop: null, event: null, found: false,
+        hinted: PARTNER.virtue_passive && PARTNER.virtue_passive.id === 'reveal_secret' && r.type === 'secret'
       }))
     };
     enterRoom(map.start, null);
@@ -330,6 +426,7 @@
     }
     enemies = [];
     clearBullets();
+    lobs.length = 0;
     splashes.length = 0;
     player.swing = null; player.dashT = 0;
     // 들어온 문 반대편 안쪽에 선다
@@ -348,7 +445,7 @@
       roomState.spawned = true;
       if (room.type === 'normal') {
         const [a, b] = C.dungeon.enemies_per_room;
-        const n = Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra;
+        const n = Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra + DIFF.extra_enemies;
         const B = C.bug_chip, bugChance = WORLD.gimmick === 'bug_chip' ? B.chance + B.per_floor * floor.index : 0;
         for (let i = 0; i < n; i++) {
           const pool = floor.theme.enemies;
@@ -359,7 +456,7 @@
         spawnBoss(BOSS[floor.theme.boss]);
       } else if (room.type === 'treasure') {
         roomState.pedestal = { item: drawItem() };
-      } else if (room.type === 'shop') {
+      } else if (room.type === 'shop' && !DIFF.no_shop) {
         const S = C.shop, disc = run.bonus.shop_discount;
         roomState.shop = [
           { x: FCX - 40, kind: 'item', item: drawItem(), price: Core.priceOf(S.item_price, disc), cur: 'bits' },
@@ -381,6 +478,7 @@
     player.touch = null;
     const label = C.room_labels[room.type];
     if (room.type === 'event' && roomState.event && !roomState.event.done) showMsg(roomState.event.def.name, 1.2);
+    else if (room.type === 'shop' && DIFF.no_shop) showMsg('문 닫은 상점', 1.2);
     else if (label && room.type !== 'start') showMsg(label, 1.2);
     if (room.type === 'boss' && !roomState.cleared) showMsg(BOSS[floor.theme.boss].name, 1.4);
   }
@@ -411,7 +509,7 @@
     roomState.cleared = true;
     SFX.door();
     if (!hitThisRoom && player.tempT <= 0 && room.type === 'normal') {
-      player.bond = Math.min(C.bond.max, player.bond + C.bond.room_clear_no_hit);
+      player.bond = Math.min(C.bond.max, player.bond + C.bond.room_clear_no_hit * run.mods.bond);
       floatText(player.x, player.y - 30, '무피격 클리어 +' + C.bond.room_clear_no_hit, '#93c5fd');
     }
     if (room.type === 'boss' && !roomState.bossDone) {
@@ -516,10 +614,11 @@
     if (tap('ArrowLeft') || tap('KeyA') || padDpadTap[2]) sel = (sel + n - 1) % n;
     if (tap('ArrowRight') || tap('KeyD') || padDpadTap[3]) sel = (sel + 1) % n;
     for (let i = 0; i < n && i < 9; i++) if (tap('Digit' + (i + 1))) sel = i;
-    if (sel !== choiceMenu.sel) { choiceMenu.sel = sel; renderChoiceMenu(); }
+    if (sel !== choiceMenu.sel) { choiceMenu.sel = sel; renderChoiceMenu(); SFX.uiMove(); }
     if (!(tap('Enter') || tap('NumpadEnter') || tap('Space') || (pad && pressed('move_skill')))) return;
     const o = opts[choiceMenu.sel], ev = choiceMenu.ev;
-    if (!Core.canPay(wallet(), o.cost)) { beep(120, 0.15, 'square', 0.4); return; }
+    if (!Core.canPay(wallet(), o.cost)) { SFX.uiError(); return; }
+    SFX.uiSelect();
     const c = o.cost || {};
     run.bits -= c.bits || 0; run.keys -= c.keys || 0; player.hp -= c.hp || 0;
     const oc = Core.pickWeighted(run.rng, o.outcomes), g = oc.give || {};
@@ -545,6 +644,8 @@
     run.tags = Core.itemTags(run.items, ITEM);
     for (const ef of def.effects) {
       if (ef.type === 'heal') player.hp = ef.amount === 'full' ? maxHp() : player.hp + ef.amount;
+      else if (ef.type === 'bits') run.bits += ef.amount;
+      else if (ef.type === 'keys') run.keys += ef.amount;
     }
     if (maxHp() > before) player.hp += maxHp() - before;
     player.hp = Math.min(maxHp(), player.hp);
@@ -566,10 +667,10 @@
 
   function meleeSwing(dir) {
     const M = C.melee;
-    const dmg = baseDamage() * M.damage_mult;
+    const dmg = baseDamage() * M.damage_mult * run.mods.melee;
     const sw = player.swing = { t: M.swing_time, dir: { x: dir.x, y: dir.y }, reach: meleeReach(), hits: [] };
     for (const e of enemies) {
-      if (e.dead || e.spawnT > 0) continue;
+      if (e.dead || e.spawnT > 0 || e.hidden) continue;
       if (Core.inArc(player.x, player.y, dir.x, dir.y, M.arc_deg, sw.reach, e.x, e.y, enemyRadius(e))) {
         damageEnemy(e, dmg, player.form.attribute, dir.x * M.knockback, dir.y * M.knockback);
         sw.hits.push(e);
@@ -615,7 +716,7 @@
       p.flyT = S.duration;
       beep(500, 0.2, 'triangle', 0.5, 900);
     }
-    p.moveCd = S.cooldown;
+    p.moveCd = S.cooldown * run.mods.move_cd;
   }
 
   function firePlayer(dir) {
@@ -630,7 +731,7 @@
       // 걸으면서 쏘면 이동 속도 일부가 탄에 더해진다
       spawnBullet({ x: player.x, y: player.y,
         vx: Math.cos(a) * speed + player.vx * P.shot_inherit, vy: Math.sin(a) * speed + player.vy * P.shot_inherit,
-        life, r: P.bullet_radius, dmg, attr: player.form.attribute, friendly: true, pierce: pat.pierce });
+        life, r: P.bullet_radius, dmg, attr: player.form.attribute, friendly: true, pierce: pat.pierce + run.mods.pierce });
     }
     SFX.shoot();
   }
@@ -648,7 +749,7 @@
       spawnBullet({ x: player.x, y: player.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
         life, r: sp.radius, dmg, attr: f.attribute, friendly: true, pierce: sp.pierce, big: true });
     }
-    player.specialCd = f.special.cooldown;
+    player.specialCd = f.special.cooldown * run.mods.special_cd;
     SFX.special();
     floatText(player.x, player.y - f.size - 4, sp.label, '#fde68a');
   }
@@ -711,7 +812,7 @@
       p.y += p.dashDir.y * speed * S.speed_mult * dt;
       const dmg = baseDamage() * S.damage_mult;
       for (const e of enemies) {
-        if (e.dead || e.spawnT > 0 || p.dashHits.includes(e)) continue;
+        if (e.dead || e.spawnT > 0 || e.hidden || p.dashHits.includes(e)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < enemyRadius(e) + P.hit_radius + 4) {
           damageEnemy(e, dmg, p.form.attribute, p.dashDir.x * S.knockback, p.dashDir.y * S.knockback);
           p.dashHits.push(e);
@@ -728,7 +829,7 @@
     clampPlayerToRoom();
     if (mv.x) p.facing = Math.sign(mv.x);
 
-    const dir = shootInput();
+    const dir = shootInput() || autoAim();
     p.fireCd -= dt;
     if (dir) {
       p.aim = dir;
@@ -740,6 +841,9 @@
     }
     if (p.fireCd < 0 && !dir) p.fireCd = 0;
 
+    // 간접 공격 (F): 마지막 공격 방향
+    p.lobCd = Math.max(0, (p.lobCd || 0) - dt);
+    if (held('lob') && p.lobCd <= 0) fireLob(p.aim);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     if (held('melee') && p.meleeCd <= 0) { meleeSwing(p.aim); p.meleeCd = C.melee.cooldown; }
@@ -794,12 +898,13 @@
 
   function makeEnemy(def, x, y) {
     return {
-      def, x, y, hp: def.hp, maxHp: def.hp, attr: def.attribute, spawnT: C.enemy.spawn_telegraph,
-      state: def.behavior === 'flyer' ? 'drift' : (def.behavior === 'charge' ? 'chase' : 'move'),
+      def, x, y, hp: def.hp * DIFF.enemy_hp, maxHp: def.hp * DIFF.enemy_hp, attr: def.attribute, spawnT: C.enemy.spawn_telegraph,
+      state: def.behavior === 'flyer' ? 'drift' : def.behavior === 'charge' ? 'chase' : def.behavior === 'burrower' ? 'under' : 'move',
+      hidden: def.behavior === 'burrower',
       t: 0, vx: 0, vy: 0, kx: 0, ky: 0, flash: 0, h: def.behavior === 'flyer' ? def.params.hover_height : 0,
       fireT: def.params && def.params.fire_interval ? def.params.fire_interval * (0.5 + Math.random() * 0.5) : 0,
       diveT: def.params && def.params.dive_interval ? def.params.dive_interval * (0.5 + Math.random() * 0.5) : 0,
-      tx: 0, ty: 0, sizeMult: 1
+      tx: 0, ty: 0, sizeMult: def.size_mult || 1
     };
   }
 
@@ -807,6 +912,7 @@
     const def = ENEMY[id];
     const pt = at || randomSpawnPoint(rng);
     const e = makeEnemy(def, pt.x, pt.y);
+    if (def.behavior === 'burrower') e.t = def.params.hide_time * (0.4 + Math.random() * 0.6);
     if (def.behavior === 'flyer') {
       const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2;
       e.vx = Math.cos(a) * def.speed; e.vy = Math.sin(a) * def.speed;
@@ -819,14 +925,17 @@
     const scale = 1 + floor.index * C.dungeon.boss_hp_per_floor;
     const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
     e.isBoss = true;
-    e.hp = e.maxHp = def.hp * scale;
+    e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
     e.phase = 0; e.attr = def.phases[0].attribute; e.invulnT = 0;
     e.patternIdx = 0; e.waitT = 1.2; e.act = null;
     e.spawnT = 0.8;
     enemies.push(e);
   }
 
+  // 적 탄 속도 = 패턴 값 × 난이도 × 접근성(느린 탄)
+  function bulletMult() { return DIFF.bullet_speed * (save.options.slow_bullets ? C.options.slow_bullets.mult : 1); }
   function fireFan(x, y, angle, n, spreadDeg, speed, attr) {
+    speed *= bulletMult();
     for (let i = 0; i < n; i++) {
       if (enemyBulletCount() >= C.boss.max_bullets_on_screen) return;
       const a = angle + (i - (n - 1) / 2) * spreadDeg * Math.PI / 180;
@@ -835,6 +944,7 @@
     }
   }
   function fireRing(x, y, n, speed, offset, attr) {
+    speed *= bulletMult();
     for (let i = 0; i < n; i++) {
       if (enemyBulletCount() >= C.boss.max_bullets_on_screen) return;
       const a = offset + i / n * Math.PI * 2;
@@ -901,6 +1011,28 @@
         }
       }
     },
+    // 분열형: 느리게 다가온다. 쓰러지면 killEnemy에서 child로 나뉜다.
+    splitter(e, dt) {
+      const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+      const wob = 0.6 + 0.4 * Math.sin(time * 6 + e.x);
+      e.x += dx / d * e.def.speed * wob * dt; e.y += dy / d * e.def.speed * wob * dt;
+    },
+    // 매복형: 모래 속(무적 · 안 보임)에서 다가와 튀어나오며 원형탄, 잠깐 뒤 다시 숨는다
+    burrower(e, dt) {
+      const P = e.def.params;
+      e.t -= dt;
+      if (e.state === 'under') {
+        e.hidden = true;
+        const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+        if (d > 24) { e.x += dx / d * e.def.speed * dt; e.y += dy / d * e.def.speed * dt; }
+        if (e.t <= 0) { e.state = 'emerge'; e.t = P.telegraph; }
+      } else if (e.state === 'emerge') {
+        if (e.t <= 0) {
+          e.state = 'up'; e.hidden = false; e.t = P.up_time;
+          fireRing(e.x, e.y, P.ring_count, P.ring_speed, Math.random() * Math.PI, e.attr); SFX.enemyShot();
+        }
+      } else if (e.t <= 0) { e.state = 'under'; e.t = P.hide_time; }
+    },
     // 공용 보스 컨트롤러: 지금 페이즈의 패턴을 차례로 쓴다
     boss(e, dt) {
       if (e.invulnT > 0) { e.invulnT -= dt; return; }
@@ -928,6 +1060,8 @@
           e.waitT = pat.wait;
         } else if (pat.type === 'slam') {
           e.act = { pat, t: pat.telegraph, x: player.x, y: player.y };
+        } else if (pat.type === 'burrow') {
+          e.act = { pat, stage: 'down', t: pat.dive };
         }
         return;
       }
@@ -945,6 +1079,18 @@
         else {
           e.x += A.dx * pat.speed * dt; e.y += A.dy * pat.speed * dt;
           if (A.t <= 0) { e.act = null; e.waitT = pat.wait; }
+        }
+      } else if (pat.type === 'burrow') {
+        A.t -= dt;
+        if (A.stage === 'down') { if (A.t <= 0) { e.hidden = true; A.stage = 'move'; A.t = pat.travel; } }
+        else if (A.stage === 'move') {
+          const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
+          if (d > 8) { e.x += dx / d * pat.speed * dt; e.y += dy / d * pat.speed * dt; }
+          if (A.t <= 0) { A.stage = 'tele'; A.t = pat.telegraph; }
+        } else if (A.t <= 0) {
+          e.hidden = false;
+          fireRing(e.x, e.y, pat.count, pat.ring_speed, Math.random() * Math.PI, e.attr); SFX.bossPhase();
+          e.act = null; e.waitT = pat.wait;
         }
       } else if (pat.type === 'slam') {
         A.t -= dt;
@@ -974,7 +1120,7 @@
       e.y = Math.min(FLOOR.y1 - r, Math.max(FLOOR.y0 + r, e.y));
       // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
       const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
-      if (!player.dead && !overGround && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
+      if (!player.dead && !overGround && !e.hidden && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
         hurtPlayer(e.def.contact_damage);
       }
     }
@@ -996,7 +1142,8 @@
   }
 
   function damageEnemy(e, base, attr, kx, ky) {
-    if (e.dead || (e.isBoss && e.invulnT > 0)) return;
+    if (e.dead || e.hidden || (e.isBoss && e.invulnT > 0)) return;
+    if (e.isBoss) base *= run.mods.boss;
     const mult = Core.DamageCalc.multiplier(attr, e.attr, D.attribute_chart);
     e.hp -= Core.DamageCalc.compute(attr, e.attr, base, D.attribute_chart);
     e.flash = C.enemy.hit_flash;
@@ -1024,6 +1171,13 @@
   function killEnemy(e) {
     e.dead = true;
     SFX.kill();
+    const P = e.def.params;
+    if (e.def.behavior === 'splitter' && P && P.child) { // 분열: 작은 젤리로 나뉜다
+      for (let i = 0; i < P.split_count; i++) {
+        const c = spawnEnemy(P.child, { x: e.x + (i - (P.split_count - 1) / 2) * 14, y: e.y });
+        c.spawnT = 0.15; c.bug = e.bug;
+      }
+    }
     if (e.def.code_family) run.codes[e.def.code_family] = (run.codes[e.def.code_family] || 0) + (e.bug ? 2 : 1);
     run.kills[e.def.id] = (run.kills[e.def.id] || 0) + 1;
     if (e.isBoss) {
@@ -1033,7 +1187,7 @@
         dropAt(e.x + Math.cos(a) * 20, e.y + Math.sin(a) * 12, 'bits', 1);
       }
     } else if (run.rng() < C.drops.enemy_bit_chance) dropAt(e.x, e.y, 'bits', C.drops.enemy_bits);
-    if (player.tempT <= 0) player.bond = Math.min(C.bond.max, player.bond + C.bond.per_kill);
+    if (player.tempT <= 0) player.bond = Math.min(C.bond.max, player.bond + C.bond.per_kill * run.mods.bond);
     if (e.isBoss) { // 보스가 쓰러지면 졸개도 함께 사라진다
       for (const o of enemies) if (!o.isBoss) o.dead = true;
       clearEnemyBullets();
@@ -1051,7 +1205,7 @@
       }
       if (b.friendly) {
         for (const e of enemies) {
-          if (e.dead || e.spawnT > 0 || b.hits.includes(e)) continue;
+          if (e.dead || e.spawnT > 0 || e.hidden || b.hits.includes(e)) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) < enemyRadius(e) + b.r) {
             const sp = Math.hypot(b.vx, b.vy) || 1;
             damageEnemy(e, b.dmg, b.attr, b.vx / sp * C.enemy.knockback, b.vy / sp * C.enemy.knockback);
@@ -1117,10 +1271,10 @@
     if (tap('ArrowLeft') || tap('KeyA') || padDpadTap[2]) sel = (sel + n - 1) % n;
     if (tap('ArrowRight') || tap('KeyD') || padDpadTap[3]) sel = (sel + 1) % n;
     for (let i = 0; i < n && i < 9; i++) if (tap('Digit' + (i + 1))) sel = i;
-    if (sel !== evoMenu.sel) { evoMenu.sel = sel; renderEvoMenu(); }
+    if (sel !== evoMenu.sel) { evoMenu.sel = sel; renderEvoMenu(); SFX.uiMove(); }
     if (tap('Enter') || tap('NumpadEnter') || tap('Space') || (pad && pressed('move_skill'))) {
       const c = evoMenu.cands[evoMenu.sel];
-      if (!c.available) { beep(120, 0.15, 'square', 0.4); return; }
+      if (!c.available) { SFX.uiError(); return; }
       const m = MON[c.formId];
       player.baseForm = m;
       player.form = m;
@@ -1326,8 +1480,16 @@
       }
       return;
     }
-    drawShadow(e.x, e.y, size * (def.behavior === 'flyer' ? 0.5 : 0.7));
     const A = e.act;
+    if (e.hidden) { // 모래 속: 흙먼지만 보인다. 튀어나오기 직전에는 크게 깜빡인다
+      const near = e.state === 'emerge' || (A && A.stage === 'tele');
+      const r = size * (near ? 0.55 + 0.1 * Math.sin(time * 30) : 0.3);
+      ctx.strokeStyle = near ? 'rgba(239,68,68,0.9)' : 'rgba(80,55,20,0.6)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(e.x, e.y, r, r * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(90,60,25,0.35)'; ctx.fill();
+      return;
+    }
+    drawShadow(e.x, e.y, size * (def.behavior === 'flyer' ? 0.5 : 0.7));
     const warn = e.state === 'windup' || e.state === 'telegraph' || (A && (A.stage === 'tele' || A.pat.type === 'slam'));
     const invul = e.isBoss && e.invulnT > 0;
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
@@ -1399,6 +1561,40 @@
     ctx.globalAlpha = 1;
   }
 
+  // ---------- 모래 폭풍 (월드 1 고유 장치) ----------
+  // period초마다 마지막 duration초 동안 시야가 플레이어 둘레로 좁아진다.
+  function stormLevel() {
+    if (WORLD.gimmick !== 'sandstorm') return 0;
+    const S = C.sandstorm, ph = run.stormClock % S.period, start = S.period - S.duration;
+    if (ph < start) return 0;
+    return Math.min(1, (ph - start) / S.ramp, (S.period - ph) / S.ramp);
+  }
+  function updateStorm(dt) {
+    if (WORLD.gimmick !== 'sandstorm') return;
+    run.stormClock += dt;
+    const on = stormLevel() > 0;
+    if (on && !run.stormOn) showMsg('모래 폭풍!', 1.0);
+    run.stormOn = on;
+  }
+  function drawStorm() {
+    const k = stormLevel();
+    if (k <= 0) return;
+    const r = W + (C.sandstorm.radius_min - W) * k;
+    ctx.save();
+    ctx.globalAlpha = k;
+    ctx.fillStyle = C.sandstorm.color;
+    ctx.beginPath();
+    ctx.rect(RX - 4, RY - 4, RW + 8, RH + 8);
+    ctx.arc(player.x, player.y - 8, r, 0, Math.PI * 2, true);
+    ctx.fill('evenodd');
+    ctx.fillStyle = 'rgba(240,210,150,0.5)';
+    for (let i = 0; i < 40; i++) {
+      const x = RX + ((i * 53 + time * 160) % RW), y = RY + ((i * 37 + time * 25) % RH);
+      ctx.fillRect(Math.round(x), Math.round(y), 5, 1);
+    }
+    ctx.restore();
+  }
+
   // ---------- 링커 단말 HUD ----------
   // 화면 네 귀퉁이에 단말기 테두리 + LCD 창을 두고, 숫자·게이지는 캔버스, 한글은 DOM으로 그린다.
   const HUDC = C.hud;
@@ -1459,8 +1655,14 @@
     const map = floor.map;
     for (const r of map.rooms) {
       const st = floor.state[r.id];
-      if (!st.known && !st.visited) continue;
+      if (!st.known && !st.visited && !st.hinted) continue;
       const x = ox + r.x * (cw + gap), y = oy + r.y * (ch + gap);
+      if (!st.known && !st.visited) { // 호기심(다온): 비밀 방 자리를 흐리게
+        ctx.globalAlpha = 0.35 + 0.2 * Math.sin(time * 3);
+        ctx.fillStyle = C.room_colors.secret; ctx.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+        ctx.globalAlpha = 1;
+        continue;
+      }
       if (r === room) { ctx.fillStyle = big ? '#ffffff' : HUDC.ink; ctx.fillRect(x, y, cw, ch); }
       else if (st.visited) { ctx.fillStyle = big ? '#9ca3af' : HUDC.ink_soft; ctx.fillRect(x, y, cw, ch); }
       else { ctx.strokeStyle = big ? '#6b7280' : HUDC.ink_soft; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1); }
@@ -1493,7 +1695,7 @@
   }
 
   function drawSkillSlot(x, y, key, ready, cdRatio, active) {
-    const s = 26;
+    const s = 22;
     ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
     ctx.fillStyle = HUDC.lcd; ctx.fillRect(x, y, s, s);
     if (!ready) { ctx.fillStyle = 'rgba(29,59,51,0.45)'; ctx.fillRect(x, y, s, Math.round(s * cdRatio)); }
@@ -1537,11 +1739,12 @@
     const S = lcdRect(PANELS.skill);
     const mvS = C.move_skills[p.form.move_skill];
     const slots = [
-      { key: 'SPC', ready: p.moveCd <= 0, cd: p.moveCd / mvS.cooldown, active: p.dashT > 0 || p.flyT > 0 },
-      { key: 'E', ready: p.specialCd <= 0, cd: p.specialCd / p.form.special.cooldown, active: false },
+      { key: 'SPC', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 || p.flyT > 0 },
+      { key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
+      { key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
       { key: 'Q', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
-    slots.forEach((s, i) => drawSkillSlot(S.x + 6 + i * 34, S.y + 3, s.key, s.ready, s.cd, s.active));
+    slots.forEach((s, i) => drawSkillSlot(S.x + 3 + i * 25, S.y + 3, s.key, s.ready, s.cd, s.active));
 
     // DATA: 비트 · 열쇠 (3단계 전까지 0)
     const Dp = lcdRect(PANELS.data);
@@ -1581,14 +1784,27 @@
       { l: Dp.x + 3, t: Dp.y + 1, s: tagText, c: 'lcd small' },
       { l: Dp.x + 3, t: Dp.y + 10, s: `아이템 ${run.items.length} · 코드 ${codeTotal}`, c: 'lcd small' },
       { l: Dp.x + 3, t: Dp.y + 19, s: `${WORLD.name} ${floor.index + 1}층 ${floor.theme.name}`, c: 'lcd small' },
-      { l: S.x + 6, t: S.y + 31, s: C.move_skills[f.move_skill].label, c: 'lcd tiny' },
-      { l: S.x + 40, t: S.y + 31, s: C.specials[f.special.name].label, c: 'lcd tiny' },
-      { l: S.x + 74, t: S.y + 31, s: '진화', c: 'lcd tiny' },
+      { l: S.x + 3, t: S.y + 27, s: C.move_skills[f.move_skill].label, c: 'lcd tiny' },
+      { l: S.x + 28, t: S.y + 27, s: '간접', c: 'lcd tiny' },
+      { l: S.x + 53, t: S.y + 27, s: '궁극기', c: 'lcd tiny' },
+      { l: S.x + 78, t: S.y + 27, s: '진화', c: 'lcd tiny' },
+      { l: S.x + 3, t: S.y + 35, s: `E ${C.specials[f.special.name].label} · F ${f.attacks.lob}`, c: 'lcd tiny' },
       { l: BOSS_PANEL.x + 6, t: BOSS_PANEL.y + 2, s: boss ? `${boss.def.name} ${attrBadge(boss.attr)} 용량 ${bossCapacity(boss)}${C.capacity.unit}` : '', c: 'small' }
     ];
     const html = rows.filter(r => r.s).map(r =>
       `<div class="row ${r.c || ''}" style="left:${r.l * K}px;top:${r.t * K}px">${r.s}</div>`).join('');
     if (html !== infoEl._last) { infoEl.innerHTML = html; infoEl._last = html; }
+  }
+
+  // 형태의 기술 이름 목록 (Tab 창 · 도감)
+  function skillLines(f) {
+    const next = PARTNER_OF[f.id] ? Core.Evolution.nextForm(PARTNER_OF[f.id], player && player.route || 'normal', f.id) : null;
+    return `원거리 (방향키) <b>${f.attacks.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
+      근접 (Shift) <b>${f.attacks.melee}</b> <span class="dim">앞쪽 부채꼴</span><br>
+      간접 (F) <b>${f.attacks.lob}</b> <span class="dim">곡사 · 범위 · 숨은 적을 끌어냄</span><br>
+      이동 (Space) <b>${C.move_skills[f.move_skill].label}</b><br>
+      궁극기 (E) <b>${C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +
+      (next ? `<br>일시 진화 (Q) <b>${MON[next].name}</b>` : '');
   }
 
   // Tab: 형태 정보 · 아이템 · 소스 코드
@@ -1605,6 +1821,7 @@
       이동 기술 ${C.move_skills[f.move_skill].label} · 궁극기 ${C.specials[f.special.name].label}<br>
       공격 ${st('attack')} · 연사 ${st('fire_rate')} · 이동 ${st('speed')} · 사거리 ${st('range')}<br>
       용량 <b>${playerCapacity()}${C.capacity.unit}</b> <span class="dim">(강함을 한 숫자로 본 값)</span>
+      <div class="ptitle">기술</div>${skillLines(f)}
       <div class="ptitle">아이템</div>${items}
       <div class="ptitle">소스 코드 · 비트 ${run.bits} · 열쇠 ${run.keys}</div>${codes}
       <div class="dim">시드 ${run.seed}</div>`;
@@ -1614,15 +1831,46 @@
 
   // ---------- 캐시 섬 거점 · 타이틀 · 결과 ----------
   const HUB_MAIN = [
-    { id: 'go', label: '원정 떠나기', sub: () => `${WORLD.name} 4층 · 크래시 크로우` },
+    { id: 'go', label: '원정 떠나기', sub: () => {
+      const sp = setupPick();
+      return `${sp.partner.child} · ${MON[sp.partner.start_monster].name} / ${sp.world.name} / ${sp.diff.label}`;
+    } },
     { id: 'upgrade', label: '영구 강화', sub: () => `기록 조각 ${save.fragments}` },
     { id: 'dex', label: '도감', sub: () => `소스 코드 · 형태 · 적` },
     { id: 'talk', label: '아카이브 할멈', sub: () => '이야기 듣기' },
+    { id: 'options', label: '설정', sub: () => '적 탄 속도 · 피격 판정 · 자동 사격' },
     { id: 'wipe', label: '기록 지우기', sub: () => '저장을 처음으로' }
   ];
+  // 원정 준비: 열린 파트너 · 월드 · 난이도 중에서 고른다 (save.last에 남긴다)
+  function setupLists() {
+    return {
+      partners: D.partners.filter(p => Core.Meta.isUnlocked(save, p.unlock)),
+      worlds: D.worlds.filter(w => Core.Meta.isUnlocked(save, w.unlock)),
+      diffs: Object.keys(C.difficulty).filter(id => Core.Meta.difficultyUnlocked(save, C.difficulty[id]))
+    };
+  }
+  function setupPick() {
+    const L = setupLists(), last = save.last;
+    const partner = L.partners.find(p => p.id === last.partner) || L.partners[0];
+    const world = L.worlds.find(w => w.id === last.world) || L.worlds[0];
+    const diffId = L.diffs.includes(last.difficulty) ? last.difficulty : 'normal';
+    return { partner, world, diffId, diff: C.difficulty[diffId] };
+  }
+  function cycleSetup(row, step) {
+    const L = setupLists(), sp = setupPick();
+    const turn = (list, cur) => list[(list.indexOf(cur) + step + list.length) % list.length];
+    if (row === 0) save.last.partner = turn(L.partners, sp.partner).id;
+    if (row === 1) save.last.world = turn(L.worlds, sp.world).id;
+    if (row === 2) save.last.difficulty = turn(L.diffs, sp.diffId);
+    PARTNER = setupPick().partner;
+    writeSave();
+  }
+  const OPTION_IDS = Object.keys(C.options);
+
   function goHub() {
     mode = 'hub';
     hub = { page: 'main', sel: 0, wipeArm: false, line: '' };
+    PARTNER = setupPick().partner;
     infoEl.innerHTML = ''; infoEl._last = null;
     panelEl.style.display = 'none'; evoEl.style.display = 'none';
     msgEl.textContent = ''; msgT = 0;
@@ -1634,10 +1882,19 @@
     screenEl.style.display = 'block';
   }
   function menuKeys() {
+    const k = menuKeysRaw();
+    if (k.up || k.down || k.left || k.right) SFX.uiMove();
+    if (k.ok) SFX.uiSelect();
+    else if (k.back) SFX.uiBack();
+    return k;
+  }
+  function menuKeysRaw() {
     const tap = c => frameTaps.has(c);
     return {
       up: tap('ArrowUp') || tap('KeyW') || padDpadTap[0],
       down: tap('ArrowDown') || tap('KeyS') || padDpadTap[1],
+      left: tap('ArrowLeft') || tap('KeyA') || padDpadTap[2],
+      right: tap('ArrowRight') || tap('KeyD') || padDpadTap[3],
       ok: tap('Enter') || tap('NumpadEnter') || tap('Space') || (pad && pressed('move_skill')),
       back: tap('Escape') || tap('Backspace')
     };
@@ -1654,6 +1911,70 @@
     save.talk++;
     writeSave();
     return line;
+  }
+
+  // ---------- 도감 ----------
+  // 왼쪽: 목록(형태 → 적 → 보스), 오른쪽: 고른 항목의 자세한 내용. 못 본 것은 ？？？
+  function dexEntries() {
+    const out = [];
+    for (const p of D.partners) {
+      const ids = [p.start_monster].concat(...Object.values(p.routes).map(r => r.forms)).filter((id, i, a) => a.indexOf(id) === i);
+      for (const id of ids) out.push({ kind: 'form', id, partner: p });
+    }
+    for (const e of D.enemies) if (!/_small$/.test(e.id)) out.push({ kind: 'enemy', id: e.id });
+    for (const b of D.bosses) out.push({ kind: 'boss', id: b.id });
+    return out;
+  }
+  function dexSeen(en) {
+    if (en.kind === 'form') return !!save.dex.forms[en.id] || (en.id === en.partner.start_monster && Core.Meta.isUnlocked(save, en.partner.unlock));
+    return !!save.dex.enemies[en.id];
+  }
+  function routeOf(partner, formId) {
+    const hits = Object.entries(partner.routes).filter(([, r]) => r.forms.includes(formId));
+    return hits.find(([n]) => n === 'normal') || hits[0] || null;
+  }
+  function renderDex() {
+    const list = dexEntries(), sel = Math.min(hub.sel, list.length - 1), en = list[sel];
+    const from = Math.max(0, Math.min(sel - 7, list.length - 15));
+    const items = list.slice(from, from + 15).map((x, i) => {
+      const def = x.kind === 'form' ? MON[x.id] : x.kind === 'enemy' ? ENEMY[x.id] : BOSS[x.id];
+      const name = dexSeen(x) ? def.name : '？？？';
+      const tag = x.kind === 'form' ? C.stage_labels[def.stage] : x.kind === 'boss' ? '보스' : '적';
+      return `<div class="opt ${from + i === sel ? 'sel' : ''}">${name} <span class="tag">${tag}</span></div>`;
+    }).join('');
+    let detail;
+    if (en.kind === 'form') {
+      const m = MON[en.id], seen = dexSeen(en), rr = routeOf(en.partner, en.id);
+      const routeTxt = !rr ? '시작 형태' : (() => {
+        const [name, r] = rr, cu = r.code_unlock;
+        const cond = name === 'normal' ? '조건 없음' :
+          `태그 ${Object.entries(r.tags).map(([t, n]) => `${C.tags[t].label} ${n}`).join(' · ')} + ${C.code_families[cu.family]} 코드 ${Math.min(save.codes[cu.family] || 0, cu.count)}/${cu.count}`;
+        return `${C.route_labels[name]} 루트 · ${cond}`;
+      })();
+      detail = seen ? `<div class="big">${m.name}</div>
+        <div>${en.partner.child}의 파트너 · ${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} · 용량 ${Core.dataCapacity(m, {}, C.capacity)}${C.capacity.unit}</div>
+        <div class="dim">체력 ${m.stats.hp} · 이동 ${m.stats.speed} · 공격 ${m.stats.attack} · 연사 ${m.stats.fire_rate} · 사거리 ${m.stats.range}</div>
+        <div class="ptitle">기술</div>${skillLines(m)}
+        <div class="ptitle">진화</div>${routeTxt}`
+        : `<div class="big">？？？</div><div>${C.stage_labels[m.stage]} · ${en.partner.child}의 파트너</div>
+        <div class="ptitle">여는 법</div>${Core.Meta.isUnlocked(save, en.partner.unlock) ? routeTxt + '에서 진화하면 기록됩니다' : `${D.worlds[en.partner.unlock.world_clear].name}를 깨면 파트너가 열립니다`}`;
+    } else {
+      const def = en.kind === 'enemy' ? ENEMY[en.id] : BOSS[en.id], n = save.dex.enemies[en.id] || 0;
+      const where = D.worlds.filter(w => w.floors.some(f => (f.enemies || []).includes(en.id) || f.boss === en.id)).map(w => w.name).join(' · ');
+      if (!dexSeen(en)) detail = `<div class="big">？？？</div><div>${en.kind === 'boss' ? '보스' : '적'} · 나오는 곳 ${where || '-'}</div><div class="dim">쓰러뜨리면 기록됩니다</div>`;
+      else if (en.kind === 'enemy') detail = `<div class="big">${def.name}</div>
+        <div>${C.behavior_labels[def.behavior]} · ${attrBadge(def.attribute)} · 체력 ${def.hp} · ${C.code_families[def.code_family]} 코드</div>
+        <div class="dim">나오는 곳 ${where} · 쓰러뜨린 수 ${n}</div>`;
+      else detail = `<div class="big">${def.name}</div>
+        <div>${def.role === 'world' ? '월드 보스' : '중간 보스'} · 체력 ${def.hp} · 용량 ${def.capacity}${C.capacity.unit} · 쓰러뜨린 수 ${n}</div>
+        <div class="dim">나오는 곳 ${where}</div>
+        ${def.phases.map((ph, i) => `<div class="ptitle">${i + 1}페이즈 ${attrBadge(ph.attribute)}</div>${ph.patterns.map(pt => C.pattern_labels[pt.type]).filter((x, j, a) => a.indexOf(x) === j).join(' · ')}`).join('')}`;
+    }
+    const codes = Object.keys(C.code_families).map(k => `${C.code_families[k]} ${save.codes[k] || 0}`).join(' · ');
+    const seenN = list.filter(dexSeen).length;
+    screenShow('dex', `<div class="ptitle">도감 ${seenN}/${list.length} · 소스 코드 ${codes}</div>
+      <div class="cols"><div class="list">${items}</div><div class="detail">${detail}</div></div>
+      <div class="dim foot">↑↓ 고르기 · Esc 돌아가기</div>`);
   }
 
   function renderHub() {
@@ -1674,23 +1995,26 @@
       body = `<div class="ptitle">영구 강화 · 기록 조각 ${save.fragments}</div>${body}
         <div class="dim foot">Enter 사기 · Esc 돌아가기</div>`;
     } else if (h.page === 'dex') {
-      const codes = Object.keys(C.code_families).map(k => {
-        const unlocks = Object.entries(PARTNER.routes).filter(([, r]) => r.code_unlock && r.code_unlock.family === k)
-          .map(([name, r]) => {
-            const f = MON[r.forms[r.forms.length - 1]], have = save.codes[k] || 0, ok = have >= r.code_unlock.count;
-            return `${ok ? f.name : '？？？'} ${Math.min(have, r.code_unlock.count)}/${r.code_unlock.count}${ok ? ' 해금' : ''}`;
-          }).join(' · ');
-        return `${C.code_families[k]} <b>${save.codes[k] || 0}</b>${unlocks ? ` <span class="dim">→ ${unlocks}</span>` : ''}`;
-      }).join('<br>');
-      const forms = [PARTNER.start_monster].concat(...Object.values(PARTNER.routes).map(r => r.forms))
-        .filter((id, i, a) => a.indexOf(id) === i)
-        .map(id => { const m = MON[id]; return save.dex.forms[id] || id === PARTNER.start_monster ? `${m.name}(${C.stage_labels[m.stage]})` : `？？？(${C.stage_labels[m.stage]})`; })
-        .join(' · ');
-      const foes = D.enemies.concat(D.bosses).map(e => save.dex.enemies[e.id] ? `${e.name} ${save.dex.enemies[e.id]}` : '？？？').join(' · ');
-      body = `<div class="ptitle">소스 코드</div>${codes}
-        <div class="ptitle">형태</div>${forms}
-        <div class="ptitle">쓰러뜨린 적</div>${foes}
-        <div class="dim foot">Esc 돌아가기</div>`;
+      renderDex(); return;
+    } else if (h.page === 'setup') {
+      const sp = setupPick(), L = setupLists();
+      const lockedP = D.partners.filter(p => !L.partners.includes(p)).map(p => `${p.child} · ${MON[p.start_monster].name}(${D.worlds[p.unlock.world_clear].name} 클리어)`);
+      const lockedW = D.worlds.filter(w => !L.worlds.includes(w)).map(w => `${w.name}(${D.worlds[w.unlock.world_clear].name} 클리어)`);
+      const lockedD = Object.entries(C.difficulty).filter(([id]) => !L.diffs.includes(id)).map(([, d]) => `${d.label}(${C.difficulty[d.unlock.clear_on].label}로 클리어)`);
+      const sm = MON[sp.partner.start_monster];
+      const rows = [
+        ['파트너', `${sp.partner.child} · ${sm.name}`, `덕목 ${sp.partner.virtue} · ${C.virtue_labels[sp.partner.virtue_passive.id]}`, lockedP],
+        ['월드', sp.world.name, `${ATTR[sp.world.main_attribute].label} 속성이 많음 · ${C.gimmick_labels[sp.world.gimmick]}`, lockedW],
+        ['난이도', sp.diff.label, sp.diff.desc, lockedD],
+        ['출발', '', 'Enter', []]
+      ];
+      body = `<div class="ptitle">원정 준비</div>` + rows.map((r, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">
+        ${r[0]} ${r[1] ? `<b>◀ ${r[1]} ▶</b>` : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span></div>`).join('') +
+        `<div class="dim foot">↑↓ 줄 · ←→ 바꾸기 · Enter 출발 · Esc 돌아가기</div>`;
+    } else if (h.page === 'options') {
+      body = `<div class="ptitle">설정 (접근성)</div>` + OPTION_IDS.map((id, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">
+        ${C.options[id].label} <b>${save.options[id] ? '켬' : '끔'}</b></div>`).join('') +
+        `<div class="dim foot">Enter 켜고 끄기 · Esc 돌아가기</div>`;
     } else if (h.page === 'talk') {
       body = `<div class="ptitle">아카이브 할멈</div><div class="talk">${h.line}</div>
         <div class="dim foot">Enter 다음 이야기 · Esc 돌아가기</div>`;
@@ -1700,14 +2024,17 @@
 
   function updateHub() {
     const h = hub, k = menuKeys();
-    const n = h.page === 'main' ? HUB_MAIN.length : h.page === 'upgrade' ? HUB.upgrades.length : 1;
+    const n = h.page === 'main' ? HUB_MAIN.length : h.page === 'upgrade' ? HUB.upgrades.length
+      : h.page === 'setup' ? 4 : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
     if (k.up) { h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
     if (k.down) { h.sel = (h.sel + 1) % n; h.wipeArm = false; }
+    if (h.page === 'setup' && h.sel < 3 && (k.left || k.right)) cycleSetup(h.sel, k.left ? -1 : 1);
     if (k.back && h.page !== 'main') { h.page = 'main'; h.sel = 0; }
     if (k.ok) {
       if (h.page === 'main') {
         const id = HUB_MAIN[h.sel].id;
-        if (id === 'go') { newRun(randomSeed()); return; }
+        if (id === 'go') { h.page = 'setup'; h.sel = 3; }
+        if (id === 'options') { h.page = 'options'; h.sel = 0; }
         if (id === 'upgrade') { h.page = 'upgrade'; h.sel = 0; }
         if (id === 'dex') { h.page = 'dex'; h.sel = 0; }
         if (id === 'talk') { h.page = 'talk'; h.line = nextTalkLine(); }
@@ -1717,22 +2044,26 @@
         }
       } else if (h.page === 'upgrade') {
         const out = Core.Meta.buy(save, HUB.upgrades[h.sel]);
-        if (out.ok) { save = out.save; writeSave(); SFX.item(); } else beep(120, 0.15, 'square', 0.4);
+        if (out.ok) { save = out.save; writeSave(); SFX.item(); } else SFX.uiError();
       } else if (h.page === 'talk') h.line = nextTalkLine();
+      else if (h.page === 'setup') { newRun(randomSeed()); return; }
+      else if (h.page === 'options') { const id = OPTION_IDS[h.sel]; save.options[id] = !save.options[id]; writeSave(); }
     }
     renderHub();
   }
 
   function renderResult() {
     const r = result;
-    const head = r.how === 'clear' ? `${WORLD.name} 클리어!` : r.how === 'dead' ? '되감기 — 캐시 섬으로' : '원정 포기';
+    const head = r.how === 'clear' ? `${r.world.name} 클리어!` : r.how === 'dead' ? '되감기 — 캐시 섬으로' : '원정 포기';
+    const opened = r.unlocked.length ? `<div class="ptitle">새로 열림</div><div><b>${r.unlocked.join(' · ')}</b></div>` : '';
     const codes = Object.entries(r.res.codes).map(([k, n]) => `${C.code_families[k] || k} +${n}`).join(' · ') || '없음';
     screenShow('result', `<div class="big">${head}</div>
+      <div class="dim">${r.partner.child} · ${r.world.name} · ${r.diff.label}</div>
       <div>도달 ${r.floor}층 · 형태 ${r.form.name}(${C.stage_labels[r.form.stage]}) · 용량 ${Core.dataCapacity(r.form, {}, C.capacity)}${C.capacity.unit}</div>
       <div>처치 ${r.killTotal} · 보스 ${r.res.bossesKilled} · 아이템 ${r.items}개</div>
       <div>소스 코드 ${codes} <span class="dim">(저장됨)</span></div>
       <div>기록 조각 <b>+${r.fragments}</b> <span class="dim">(가진 조각 ${save.fragments})</span></div>
-      <div class="dim">남은 비트 ${r.bitsLost}개는 사라집니다 · 시드 ${r.seed}</div>
+      <div class="dim">남은 비트 ${r.bitsLost}개는 사라집니다 · 시드 ${r.seed}</div>${opened}
       <div class="foot">Enter 캐시 섬으로</div>`);
   }
 
@@ -1799,6 +2130,7 @@
     if (pressed('debug_clear') && !evoMenu) for (const e of enemies) if (!e.dead) killEnemy(e);
     if (pressed('pause') && !player.dead && !evoMenu && !choiceMenu) {
       paused = !paused;
+      if (paused) SFX.uiSelect(); else SFX.uiBack();
       showMsg(paused ? `일시정지<br><span style="font-size:0.6em">시드 ${run.seed}</span>` : '', paused ? 9999 : 0);
     }
 
@@ -1811,8 +2143,10 @@
       if (deathT > 0) { deathT -= dt; if (deathT <= 0) { endRun('dead'); requestAnimationFrame(frame); return; } }
       time += dt;
       updatePlayer(dt);
+      updateStorm(dt);
       updateEnemies(dt);
       updateBullets(dt);
+      updateLobs(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }
@@ -1825,6 +2159,8 @@
 
     drawRoom();
     drawWorld();
+    drawLobs();
+    drawStorm();
     drawHud();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }

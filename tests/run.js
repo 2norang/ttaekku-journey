@@ -58,7 +58,24 @@ test('아무것도 안 누르면 null', () => eq(lastPressedDir([]), null));
 test('관성: 한 프레임에 최고 속도까지 가지 않음', () => { const v = approachVelocity(0, 0, 80, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
 test('관성: 떼면 서서히 멈춤', () => { const v = approachVelocity(80, 0, 0, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
 test('관성: 충분히 지나면 최고 속도', () => { let v = { x: 0, y: 0 }; for (let i = 0; i < 120; i++) v = approachVelocity(v.x, v.y, 80, 0, 14, 9, 1 / 60); near(Math.round(v.x), 80); });
-test('설정: 공격 4방향', () => eq(D.config.player.shoot_directions, 4));
+test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
+test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
+  eq(D.config.lob.cooldown > 0, true);
+  D.monsters.forEach(m => ['shot', 'melee', 'lob'].forEach(k => { if (!m.attacks || !m.attacks[k]) throw new Error(m.id + ' ' + k); }));
+});
+test('메타: 월드 0을 깨면 프로스 · 패킷 사막 · 하드가 열림', () => {
+  let s = Core.Meta.newSave();
+  eq(Core.Meta.isUnlocked(s, D.partners[1].unlock), false);
+  s = Core.Meta.commitRun(s, { clear: true, world: 0, difficulty: 'normal' }, D.config.meta.fragments).save;
+  eq(Core.Meta.isUnlocked(s, D.partners[1].unlock), true);
+  eq(Core.Meta.isUnlocked(s, D.worlds[1].unlock), true);
+  eq(Core.Meta.difficultyUnlocked(s, D.config.difficulty.hard), true);
+  eq(Core.Meta.difficultyUnlocked(s, D.config.difficulty.collapse), false);
+});
+test('메타: 난이도 배율로 기록 조각이 늘어남', () => eq(Core.Meta.fragmentsFor({ floorsCleared: 2, fragmentMult: 1.5 }, D.config.meta.fragments), Math.round(2 * D.config.meta.fragments.per_floor * 1.5)));
+test('메타: 3단계 저장의 클리어 수를 월드 0 기본으로 옮김', () => eq(Core.Meta.normalize({ clears: 2 }).clearsBy['0:normal'], 2));
+test('메타: 코드로 열린 루트 목록', () => eq(Core.Meta.codeRoutes(D.partners, { machine: 40, noise: 40 }).join(','), 'hangyeol:variant,daon:variant'));
+test('메타: 오늘의 시드는 같은 날 같음', () => eq(Core.Meta.dailySeed(new Date(2026, 11, 11)), Core.Meta.dailySeed(new Date(2026, 11, 11, 23))));
 
 console.log('근접 판정');
 const { inArc } = Core;
@@ -81,10 +98,12 @@ test('루트에 없는 형태는 null', () => eq(Evolution.nextForm(p, 'variant'
 console.log('데이터');
 test('데이터 형식 점검 통과', () => { const errs = validateData(D); if (errs.length) throw new Error(errs.join('\n       ')); });
 test('형태 크기: 1·2단계 32, 3·4단계 48', () => D.monsters.forEach(m => eq(m.size, m.stage <= 2 ? 32 : 48, m.id)));
-test('적 3종 행동: charge · shooter · flyer', () => {
-  const b = D.enemies.map(e => e.behavior).sort().join(',');
-  eq(b, 'charge,flyer,shooter');
+test('적 행동 5종: charge · shooter · flyer · splitter · burrower', () => {
+  const b = [...new Set(D.enemies.map(e => e.behavior))].sort().join(',');
+  eq(b, 'burrower,charge,flyer,shooter,splitter');
 });
+test('분열 적의 child가 있는 적', () => D.enemies.filter(e => e.behavior === 'splitter' && e.params.child)
+  .forEach(e => { if (!D.enemies.find(x => x.id === e.params.child)) throw new Error(e.id); }));
 test('이동 기술 돌진·날기가 모두 쓰임', () => {
   const mv = new Set(D.monsters.map(m => m.move_skill));
   eq([...mv].sort().join(','), 'dash,fly');
@@ -186,7 +205,11 @@ test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(part
 
 console.log('아이템');
 const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
-test('아이템 10종', () => eq(D.items.length, 10));
+test('아이템 40종', () => eq(D.items.length, 40));
+test('아이템 새 효과: 관통 · 유대 · 근접 · 보스 배율', () => {
+  const m = Core.itemMods(['rail_coil', 'echo_shell', 'wild_heart', 'wolf_fang', 'boss_tracker', 'heat_sink'], Object.fromEntries(D.items.map(i => [i.id, i])));
+  eq(m.pierce, 2); near(m.bond, 1.5); near(m.melee, 1.5); near(m.boss, 1.4); near(m.special_cd, 0.75);
+});
 test('공격력 배율은 곱해짐', () => near(itemMods(['sharp_claw', 'grit_band'], IT).attack, 1.25 * 1.1));
 test('최대 체력 합산', () => near(itemMods(['roast_meat', 'cracked_core'], IT).max_hp, 0.5));
 test('태그 개수', () => { const t = itemTags(['roast_meat', 'sharp_claw', 'scope_lens'], IT); eq(t.wild, 2); eq(t.machine, 1); });

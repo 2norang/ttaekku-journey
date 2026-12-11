@@ -1,5 +1,7 @@
 // 아이템. type: passive / active / card. tags는 진화 루트 조건에 쓰인다(config.tags).
 // effects: stat(attack · fire_rate · speed · range 배율) / max_hp / heal(amount 또는 "full") / invuln(무적 시간 +초)
+//   4단계 추가: pierce(관통 +n) / bond(유대 증가 배율) / melee(근접 피해 배율) / move_cd(이동 기술 쿨 배율)
+//   special_cd(궁극기 쿨 배율) / boss(보스 피해 배율) / bits · keys(주울 때 바로 받음)
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.items = [
   { "id": "roast_meat", "name": "구운 고기", "type": "passive", "tags": ["wild"],
@@ -31,5 +33,35 @@ GAME_DATA.items = [
     "effects": [{ "type": "invuln", "add": 0.3 }] },
   { "id": "black_bug", "name": "검은 버그 조각", "type": "passive", "tags": ["damaged"],
     "desc": "공격력 +15%, 연사 +15%", "color": "#18181b",
-    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.15 }, { "type": "stat", "stat": "fire_rate", "mult": 1.15 }] }
+    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.15 }, { "type": "stat", "stat": "fire_rate", "mult": 1.15 }] },
+  {"id": "cactus_jerky", "name": "선인장 육포", "type": "passive", "tags": ["wild"], "desc": "최대 체력 +1, 이동 -5%", "color": "#65a30d", "effects": [{"type": "max_hp", "amount": 1}, {"type": "heal", "amount": 1}, {"type": "stat", "stat": "speed", "mult": 0.95}]},
+  {"id": "wolf_fang", "name": "늑대 송곳니", "type": "passive", "tags": ["wild"], "desc": "근접 피해 +50%", "color": "#e5e7eb", "effects": [{"type": "melee", "mult": 1.5}]},
+  {"id": "hunter_eye", "name": "사냥꾼의 눈", "type": "passive", "tags": ["wild"], "desc": "사거리 +20%, 공격력 +10%", "color": "#ca8a04", "effects": [{"type": "stat", "stat": "range", "mult": 1.2}, {"type": "stat", "stat": "attack", "mult": 1.1}]},
+  {"id": "wild_heart", "name": "야생의 심장", "type": "passive", "tags": ["wild"], "desc": "유대 게이지가 50% 빨리 찬다", "color": "#dc2626", "effects": [{"type": "bond", "mult": 1.5}]},
+  {"id": "tail_whip", "name": "꼬리 채찍", "type": "passive", "tags": ["wild"], "desc": "근접 피해 +30%, 이동 +5%", "color": "#92400e", "effects": [{"type": "melee", "mult": 1.3}, {"type": "stat", "stat": "speed", "mult": 1.05}]},
+  {"id": "heat_sink", "name": "방열판", "type": "passive", "tags": ["machine"], "desc": "궁극기 쿨타임 -25%", "color": "#94a3b8", "effects": [{"type": "special_cd", "mult": 0.75}]},
+  {"id": "rail_coil", "name": "레일 코일", "type": "passive", "tags": ["machine"], "desc": "탄 관통 +1", "color": "#0284c7", "effects": [{"type": "pierce", "add": 1}]},
+  {"id": "servo_leg", "name": "서보 다리", "type": "passive", "tags": ["machine"], "desc": "이동 +15%", "color": "#475569", "effects": [{"type": "stat", "stat": "speed", "mult": 1.15}]},
+  {"id": "cache_drive", "name": "캐시 드라이브", "type": "passive", "tags": ["machine"], "desc": "연사 +10%, 비트 +8", "color": "#0369a1", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.1}, {"type": "bits", "amount": 8}]},
+  {"id": "turbo_fan", "name": "터보 팬", "type": "passive", "tags": ["machine"], "desc": "이동 기술 쿨타임 -35%", "color": "#64748b", "effects": [{"type": "move_cd", "mult": 0.65}]},
+  {"id": "glitch_eye", "name": "글리치 눈", "type": "passive", "tags": ["damaged"], "desc": "공격력 +40%, 최대 체력 -0.5", "color": "#b91c1c", "effects": [{"type": "stat", "stat": "attack", "mult": 1.4}, {"type": "max_hp", "amount": -0.5}]},
+  {"id": "broken_clock", "name": "멈춘 시계", "type": "passive", "tags": ["damaged"], "desc": "연사 +35%, 사거리 -15%", "color": "#7f1d1d", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.35}, {"type": "stat", "stat": "range", "mult": 0.85}]},
+  {"id": "rust_blade", "name": "녹슨 칼날", "type": "passive", "tags": ["damaged"], "desc": "근접 피해 +80%, 이동 -5%", "color": "#9a3412", "effects": [{"type": "melee", "mult": 1.8}, {"type": "stat", "stat": "speed", "mult": 0.95}]},
+  {"id": "overflow_cell", "name": "넘친 전지", "type": "passive", "tags": ["damaged", "machine"], "desc": "궁극기 쿨타임 -40%, 무적 시간 -0.2초", "color": "#ea580c", "effects": [{"type": "special_cd", "mult": 0.6}, {"type": "invuln", "add": -0.2}]},
+  {"id": "purify_lamp", "name": "정화 등불", "type": "passive", "tags": ["purify"], "desc": "체력 전부 회복, 무적 시간 +0.2초", "color": "#f5d0fe", "effects": [{"type": "heal", "amount": "full"}, {"type": "invuln", "add": 0.2}]},
+  {"id": "white_feather", "name": "하얀 깃털", "type": "passive", "tags": ["purify"], "desc": "이동 +10%, 무적 시간 +0.2초", "color": "#fdf4ff", "effects": [{"type": "stat", "stat": "speed", "mult": 1.1}, {"type": "invuln", "add": 0.2}]},
+  {"id": "halo_ring", "name": "빛 고리", "type": "passive", "tags": ["purify"], "desc": "보스 피해 +25%", "color": "#f0abfc", "effects": [{"type": "boss", "mult": 1.25}]},
+  {"id": "spring_water", "name": "샘물 병", "type": "passive", "tags": ["purify"], "desc": "최대 체력 +1", "color": "#a5f3fc", "effects": [{"type": "max_hp", "amount": 1}, {"type": "heal", "amount": "full"}]},
+  {"id": "old_compass", "name": "낡은 나침반", "type": "passive", "tags": ["curiosity"], "desc": "사거리 +15%, 열쇠 +1", "color": "#facc15", "effects": [{"type": "stat", "stat": "range", "mult": 1.15}, {"type": "keys", "amount": 1}]},
+  {"id": "magnifier", "name": "돋보기", "type": "passive", "tags": ["curiosity"], "desc": "공격력 +15%", "color": "#fde047", "effects": [{"type": "stat", "stat": "attack", "mult": 1.15}]},
+  {"id": "map_scrap", "name": "지도 조각", "type": "passive", "tags": ["curiosity"], "desc": "비트 +12", "color": "#fef08a", "effects": [{"type": "bits", "amount": 12}]},
+  {"id": "spare_key", "name": "예비 열쇠", "type": "passive", "tags": ["curiosity"], "desc": "열쇠 +2", "color": "#fbbf24", "effects": [{"type": "keys", "amount": 2}]},
+  {"id": "grit_gloves", "name": "끈기 장갑", "type": "passive", "tags": ["perseverance"], "desc": "공격력 +20%, 근접 +20%", "color": "#f59e0b", "effects": [{"type": "stat", "stat": "attack", "mult": 1.2}, {"type": "melee", "mult": 1.2}]},
+  {"id": "steady_boots", "name": "단단한 장화", "type": "passive", "tags": ["perseverance"], "desc": "최대 체력 +0.5, 무적 시간 +0.3초", "color": "#b45309", "effects": [{"type": "max_hp", "amount": 0.5}, {"type": "heal", "amount": 0.5}, {"type": "invuln", "add": 0.3}]},
+  {"id": "bond_charm", "name": "유대 부적", "type": "passive", "tags": ["perseverance"], "desc": "유대 게이지가 30% 빨리 찬다, 공격 +10%", "color": "#fb923c", "effects": [{"type": "bond", "mult": 1.3}, {"type": "stat", "stat": "attack", "mult": 1.1}]},
+  {"id": "packet_sand", "name": "패킷 모래", "type": "passive", "tags": [], "desc": "연사 +15%", "color": "#d6c38f", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.15}]},
+  {"id": "echo_shell", "name": "메아리 소라", "type": "passive", "tags": [], "desc": "탄 관통 +1, 공격력 -10%", "color": "#e7e5e4", "effects": [{"type": "pierce", "add": 1}, {"type": "stat", "stat": "attack", "mult": 0.9}]},
+  {"id": "boss_tracker", "name": "보스 추적기", "type": "passive", "tags": [], "desc": "보스 피해 +40%", "color": "#f87171", "effects": [{"type": "boss", "mult": 1.4}]},
+  {"id": "lucky_bit", "name": "행운의 비트", "type": "passive", "tags": [], "desc": "비트 +20", "color": "#fde68a", "effects": [{"type": "bits", "amount": 20}]},
+  {"id": "long_cable", "name": "긴 케이블", "type": "passive", "tags": [], "desc": "사거리 +30%", "color": "#a3a3a3", "effects": [{"type": "stat", "stat": "range", "mult": 1.3}]}
 ];

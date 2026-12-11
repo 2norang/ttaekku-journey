@@ -244,7 +244,8 @@
 
   // ---------- 아이템 ----------
   function itemMods(itemIds, itemDefs) {
-    const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0 };
+    const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0,
+      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1 };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
@@ -252,6 +253,8 @@
         if (ef.type === 'stat') mods[ef.stat] *= ef.mult;
         else if (ef.type === 'max_hp') mods.max_hp += ef.amount;
         else if (ef.type === 'invuln') mods.invuln_add += ef.add;
+        else if (ef.type === 'pierce') mods.pierce += ef.add;
+        else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
       }
     }
     return mods;
@@ -289,7 +292,8 @@
   // 저장 형태: { codes:{계열:n}, fragments, upgrades:{id:레벨}, dex:{enemies:{id:n}, forms:{id:true}}, runs, clears, talk }
   const Meta = {
     newSave() {
-      return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, talk: 0 };
+      return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, talk: 0,
+        clearsBy: {}, options: {}, last: { partner: null, world: 0, difficulty: 'normal' } };
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -303,12 +307,21 @@
       for (const [k, v] of Object.entries(dex.enemies || {})) s.dex.enemies[k] = num(v);
       for (const k of Object.keys(dex.forms || {})) s.dex.forms[k] = true;
       s.runs = num(raw.runs); s.clears = num(raw.clears); s.talk = num(raw.talk);
+      for (const [k, v] of Object.entries(raw.clearsBy || {})) s.clearsBy[k] = num(v);
+      if (s.clears > 0 && !Object.keys(s.clearsBy).length) s.clearsBy['0:normal'] = s.clears; // 3단계 저장
+      for (const [k, v] of Object.entries(raw.options || {})) s.options[k] = !!v;
+      const last = raw.last || {};
+      if (typeof last.partner === 'string') s.last.partner = last.partner;
+      if (typeof last.world === 'number') s.last.world = last.world;
+      if (typeof last.difficulty === 'string') s.last.difficulty = last.difficulty;
       return s;
     },
     // 런 결과: { floorsCleared, bossesKilled, clear, codes, kills:{적id:n}, forms:[id], fragmentsBonus }
+    // fragmentMult: 난이도 배율. 이벤트 보너스는 배율 밖.
     fragmentsFor(result, cfg) {
-      return (result.floorsCleared || 0) * cfg.per_floor + (result.bossesKilled || 0) * cfg.per_boss +
-        (result.clear ? cfg.clear_bonus : 0) + (result.fragmentsBonus || 0);
+      const base = (result.floorsCleared || 0) * cfg.per_floor + (result.bossesKilled || 0) * cfg.per_boss +
+        (result.clear ? cfg.clear_bonus : 0);
+      return Math.round(base * (result.fragmentMult || 1)) + (result.fragmentsBonus || 0);
     },
     // 원본은 그대로 두고 새 저장을 돌려준다. 소스 코드는 쓰러져도 모두 남는다.
     commitRun(save, result, cfg) {
@@ -319,7 +332,11 @@
       const got = Meta.fragmentsFor(result, cfg);
       s.fragments += got;
       s.runs += 1;
-      if (result.clear) s.clears += 1;
+      if (result.clear) {
+        s.clears += 1;
+        const key = `${result.world || 0}:${result.difficulty || 'normal'}`;
+        s.clearsBy[key] = (s.clearsBy[key] || 0) + 1;
+      }
       return { save: s, fragments: got };
     },
     level(save, id) { return save.upgrades[id] || 0; },
@@ -337,6 +354,29 @@
       const b = { start_hp: 0, shop_discount: 0, start_bits: 0 };
       for (const up of upgrades) if (up.id in b) b[up.id] = Meta.level(save, up.id) * up.per_level;
       return b;
+    },
+    // 해금: unlock이 null이면 처음부터. { world_clear: n }은 그 월드를 아무 난이도로 한 번 깨면.
+    worldCleared(save, n) { return Object.keys(save.clearsBy).some(k => k.split(':')[0] === String(n) && save.clearsBy[k] > 0); },
+    isUnlocked(save, unlock) { return !unlock || (unlock.world_clear != null && Meta.worldCleared(save, unlock.world_clear)); },
+    // 난이도 해금: { clear_on: 'normal' }은 어느 월드든 그 난이도로 깨면
+    difficultyUnlocked(save, diff) {
+      const u = diff.unlock;
+      return !u || Object.keys(save.clearsBy).some(k => k.split(':')[1] === u.clear_on && save.clearsBy[k] > 0);
+    },
+    // 소스 코드로 열린 루트 목록 ("파트너:루트")
+    codeRoutes(partners, codes) {
+      const out = [];
+      for (const p of partners) for (const [name, r] of Object.entries(p.routes)) {
+        if (r.code_unlock && (codes[r.code_unlock.family] || 0) >= r.code_unlock.count) out.push(`${p.id}:${name}`);
+      }
+      return out;
+    },
+    // 오늘 날짜로 정해지는 시드 (데이터 붕괴 난이도)
+    dailySeed(date) {
+      const d = date || new Date();
+      let h = (d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate()) >>> 0;
+      h = Math.imul(h ^ (h >>> 16), 0x45d9f3b) >>> 0;
+      return (h ^ (h >>> 16)) >>> 0;
     },
     // 진화 조건에 쓰는 코드 수 = 저장된 코드 + 이번 런 코드
     totalCodes(saved, run) {
@@ -371,6 +411,7 @@
 
     (data.partners || []).forEach(p => {
       need(monsterIds.has(p.start_monster), `${p.id}: start_monster ${p.start_monster} 없음`);
+      need(p.unlock === null || (p.unlock && typeof p.unlock.world_clear === 'number'), `${p.id}: unlock 형식`);
       Object.entries(p.routes || {}).forEach(([name, r]) => {
         let prevStage = (data.monsters.find(m => m.id === p.start_monster) || {}).stage;
         r.forms.forEach(f => {
@@ -400,6 +441,8 @@
       need(['passive', 'active', 'card'].includes(it.type), `${it.id}: 모르는 type ${it.type}`);
       (it.tags || []).forEach(t => need(tagIds.includes(t), `${it.id}: 모르는 tag ${t}`));
       need(Array.isArray(it.effects) && it.effects.length > 0, `${it.id}: effects 없음`);
+      (it.effects || []).forEach(ef => need(['stat', 'max_hp', 'heal', 'invuln', 'pierce', 'bond', 'melee', 'move_cd',
+        'special_cd', 'boss', 'bits', 'keys'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
     });
     (data.partners || []).forEach(p => Object.values(p.routes).forEach(r =>
       Object.keys(r.tags || {}).forEach(t => need(tagIds.includes(t), `${p.id}: 루트 태그 ${t} 없음`))));

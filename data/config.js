@@ -16,7 +16,7 @@ GAME_DATA.config = {
     "base_damage": 1.0,
     "bullet_radius": 3,
     "hp_per_cell": 1,
-    "shoot_directions": 4,
+    "shoot_directions": 8,
     "accel": 14,
     "decel": 9,
     "shot_inherit": 0.45,
@@ -37,6 +37,8 @@ GAME_DATA.config = {
     "dash": { "label": "돌진", "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 },
     "fly":  { "label": "날기", "duration": 1.2, "speed_mult": 1.25, "cooldown": 2.5, "height": 12 }
   },
+
+  "lob": { "cooldown": 1.1, "damage_mult": 2.2, "radius": 22, "flight_time": 0.55, "range_mult": 0.85, "arc_height": 30 },
 
   "melee": {
     "arc_deg": 110,
@@ -79,7 +81,8 @@ GAME_DATA.config = {
     "wild":         { "label": "야성", "color": "#84cc16" },
     "machine":      { "label": "기계", "color": "#38bdf8" },
     "damaged":      { "label": "손상", "color": "#ef4444" },
-    "purify":       { "label": "정화", "color": "#f0abfc" }
+    "purify":       { "label": "정화", "color": "#f0abfc" },
+    "curiosity":    { "label": "호기심", "color": "#fde047" }
   },
 
   "drops": {
@@ -99,7 +102,31 @@ GAME_DATA.config = {
     "secret_bits": 10
   },
 
+  "virtue_labels": { "low_hp_attack_up": "체력 1칸 이하일 때 공격력 +30%", "reveal_secret": "비밀 방 자리를 미니맵에 흐리게 보여 줌" },
+  "gimmick_labels": { "bug_chip": "버그 칩: 붉은 적은 단단하고 코드 2개", "sandstorm": "모래 폭풍: 가끔 시야가 좁아짐" },
+  "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형" },
+  "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "burrow": "모래 잠행" },
+  "shot_labels": { "single": "직선 1발", "double": "2발", "pierce": "1회 관통", "spread3": "3갈래", "spread5": "5갈래",
+                   "pierce2": "2회 관통", "pierce_double": "2회 관통 2발", "pierce_spread3": "2회 관통 3갈래" },
+
+  "sandstorm": { "period": 10, "duration": 4, "ramp": 1.0, "radius_min": 52, "color": "rgba(150,112,52,0.92)" },
+
   "bug_chip": { "chance": 0.12, "per_floor": 0.04, "hp_mult": 1.5, "color": "#ef4444" },
+
+  "difficulty": {
+    "normal":   { "label": "기본",        "desc": "처음 하는 사람용", "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": null },
+    "hard":     { "label": "하드",        "desc": "적 체력 +35% · 탄 +15% · 방마다 적 +1 · 기록 조각 ×1.5",
+                  "enemy_hp": 1.35, "bullet_speed": 1.15, "extra_enemies": 1, "fragments": 1.5, "unlock": { "clear_on": "normal" } },
+    "collapse": { "label": "데이터 붕괴", "desc": "하드 + 오늘의 고정 시드 · 상점 없음 · 기록 조각 ×2",
+                  "enemy_hp": 1.35, "bullet_speed": 1.15, "extra_enemies": 1, "fragments": 2.0, "daily_seed": true, "no_shop": true,
+                  "unlock": { "clear_on": "hard" } }
+  },
+
+  "options": {
+    "slow_bullets": { "label": "적 탄 속도 80%", "mult": 0.8 },
+    "show_hitbox":  { "label": "피격 판정 표시" },
+    "auto_fire":    { "label": "자동 사격 (가까운 적 쪽 4방향)" }
+  },
 
   "meta": {
     "save_key": "digitalworld.save.v1",
@@ -145,7 +172,10 @@ GAME_DATA.config = {
     "double":  { "count": 2, "spread_deg": 8,  "pierce": 0 },
     "pierce":  { "count": 1, "spread_deg": 0,  "pierce": 1 },
     "spread3": { "count": 3, "spread_deg": 14, "pierce": 0 },
-    "spread5": { "count": 5, "spread_deg": 12, "pierce": 0 }
+    "spread5": { "count": 5, "spread_deg": 12, "pierce": 0 },
+    "pierce2": { "count": 1, "spread_deg": 0,  "pierce": 2 },
+    "pierce_double":  { "count": 2, "spread_deg": 6,  "pierce": 2 },
+    "pierce_spread3": { "count": 3, "spread_deg": 12, "pierce": 2 }
   },
 
   "specials": {
@@ -154,7 +184,13 @@ GAME_DATA.config = {
     "meteor":      { "label": "용암 낙하",   "kind": "shot", "count": 3,  "spread_deg": 20, "speed_mult": 0.8, "radius": 8, "damage_mult": 4, "pierce": 99 },
     "solar_burst": { "label": "태양 폭발",   "kind": "ring", "count": 16, "spread_deg": 0,  "speed_mult": 1.1, "radius": 5, "damage_mult": 3, "pierce": 99 },
     "blue_cannon": { "label": "푸른 포격",   "kind": "shot", "count": 1,  "spread_deg": 0,  "speed_mult": 1.5, "radius": 6, "damage_mult": 5, "pierce": 99 },
-    "meltdown":    { "label": "멜트다운",    "kind": "ring", "count": 12, "spread_deg": 0,  "speed_mult": 0.9, "radius": 5, "damage_mult": 3, "pierce": 99 }
+    "meltdown":    { "label": "멜트다운",    "kind": "ring", "count": 12, "spread_deg": 0,  "speed_mult": 0.9, "radius": 5, "damage_mult": 3, "pierce": 99 },
+    "ice_burst":     { "label": "얼음 파편",   "kind": "ring", "count": 10, "spread_deg": 0,  "speed_mult": 1.0, "radius": 4, "damage_mult": 2, "pierce": 2 },
+    "needle_rain":   { "label": "바늘비",      "kind": "shot", "count": 7,  "spread_deg": 9,  "speed_mult": 1.3, "radius": 3, "damage_mult": 2, "pierce": 3 },
+    "frost_lance":   { "label": "서리 창",     "kind": "shot", "count": 1,  "spread_deg": 0,  "speed_mult": 1.6, "radius": 6, "damage_mult": 6, "pierce": 99 },
+    "aurora_storm":  { "label": "오로라 폭풍", "kind": "ring", "count": 20, "spread_deg": 0,  "speed_mult": 1.2, "radius": 4, "damage_mult": 3, "pierce": 99 },
+    "prism_beam":    { "label": "프리즘 광선", "kind": "shot", "count": 5,  "spread_deg": 6,  "speed_mult": 1.5, "radius": 4, "damage_mult": 3, "pierce": 99 },
+    "black_shatter": { "label": "검은 파쇄",   "kind": "ring", "count": 14, "spread_deg": 0,  "speed_mult": 0.8, "radius": 6, "damage_mult": 3, "pierce": 99 }
   },
 
   "input": {
@@ -170,6 +206,7 @@ GAME_DATA.config = {
     "melee":       ["ShiftLeft", "ShiftRight"],
     "temp_evolve": ["KeyQ"],
     "special":     ["KeyE"],
+    "lob":         ["KeyF", "ControlRight"],
     "use_item":    [],
     "map":         ["Tab"],
     "pause":       ["Escape", "KeyP"],
@@ -183,7 +220,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "move_skill": 0, "melee": 2, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
+    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

@@ -71,11 +71,13 @@
   const HUD_H = UI.top;
   const VIEW = { z: Math.max(1, Math.floor(Math.min(VP.w / 240, VP.h / 150))), cx: VP.x + VP.w / 2, cy: VP.y + VP.h / 2 };
   const cam = { x: RX + RW / 2, y: RY + RH / 2 };
+  const WALL_UP = 14; // 위쪽 벽을 방 위로 더 세워 2.5D 벽 앞면을 높게 보이게
   function updateCamera() {
     const vw = VP.w / VIEW.z, vh = VP.h / VIEW.z;
     const fx = player ? player.x : RX + RW / 2, fy = player ? player.y - 8 : RY + RH / 2;
     cam.x = RW <= vw ? RX + RW / 2 : Math.max(RX + vw / 2, Math.min(RX + RW - vw / 2, fx));
-    cam.y = RH <= vh ? RY + RH / 2 : Math.max(RY + vh / 2, Math.min(RY + RH - vh / 2, fy));
+    const ry = RY - WALL_UP, rh = RH + WALL_UP;
+    cam.y = rh <= vh ? ry + rh / 2 : Math.max(ry + vh / 2, Math.min(ry + rh - vh / 2, fy));
   }
   function beginWorldView() {
     ctx.save();
@@ -289,7 +291,7 @@
         const d = Math.hypot(e.x - b.tx, e.y - b.ty) || 1;
         damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60, b.el);
       }
-      splashes.push({ x: b.tx, y: b.ty, r: R * 0.7, t: 0.18, color: '#fdba74' });
+      splashes.push({ x: b.tx, y: b.ty, r: R * 0.8, t: 0.9, kind: 'ink', seed: Math.random() * 6 }); // 바닥에 먹물이 튄다
       SFX.lobLand();
     }
   }
@@ -297,11 +299,16 @@
     for (const b of lobs) {
       const k = b.t / b.T, x = b.sx + (b.tx - b.sx) * k, y = b.sy + (b.ty - b.sy) * k;
       const h = 4 * C.lob.arc_height * k * (1 - k) + 6 * (1 - k);
-      ctx.strokeStyle = `rgba(253,186,116,${0.4 + 0.4 * Math.sin(time * 20)})`; ctx.lineWidth = 1;
+      ctx.strokeStyle = `rgba(30,58,138,${0.4 + 0.4 * Math.sin(time * 20)})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.ellipse(b.tx, b.ty, C.lob.radius, C.lob.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fdba74'; ctx.beginPath(); ctx.arc(x, y - h, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = ATTR[b.attr].color; ctx.stroke();
+      // 먹물 병: 돌면서 날아간다
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y - h)); ctx.rotate(k * Math.PI * 3);
+      ctx.fillStyle = '#111'; ctx.fillRect(-4, -5, 8, 10);
+      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-3, -2, 6, 6);
+      ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-3, 0, 6, 2);
+      ctx.fillStyle = '#111'; ctx.fillRect(-2, -7, 4, 3);
+      ctx.restore();
     }
   }
 
@@ -439,7 +446,7 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
-    talk = null; renderTalk();
+    talk = null; renderTalk(); tut = null; cutIn = null;
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
@@ -496,6 +503,8 @@
     };
     enterRoom(map.start, null);
     lectureT = 3;
+    tut = null;
+    if (i === 0 && WORLD.deadline && !tutorialSeen()) startTutorial();
     if (th.story) startTalk(th.story.intro);
   }
 
@@ -516,6 +525,31 @@
     else return;
     renderTalk();
   }
+  // ---------- 튜토리얼: 첫 스테이지(콘티)에서 조작을 하나씩, 해 보면 넘어간다 ----------
+  const TUT = [
+    { text: '일단 걸어 볼까요? <b>WASD</b>로 움직여요.', done: s => s.moved > 60 },
+    { text: '펜으로 낙서를 지워요. <b>방향키</b> 쪽으로 펜촉이 날아가요.', done: () => player.fireCd > 0 },
+    { text: '가까이 붙으면 <b>Shift</b>! "습" 들이쉬고 "후~" 연기로 밀어내요.', done: () => player.inhaleT > 0 },
+    { text: '탄이 날아오면 <b>Space</b>로 대시해서 피해요.', done: () => player.dashT > 0 || player.flyT > 0 },
+    { text: '<b>F</b>는 먹물 병 던지기. 멀리 있거나 숨은 적에게 좋아요.', done: () => player.lobCd > 0 },
+    { text: '몰입 게이지가 차면 <b>Q</b>, 궁극기는 <b>E</b>. 이제 문으로 가요!', done: s => s.t > 5 }
+  ];
+  let tut = null, cutIn = null;
+  function startTutorial() { tut = { i: 0, moved: 0, t: 0, okT: 0, lx: player.x, ly: player.y }; }
+  function updateTutorial(dt) {
+    if (!tut) return;
+    if (tut.okT > 0) {
+      tut.okT -= dt;
+      if (tut.okT <= 0) {
+        tut.i++; tut.t = 0;
+        if (tut.i >= TUT.length) { tut = null; try { localStorage.setItem('tj_tutorial', '1'); } catch (e) { /* 저장 못 해도 된다 */ } }
+      }
+      return;
+    }
+    tut.moved += Math.min(4, Math.hypot(player.x - tut.lx, player.y - tut.ly)); tut.lx = player.x; tut.ly = player.y; tut.t += dt;
+    if (TUT[tut.i].done(tut)) { tut.okT = 0.9; SFX.uiSelect(); floatText(player.x, player.y - 46, '좋아요!', '#86efac'); }
+  }
+  function tutorialSeen() { try { return localStorage.getItem('tj_tutorial') === '1'; } catch (e) { return false; } }
   function lectureText() {
     const L = floor && floor.theme.lecture;
     return L ? L[floor.lectureIdx % L.length] : '';
@@ -968,7 +1002,7 @@
     }
     player.specialCd = f.special.cooldown * run.mods.special_cd;
     SFX.special();
-    floatText(player.x, player.y - f.size - 4, sp.label, '#fde68a');
+    cutIn = { t: 0.9, title: '궁극기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || sp.label };
   }
 
   // 동기화 합체: 정점형 + 짝 두 사람의 유대 물건을 모두 가졌을 때
@@ -994,7 +1028,7 @@
     player.bond = 0;
     flashT = 0.25;
     SFX.evolve();
-    showMsg(`일시 진화 — ${MON[nextId].name}`, 1.4);
+    cutIn = { t: 0.9, title: '몰입 · Q', text: (PARTNER.skill_names && PARTNER.skill_names.temp) || MON[nextId].name };
   }
 
   function hurtPlayer(dmg) {
@@ -1690,20 +1724,74 @@
   }
 
   // ---------- 그리기 ----------
+  // 색을 밝게(k>0) · 어둡게(k<0)
+  const shadeCache = {};
+  function shade(hex, k) {
+    const key = hex + k;
+    if (shadeCache[key]) return shadeCache[key];
+    const n = parseInt(hex.slice(1), 16), t = k < 0 ? 0 : 255, a = Math.abs(k);
+    const ch = v => Math.round(v + (t - v) * a);
+    return (shadeCache[key] = `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`);
+  }
   function drawRoom() {
     const th = floor.theme.tiles;
     ctx.fillStyle = '#121218';
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = th.wall;
-    ctx.fillRect(RX, RY, RW, RH);
-    ctx.fillStyle = th.wall_face; // 위쪽 벽 앞면 (3/4 시점)
-    ctx.fillRect(RX + T, RY + 4, RW - 2 * T, T - 4);
+    // 방 둘레 그림자
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(RX + 3, RY - WALL_UP + 4, RW, RH + WALL_UP);
+    // 벽 윗면(위에서 내려다본 두께): 위는 밝고 아래로 갈수록 어둡게
+    let gr = ctx.createLinearGradient(0, RY - WALL_UP, 0, RY + RH);
+    gr.addColorStop(0, shade(th.wall, 0.18)); gr.addColorStop(1, shade(th.wall, -0.12));
+    ctx.fillStyle = gr; ctx.fillRect(RX, RY - WALL_UP, RW, RH + WALL_UP);
+    // 바닥
     for (let ty = 0; ty < C.room_tiles.h - 2; ty++) {
       for (let tx = 0; tx < C.room_tiles.w - 2; tx++) {
         ctx.fillStyle = th.floor[(tx + ty) % 2];
         ctx.fillRect(FLOOR.x0 + tx * T, FLOOR.y0 + ty * T, T, T);
       }
     }
+    const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0;
+    // 은근한 빛: 왼쪽 위가 밝고 오른쪽 아래가 어둡게, 가장자리는 살짝 어둡게
+    gr = ctx.createLinearGradient(FLOOR.x0, FLOOR.y0, FLOOR.x1, FLOOR.y1);
+    gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(0.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.10)');
+    ctx.fillStyle = gr; ctx.fillRect(FLOOR.x0, FLOOR.y0, fw, fh);
+    gr = ctx.createRadialGradient(FCX, FCY, Math.min(fw, fh) * 0.3, FCX, FCY, Math.max(fw, fh) * 0.62);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.12)');
+    ctx.fillStyle = gr; ctx.fillRect(FLOOR.x0, FLOOR.y0, fw, fh);
+    // 벽이 바닥에 드리운 그림자(위 · 왼쪽은 진하게, 오른쪽은 옅게)
+    gr = ctx.createLinearGradient(0, FLOOR.y0, 0, FLOOR.y0 + 26);
+    gr.addColorStop(0, 'rgba(0,0,0,0.32)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(FLOOR.x0, FLOOR.y0, fw, 26);
+    gr = ctx.createLinearGradient(FLOOR.x0, 0, FLOOR.x0 + 14, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.2)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(FLOOR.x0, FLOOR.y0, 14, fh);
+    gr = ctx.createLinearGradient(FLOOR.x1, 0, FLOOR.x1 - 10, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,0.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = gr; ctx.fillRect(FLOOR.x1 - 10, FLOOR.y0, 10, fh);
+    // 위쪽 벽 앞면(2.5D): 사다리꼴, 위가 밝고 아래가 어둡게 + 판자 이음매 + 걸레받이
+    const IN = 6, top = RY - WALL_UP + 4;
+    gr = ctx.createLinearGradient(0, top, 0, FLOOR.y0);
+    gr.addColorStop(0, shade(th.wall_face, 0.22)); gr.addColorStop(1, shade(th.wall_face, -0.22));
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(FLOOR.x0 - IN, top); ctx.lineTo(FLOOR.x1 + IN, top); ctx.lineTo(FLOOR.x1, FLOOR.y0); ctx.lineTo(FLOOR.x0, FLOOR.y0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.16)';
+    for (let x = FLOOR.x0 + 24; x < FLOOR.x1; x += 24) ctx.fillRect(x, top + 2, 1, FLOOR.y0 - top - 4);
+    ctx.fillStyle = shade(th.wall_face, -0.35); ctx.fillRect(FLOOR.x0, FLOOR.y0 - 2, fw, 2);
+    ctx.fillStyle = shade(th.wall_face, 0.4); ctx.fillRect(FLOOR.x0 - IN, top, fw + IN * 2, 1);
+    // 왼쪽 · 오른쪽 벽 옆면: 왼쪽은 빛을 받아 조금 밝고, 오른쪽은 그늘
+    gr = ctx.createLinearGradient(FLOOR.x0 - IN, 0, FLOOR.x0, 0);
+    gr.addColorStop(0, shade(th.wall_face, 0.05)); gr.addColorStop(1, shade(th.wall_face, -0.25));
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(FLOOR.x0 - IN, top); ctx.lineTo(FLOOR.x0, FLOOR.y0); ctx.lineTo(FLOOR.x0, FLOOR.y1); ctx.lineTo(FLOOR.x0 - IN, FLOOR.y1 + 3); ctx.closePath(); ctx.fill();
+    gr = ctx.createLinearGradient(FLOOR.x1, 0, FLOOR.x1 + IN, 0);
+    gr.addColorStop(0, shade(th.wall_face, -0.4)); gr.addColorStop(1, shade(th.wall_face, -0.15));
+    ctx.fillStyle = gr;
+    ctx.beginPath(); ctx.moveTo(FLOOR.x1 + IN, top); ctx.lineTo(FLOOR.x1, FLOOR.y0); ctx.lineTo(FLOOR.x1, FLOOR.y1); ctx.lineTo(FLOOR.x1 + IN, FLOOR.y1 + 3); ctx.closePath(); ctx.fill();
+    // 아래쪽 벽: 앞면은 안 보이고 윗면 모서리만 밝게
+    ctx.fillStyle = shade(th.wall, 0.3); ctx.fillRect(FLOOR.x0 - IN, FLOOR.y1, fw + IN * 2, 1);
+    ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(FLOOR.x0, FLOOR.y1 - 1, fw, 1);
+    // 바깥 테두리
+    ctx.strokeStyle = shade(th.wall, -0.5); ctx.lineWidth = 1; ctx.strokeRect(RX + 0.5, RY - WALL_UP + 0.5, RW - 1, RH + WALL_UP - 1);
     drawDoors();
     // 보물 받침대 / 다음 층 구멍
     if (roomState.trapdoor) {
@@ -1780,12 +1868,15 @@
       const target = floor.map.rooms[room.doors[dir]];
       const frame = C.room_colors[target.type] || th.wall_face;
       let x, y, w, h;
-      if (dir === 'up') { x = FCX - DOOR_HALF; y = RY; w = DOOR_HALF * 2; h = T; }
+      if (dir === 'up') { x = FCX - DOOR_HALF; y = RY - WALL_UP + 4; w = DOOR_HALF * 2; h = T + WALL_UP - 4; }
       else if (dir === 'down') { x = FCX - DOOR_HALF; y = FLOOR.y1; w = DOOR_HALF * 2; h = T; }
       else if (dir === 'left') { x = RX; y = FCY - DOOR_HALF; w = T; h = DOOR_HALF * 2; }
       else { x = FLOOR.x1; y = FCY - DOOR_HALF; w = T; h = DOOR_HALF * 2; }
-      ctx.fillStyle = frame; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-      ctx.fillStyle = th.door; ctx.fillRect(x, y, w, h);
+      ctx.fillStyle = shade(frame.startsWith('#') ? frame : '#888888', -0.35); ctx.fillRect(x - 2, y - 1, w + 4, h + 4);
+      ctx.fillStyle = frame; ctx.fillRect(x - 2, y - 2, w + 4, h + 3);
+      const dg = ctx.createLinearGradient(x, y, x, y + h);
+      dg.addColorStop(0, shade(th.door, 0.15)); dg.addColorStop(1, shade(th.door, -0.3));
+      ctx.fillStyle = dg; ctx.fillRect(x, y, w, h);
       if (!open) { // 잠긴 문: 창살
         ctx.fillStyle = '#9ca3af';
         if (w > h) for (let i = 3; i < w; i += 5) ctx.fillRect(x + i, y, 2, h);
@@ -1829,13 +1920,14 @@
     }
   }
 
+  const AVATAR_SIZE = 40; // 땍꾸 그림(40×40 칸)은 단계와 상관없이 이 크기로 그린다
   function drawPlayer() {
-    const p = player, f = p.form;
+    const p = player, f = p.form, sz = PARTNER.avatar ? AVATAR_SIZE : f.size;
     if (p.dead) return;
     // 무적 시간: 캐릭터를 지웠다 그렸다 하면 깜빡거려 보여서, 반투명으로만 표시한다
     const ghost = p.invuln > 0 ? 0.55 + 0.15 * Math.sin(time * 18) : 1;
     ctx.globalAlpha = ghost;
-    drawShadow(p.x, p.y, f.size * (p.h > 2 ? 0.5 : 0.7));
+    drawShadow(p.x, p.y, sz * (p.h > 2 ? 0.5 : 0.65));
     if (p.tempT > 0) {
       ctx.strokeStyle = `rgba(253,230,138,${0.5 + 0.5 * Math.sin(time * 12)})`;
       ctx.lineWidth = 1;
@@ -1843,11 +1935,21 @@
     }
     if (p.dashT > 0) {
       ctx.globalAlpha = 0.35 * ghost;
-      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, f.size, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look });
+      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look });
       ctx.globalAlpha = ghost;
+      // 대시 속도선
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
+      const nx = -p.dashDir.y, ny = p.dashDir.x;
+      for (let i = 0; i < 4; i++) {
+        const o = (i - 1.5) * 6, a = 10 + (i % 2) * 5, b = a + 12;
+        ctx.beginPath();
+        ctx.moveTo(p.x - p.dashDir.x * a + nx * o, p.y - sz * 0.45 - p.dashDir.y * a + ny * o);
+        ctx.lineTo(p.x - p.dashDir.x * b + nx * o, p.y - sz * 0.45 - p.dashDir.y * b + ny * o);
+        ctx.stroke();
+      }
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
-    drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
+    drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
     ctx.globalAlpha = 1;
     const cp = C.shot_patterns[shotId()];
     const mod = run.items.find(id => ITEM[id].type === 'module');
@@ -1930,6 +2032,20 @@
   function drawBullet(b) {
     const P = C.player;
     const lift = b.friendly ? P.shot_lift * Math.min(1, b.life / P.shot_drop_time) : 4;
+    if (b.friendly) { // 땍꾸의 펜: 먹선 꼬리가 달린 펜촉
+      const sp = Math.hypot(b.vx, b.vy) || 1, ux = b.vx / sp, uy = b.vy / sp, L = b.big ? 12 : 6 + b.r;
+      const x = b.x, y = b.y - lift;
+      ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = b.big ? 'rgba(220,38,38,0.35)' : 'rgba(17,24,39,0.28)'; ctx.lineWidth = b.r * 1.7;
+      ctx.beginPath(); ctx.moveTo(x - ux * L * 1.9, y - uy * L * 1.9); ctx.lineTo(x, y); ctx.stroke();
+      ctx.strokeStyle = b.big ? '#dc2626' : '#111827'; ctx.lineWidth = Math.max(1.5, b.r * 1.1);
+      ctx.beginPath(); ctx.moveTo(x - ux * L, y - uy * L); ctx.lineTo(x, y); ctx.stroke();
+      ctx.lineCap = 'butt';
+      ctx.fillStyle = b.big ? '#fde68a' : '#f5f5f4';
+      ctx.beginPath(); ctx.arc(x + ux, y + uy, Math.max(1, b.r * 0.55), 0, Math.PI * 2); ctx.fill();
+      return;
+    }
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = b.friendly ? (b.big ? '#fde68a' : '#fb923c') : '#f472b6';
@@ -1972,6 +2088,16 @@
       for (const e of enemies) { ctx.beginPath(); ctx.arc(e.x, e.y, enemyRadius(e), 0, Math.PI * 2); ctx.stroke(); }
     }
     for (const s of splashes) {
+      if (s.kind === 'ink') {
+        ctx.globalAlpha = Math.min(1, s.t / 0.4) * 0.85;
+        ctx.fillStyle = '#0f172a';
+        ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r * 0.75, s.r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < 7; i++) {
+          const a = s.seed + i * 0.9, d = s.r * (0.8 + (i % 3) * 0.2);
+          ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d * 0.45, 1 + (i % 2), 0, Math.PI * 2); ctx.fill();
+        }
+        continue;
+      }
       const k = s.t / 0.18;
       ctx.globalAlpha = Math.max(0, k);
       ctx.strokeStyle = s.color; ctx.lineWidth = 1;
@@ -2220,6 +2346,27 @@
     pixelText(t.key, x + s - 2, y + s - 7, t.ready ? '#fde047' : CSP.dim, 1, 'right');
   }
 
+  // 궁극기 · 몰입 컷인: 만화 집중선 띠가 캔버스를 가로지른다
+  function drawCutIn() {
+    const T0 = 0.9, k = cutIn.t, e = T0 - k, cy = VP.y + Math.round(VP.h * 0.4);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    ctx.globalAlpha = Math.min(1, k * 5);
+    ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(VP.x, cy - 26, VP.w, 52);
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.moveTo(VP.x, cy - 16); ctx.lineTo(VP.x + VP.w, cy - 24); ctx.lineTo(VP.x + VP.w, cy + 14); ctx.lineTo(VP.x, cy + 22); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    for (let i = 0; i < 16; i++) ctx.fillRect(VP.x + ((i * 61 + e * 1100) % VP.w), cy - 18 + (i * 7) % 36, 14 + (i % 3) * 6, 1);
+    const slide = Math.max(0, 1 - e * 6) * 80;
+    const ava = sprite(PARTNER.avatar);
+    if (ava) ctx.drawImage(ava, 0, 0, 40, 40, VP.x + 20 - slide, cy - 34, 80, 80);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.font = 'bold 9px sans-serif'; ctx.fillStyle = '#fde047'; ctx.fillText(cutIn.title, VP.x + 110 + slide, cy - 10);
+    ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText(cutIn.text, VP.x + 111 + slide, cy + 6);
+    ctx.fillStyle = '#fff'; ctx.fillText(cutIn.text, VP.x + 110 + slide, cy + 5);
+    ctx.restore();
+  }
+
   function drawHud() {
     const p = player, mh = maxHp();
     // 캔버스 바깥 작업 화면
@@ -2260,7 +2407,7 @@
       ctx.fillStyle = '#f5f5f5'; ctx.fillRect(rx + 9, y + 2, 11, 11); // 썸네일
     }
     const ava = sprite(PARTNER.avatar);
-    if (ava) ctx.drawImage(ava, 0, 0, 32, 32, rx + 9, ly + 13, 11, 11);
+    if (ava) ctx.drawImage(ava, 8, 2, 24, 24, rx + 9, ly + 13, 11, 11);
     for (let i = 0; i < Math.ceil(mh); i++) { // HP 칸
       const x = rx + 23 + i * 8, y = ly + 19;
       const cap = Math.min(1, mh - i), fill = Math.max(0, Math.min(cap, p.hp - i));
@@ -2276,6 +2423,13 @@
     const ty = ly + 74;
     cspBox(rx, ty, rw, H - UI.bottom - ty - 3);
     if (lectureT > 0 && Math.floor(lectureT * 4) % 2) { ctx.fillStyle = CSP.sel; ctx.fillRect(rx + 1, ty + 1, rw - 2, 9); }
+    if (tut) { // 튜토리얼 말상자: 캔버스 위쪽
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(VP.x + 9, VP.y + 7, VP.w - 16, 18);
+      ctx.fillStyle = tut.okT > 0 ? '#dcfce7' : '#fffbeb'; ctx.fillRect(VP.x + 7, VP.y + 5, VP.w - 16, 18);
+      ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.strokeRect(VP.x + 7.5, VP.y + 5.5, VP.w - 17, 17);
+      ctx.fillStyle = '#d6d3d1'; ctx.fillRect(VP.x + 8, VP.y + 21, Math.round((VP.w - 18) * (tut.i + (tut.okT > 0 ? 1 : 0)) / TUT.length), 1);
+    }
+    if (cutIn) drawCutIn();
     drawBossBar();
   }
 
@@ -2329,6 +2483,7 @@
       { l: rx + 23, t: ly + 55.5, s: `아이템 ${run.items.length}${slotText()}`, c: 'tiny' },
       { l: rx + 3, t: ty + 1, s: `땍꾸 강좌 · ${floor.theme.name}`, c: 'tiny ttl' },
       { l: rx + 4, t: ty + 13, w: rw - 8, s: lectureText(), c: 'small wrap lec' },
+      { l: VP.x + 11, t: VP.y + 7.5, s: tut ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' },
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
     const html = rows.filter(r => r.s).map(r =>
@@ -2339,11 +2494,12 @@
   // 형태의 기술 이름 목록 (Tab 창 · 도감)
   function skillLines(f) {
     const next = PARTNER_OF[f.id] ? Core.Evolution.nextForm(PARTNER_OF[f.id], player && player.route || 'normal', f.id) : null;
-    return `원거리 (방향키) <b>${f.attacks.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
-      근접 (Shift) <b>${f.attacks.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
-      간접 (F) <b>${f.attacks.lob}</b> <span class="dim">곡사 · 범위 · 숨은 적을 끌어냄</span><br>
+    const N = Object.assign({}, f.attacks, PARTNER && PARTNER.skill_names || {});
+    return `원거리 (방향키) <b>${N.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
+      근접 (Shift) <b>${N.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
+      간접 (F) <b>${N.lob}</b> <span class="dim">던져서 바닥에 먹물 · 범위 · 숨은 적을 끌어냄</span><br>
       이동 (Space) <b>${C.move_skills[f.move_skill].label}</b><br>
-      궁극기 (E) <b>${C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +
+      궁극기 (E) <b>${N.special || C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +
       (next ? `<br>일시 진화 (Q) <b>${MON[next].name}</b>` : '');
   }
 
@@ -2635,7 +2791,7 @@
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
     drawBg('hub', 0.35);
-    drawBody(Math.round(focusX), H - 34, 128, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
+    drawBody(Math.round(focusX), H - 34, 120, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
     D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
       drawBody(Math.round(focusX) - 80 + i * 18, H - 34, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
     });
@@ -2698,7 +2854,7 @@
     if (mode === 'title') {
       drawBg('title');
       ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, Math.round(H * 0.65), W, H - Math.round(H * 0.65));
-      drawBody(100, H - 6 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 128, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+      drawBody(100, H - 6 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 120, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       screenShow('title', `<div class="logo">땍꾸의 여정</div><div class="dim">웹툰 작가 땍꾸의 마감 로그라이트</div>
         <div class="foot blink">Enter 또는 Space</div>`);
       if (menuKeys().ok) goHub();
@@ -2718,7 +2874,7 @@
       if (result && (result.how === 'dead' || result.late)) {
         const mug = sprite(UI_IMG.mug);
         if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(30, 60, 124, 116); ctx.drawImage(mug, 32, 62); }
-      } else drawBody(110, H - 60, 128, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+      } else drawBody(110, H - 60, 120, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       if (menuKeys().ok) goHub();
     }
   }
@@ -2761,6 +2917,8 @@
       updateLobs(dt);
       updateClouds(dt);
       if (lectureT > 0) lectureT -= dt;
+      if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
+      updateTutorial(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }

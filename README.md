@@ -1,0 +1,41 @@
+# 디지털 월드 — 브라우저 프로토타입 (1단계)
+
+기획서: `C:\Users\whehd\OneDrive\Documents\Obsidian Vault\개발\패치워크\DESIGN.md`
+계획과 남은 질문: 같은 폴더의 `PLAN.md`, `OPEN_QUESTIONS.md`
+
+## 실행
+
+- 바탕화면의 `디지털 월드` 바로가기를 누릅니다.
+- 또는 `index.html`을 브라우저로 엽니다. 설치할 것은 없습니다.
+- 데이터 파일은 파일로 바로 열려야 해서 `data/*.js`에 JSON 모양 그대로 담았습니다.
+
+## 조작
+
+| 행동 | 키보드 | 게임패드 |
+| --- | --- | --- |
+| 이동 (8방향) | WASD | 왼쪽 스틱 / 십자키 |
+| 사격 (8방향, 누르고 있으면 연사) | 방향키 | 오른쪽 스틱 |
+| 필살기 | Space | RB |
+| 일시 진화 (유대 100%) | Q | LB |
+| 일시정지 | P / Esc | Start |
+| 다시 시작 | R | |
+| 소리 켜고 끄기 | M | |
+| 피격 판정 표시 | V | |
+| (테스트) 유대 게이지 채우기 | B | |
+
+## 테스트
+
+```
+node tests/run.js
+```
+
+## 폴더
+
+```
+index.html
+data/        config · attribute_chart · monsters · partners · enemies (수치는 모두 여기)
+src/core.js  순수 함수: DamageCalc, normalizeMove, snap8, Evolution, validateData
+src/game.js  화면 · 입력 · 플레이어 · 적 AI · 탄 오브젝트 풀
+assets/sprites/  직접 그린 도트를 넣는 자리. 데이터의 sprite 경로에 파일이 있으면 그 그림을 씁니다.
+tests/run.js
+```

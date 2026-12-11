@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>디지털 월드 — 프로토타입</title>
+<link rel="icon" href="assets/icon.png">
+<style>
+  html, body { margin: 0; height: 100%; background: #0b0b10; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; font-family: "Malgun Gothic", sans-serif; }
+  #wrap { position: relative; }
+  #game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
+  #info { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; color: #e5e7eb;
+          text-shadow: 0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
+  #info .row { position: absolute; white-space: nowrap; }
+  #msg { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; color: #fde68a;
+         text-shadow: 0 2px 0 #000; font-weight: bold; }
+  #help { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #9ca3af; pointer-events: none;
+          text-shadow: 0 1px 0 #000; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="480" height="270"></canvas>
+  <div id="info"></div>
+  <div id="msg"></div>
+  <div id="help">이동 WASD · 사격 방향키 · 필살기 Space · 일시 진화 Q · 일시정지 P · 소리 M · 판정 표시 V · 다시 R · (테스트) 유대 채우기 B</div>
+</div>
+<script src="data/config.js"></script>
+<script src="data/attribute_chart.js"></script>
+<script src="data/monsters.js"></script>
+<script src="data/partners.js"></script>
+<script src="data/enemies.js"></script>
+<script src="src/core.js"></script>
+<script src="src/game.js"></script>
+</body>
+</html>

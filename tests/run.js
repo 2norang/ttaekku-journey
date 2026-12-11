@@ -365,7 +365,7 @@ test('저장 코드로 변이 루트가 열림', () => {
   eq(c.available, true);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));
-test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 마감 악마', () => {
+test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 지추노', () => {
   const f = D.worlds[0].floors;
   eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');
   eq(f.map(x => x.gimmick).join(','), 'blank,eraser,ink,layer,deadline');

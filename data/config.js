@@ -93,6 +93,9 @@ GAME_DATA.config = {
     "bond":         { "label": "유대", "color": "#f9a8d4" },
     "module":       { "label": "모듈", "color": "#94a3b8" },
     "cartridge":    { "label": "카트리지", "color": "#f472b6" },
+    "gear":         { "label": "장비", "color": "#cbd5e1" },
+    "broadcast":    { "label": "방송", "color": "#f43f5e" },
+    "caffeine":     { "label": "카페인", "color": "#a16207" },
     "water":        { "label": "물", "color": "#3b82f6" },
     "wind":         { "label": "바람", "color": "#86efac" }
   },
@@ -120,6 +123,8 @@ GAME_DATA.config = {
                      "revive_once": "쓰러지면 한 번 체력 1칸으로 일어남", "boss_damage_up": "보스에게 주는 피해 +20%" },
   "gimmick_labels": { "bug_chip": "버그 칩: 붉은 적은 단단하고 코드 2개", "sandstorm": "모래 폭풍: 가끔 시야가 좁아짐",
                       "mirror": "거울 방: 탄이 벽에 한 번 튕김(내 탄도, 적 탄도)", "collapse": "층 붕괴: 바닥이 꺼지고 아래층 적이 올라옴",
+                      "blank": "백지: 가끔 종이가 하얗게 비어 시야가 좁아짐", "eraser": "지우개 가루: 바닥 가루 위에서 느려짐",
+                      "ink": "잉크 번짐: 바닥에 잉크가 번져 밟으면 피해", "layer": "투명 레이어: 탄이 벽에 한 번 튕김", "deadline": "막판: 마감 시계가 2배로 빨라짐",
                       "patch_module": "패치 모듈: 아머를 입어 공격 방식이 바뀜(이 월드에서만)", "cartridge": "카트리지: C로 10초 동안 다른 파트너의 기본 공격",
                       "record_fusion": "기록 융합: 이벤트 방에서 지난 형태와 합쳐짐", "mixed": "역대 장치: 층마다 지난 월드의 장치 하나" },
   "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형", "summoner": "소환형" },
@@ -189,6 +194,12 @@ GAME_DATA.config = {
   },
 
   "mirror": { "bounces": 1, "tint": "rgba(199,210,254,0.10)" },
+  "blank":  { "period": 11, "duration": 4, "ramp": 1.0, "radius_min": 56, "color": "rgba(250,250,249,0.94)", "msg": "종이가 하얗게 비었습니다!" },
+  "eraser": { "patches": 4, "radius": 20, "slow": 0.55, "color": "rgba(244,114,182,0.28)" },
+  "ink":    { "period": 8, "warn": 1.2, "hole_time": 5, "holes": 3, "hole_radius": 13, "damage": 0.5, "rise_enemy": 0, "color": "#0c0a09", "msg": "잉크가 번집니다" },
+  "layer":  { "bounces": 1, "tint": "rgba(167,139,250,0.10)" },
+  "deadline": { "start_hours": 48, "seconds_per_hour": 15, "clean_clear_hours": 1, "boss_hours": 3, "rush_mult": 2,
+                "late_enemy_hp": 1.3, "late_fragments": 0.5, "fragments_per_hour": 1, "warn_hours": 6 },
   "collapse": { "period": 9, "warn": 1.2, "hole_time": 5, "holes": 3, "hole_radius": 12, "damage": 0.5, "rise_enemy": 1 },
 
   "elements": {

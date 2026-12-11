@@ -71,6 +71,7 @@
 
   // ---------- 스프라이트 (없으면 플레이스홀더) ----------
   const spriteCache = {};
+  for (const pt of D.partners) if (pt.avatar) setTimeout(() => sprite(pt.avatar), 0); // 주인공 그림 미리 읽기
   function sprite(path) {
     if (!path) return null;
     let s = spriteCache[path];
@@ -280,7 +281,10 @@
   // 미러 성: 모든 탄이 벽에 한 번 튕긴다
   // 장치: 휴지통 바다는 층마다 다르다
   function gimmick() { return (floor && floor.theme && floor.theme.gimmick) || (WORLD && WORLD.gimmick); }
-  function mirrorBounces() { return WORLD && gimmick() === 'mirror' && mode === 'run' ? C.mirror.bounces : 0; }
+  function stageTitle() {
+    return WORLD.deadline ? `${WORLD.name} · ${floor.index + 1}/${WORLD.floors.length} ${floor.theme.name}` : `${WORLD.name} ${floor.index + 1}층 · ${floor.theme.name}`;
+  }
+  function mirrorBounces() { const g = WORLD && mode === 'run' && gimmick(); return g === 'mirror' || g === 'layer' ? C[g].bounces : 0; }
   function enemyBulletCount() { let n = 0; for (const b of bullets) if (b.active && !b.friendly) n++; return n; }
 
   // ---------- 효과 ----------
@@ -346,7 +350,8 @@
       debugCodes: false, rng: Core.mulberry32(seed ^ 0x51ed27),
       difficulty: diffId, stormClock: 0, stormOn: false,
       flags: ['enter:' + WORLD.id], revived: false, collapseT: 0,
-      cartridge: null, cartT: 0, cartForm: null, fusion: null
+      cartridge: null, cartT: 0, cartForm: null, fusion: null,
+      deadline: WORLD.deadline ? C.deadline.start_hours : null, late: false
     };
     mode = 'run'; result = null; deathT = 0; choiceMenu = null;
     screenEl.style.display = 'none';
@@ -362,7 +367,7 @@
     paused = false; evoMenu = null; evoEl.style.display = 'none';
     floaters.length = 0; splashes.length = 0;
     startFloor(0);
-    showMsg(`${WORLD.name} ${1}층 · ${floor.theme.name}`, 1.6);
+    showMsg(stageTitle(), 1.6);
   }
 
   function maxHp() { return Math.max(0.5, player.baseForm.stats.hp * C.player.hp_per_cell + run.mods.max_hp + run.bonus.start_hp); }
@@ -390,8 +395,10 @@
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
-      codes: run.codes, kills: run.kills, forms: run.forms, fragmentsBonus: run.fragmentsBonus,
-      world: WORLD.id, difficulty: run.difficulty, fragmentMult: DIFF.fragments, flags: run.flags,
+      codes: run.codes, kills: run.kills, forms: run.forms,
+      fragmentsBonus: run.fragmentsBonus + (how === 'clear' && run.deadline != null && !run.late ? Math.floor(run.deadline) * C.deadline.fragments_per_hour : 0),
+      world: WORLD.id, difficulty: run.difficulty, flags: run.flags,
+      fragmentMult: DIFF.fragments * (run.late ? C.deadline.late_fragments : 1),
       partner: PARTNER.id, final: WORLD.ending === 'final', form: player.baseForm.id
     };
     // 이 월드를 처음 깨면 엔딩 (5단계: 스택 탑 = 노멀 엔딩)
@@ -408,7 +415,7 @@
     const after = unlockSnapshot();
     const unlocked = after.filter(x => !before.includes(x));
     const killTotal = Object.values(run.kills).reduce((a, b) => a + b, 0);
-    result = { how, res, fragments: out.fragments, killTotal, floor: floor.index + 1, form: player.baseForm, seed: run.seed,
+    result = { how, res, fragments: out.fragments, killTotal, deadline: run.deadline, late: run.late, floor: floor.index + 1, form: player.baseForm, seed: run.seed,
       bitsLost: run.bits, items: run.items.length, unlocked, world: WORLD, diff: DIFF, partner: PARTNER };
     evoMenu = null; choiceMenu = null; evoEl.style.display = 'none';
     msgEl.textContent = ''; msgT = 0;
@@ -459,6 +466,12 @@
     enemies = [];
     clearBullets();
     holes.length = 0; run.collapseT = 0;
+    if (gimmick() === 'eraser' && (room.type === 'normal' || room.type === 'boss')) {
+      roomState.dust = [];
+      for (let i = 0; i < C.eraser.patches; i++) {
+        roomState.dust.push({ x: FLOOR.x0 + 24 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 48), y: FLOOR.y0 + 18 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 36), r: C.eraser.radius * (0.8 + Math.random() * 0.4) });
+      }
+    }
     lobs.length = 0;
     splashes.length = 0;
     player.swing = null; player.dashT = 0;
@@ -551,6 +564,7 @@
     if (!hitThisRoom && player.tempT <= 0 && room.type === 'normal') {
       player.bond = Math.min(C.bond.max, player.bond + C.bond.room_clear_no_hit * run.mods.bond);
       floatText(player.x, player.y - 30, '무피격 클리어 +' + C.bond.room_clear_no_hit, '#93c5fd');
+      if (run.deadline != null) addDeadline(C.deadline.clean_clear_hours, '깔끔하게');
     }
     const care = virtue('heal_on_clear');
     if (care && room.type === 'normal' && player.hp < maxHp() && run.rng() < care.chance) {
@@ -559,6 +573,7 @@
     }
     if (room.type === 'boss' && !roomState.bossDone) {
       roomState.bossDone = true;
+      if (run.deadline != null) addDeadline(C.deadline.boss_hours, '스테이지 완료');
       openEvolutionMenu();
     } else if (room.type === 'normal' && run.rng() < C.drops.room_clear_chance) {
       const d = Core.pickWeighted(run.rng, C.drops.room_clear_table);
@@ -877,7 +892,7 @@
     if (player.hp <= 0) {
       player.dead = true;
       deathT = 1.6;
-      showMsg('쓰러졌습니다<br><span style="font-size:0.6em">링커가 캐시 섬으로 되감깁니다</span>', 9999);
+      showMsg('쓰러졌습니다<br><span style="font-size:0.6em">작업실로 돌아갑니다</span>', 9999);
     }
   }
 
@@ -899,6 +914,7 @@
     const mv = moveInput();
     let speed = P.base_move_speed * stat('speed') / 100;
     if (p.exhaustT > 0) speed *= C.bond.exhaust_speed_mult;
+    if (p.flyT <= 0 && (roomState.dust || []).some(d => Math.hypot(p.x - d.x, (p.y - d.y) * 1.6) < d.r)) speed *= C.eraser.slow;
 
     // 이동 기술: 돌진 / 날기
     p.moveCd = Math.max(0, p.moveCd - dt);
@@ -1035,6 +1051,7 @@
     const def = ENEMY[id];
     const pt = at || randomSpawnPoint(rng);
     const e = makeEnemy(def, pt.x, pt.y);
+    if (run && run.late) { e.hp *= C.deadline.late_enemy_hp; e.maxHp *= C.deadline.late_enemy_hp; }
     if (def.behavior === 'burrower') e.t = def.params.hide_time * (0.4 + Math.random() * 0.6);
     if (def.behavior === 'summoner') e.t = def.params.interval * 0.5;
     if (def.behavior === 'flyer') {
@@ -1533,14 +1550,14 @@
 
   function goNextFloor() {
     run.floorsCleared++;
-    if (run.floorIndex + 1 >= C.dungeon.floors_per_world) {
+    if (run.floorIndex + 1 >= WORLD.floors.length) {
       run.clear = true;
       roomState.trapdoor = false;
       endRun('clear');
       return;
     }
     startFloor(run.floorIndex + 1);
-    showMsg(`${WORLD.name} ${run.floorIndex + 1}층 · ${floor.theme.name}`, 1.6);
+    showMsg(stageTitle(), 1.6);
   }
 
   // ---------- 그리기 ----------
@@ -1686,7 +1703,9 @@
   function drawPlayer() {
     const p = player, f = p.form;
     if (p.dead) return;
-    if (p.invuln > 0 && Math.floor(p.invuln * 15) % 2 === 0) return;
+    // 무적 시간: 캐릭터를 지웠다 그렸다 하면 깜빡거려 보여서, 반투명으로만 표시한다
+    const ghost = p.invuln > 0 ? 0.55 + 0.15 * Math.sin(time * 18) : 1;
+    ctx.globalAlpha = ghost;
     drawShadow(p.x, p.y, f.size * (p.h > 2 ? 0.5 : 0.7));
     if (p.tempT > 0) {
       ctx.strokeStyle = `rgba(253,230,138,${0.5 + 0.5 * Math.sin(time * 12)})`;
@@ -1694,12 +1713,13 @@
       ctx.beginPath(); ctx.arc(p.x, p.y - f.size / 2 - p.h, f.size * 0.55, 0, Math.PI * 2); ctx.stroke();
     }
     if (p.dashT > 0) {
-      ctx.globalAlpha = 0.35;
+      ctx.globalAlpha = 0.35 * ghost;
       for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, f.size, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look });
-      ctx.globalAlpha = 1;
+      ctx.globalAlpha = ghost;
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
     drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
+    ctx.globalAlpha = 1;
     const cp = C.shot_patterns[shotId()];
     const mod = run.items.find(id => ITEM[id].type === 'module');
     if (mod) { // 패치 모듈: 아머 테
@@ -1840,61 +1860,95 @@
   // period초마다 마지막 duration초 동안 시야가 플레이어 둘레로 좁아진다.
   // 층 붕괴: 싸우는 동안 period초마다 바닥이 꺼질 자리를 알리고(warn), 구멍이 되면 밟을 때 피해. 아래층 적이 하나 올라온다.
   const holes = [];
+  // 마감 시계: 실제 시간 seconds_per_hour초 = 게임 속 1시간. 막판 스테이지는 rush_mult배로 빨라진다.
+  function updateDeadline(dt) {
+    if (run.deadline == null || run.late || evoMenu || choiceMenu) return;
+    const D = C.deadline;
+    run.deadline -= dt / D.seconds_per_hour * (gimmick() === 'deadline' ? D.rush_mult : 1);
+    if (run.deadline <= 0) {
+      run.deadline = 0; run.late = true;
+      for (const e of enemies) { e.hp *= D.late_enemy_hp; e.maxHp *= D.late_enemy_hp; }
+      showMsg('휴재… 마감을 넘겼습니다<br><span style="font-size:0.6em">적이 강해지고 보상이 줄어듭니다</span>', 2.2);
+      SFX.bossPhase();
+    }
+  }
+  function addDeadline(h, label) {
+    if (run.deadline == null || run.late) return;
+    run.deadline += h;
+    floatText(player.x, player.y - 46, `${label} +${h}시간`, '#fde68a');
+  }
+  function deadlineText() {
+    if (run.deadline == null) return '';
+    if (run.late) return '<span style="color:#f87171">휴재 중</span>';
+    const h = Math.floor(run.deadline), m = Math.floor((run.deadline - h) * 60);
+    const warn = run.deadline < C.deadline.warn_hours;
+    return `<span style="color:${warn ? '#f87171' : '#fde68a'}">마감까지 ${h}시간 ${String(m).padStart(2, '0')}분</span>`;
+  }
+  function holeCfg() { return gimmick() === 'ink' ? C.ink : C.collapse; }
   function updateCollapse(dt) {
     for (let i = holes.length - 1; i >= 0; i--) {
       const h = holes[i];
       h.t -= dt;
       if (h.warn && h.t <= 0) {
-        h.warn = false; h.t = C.collapse.hole_time;
+        h.warn = false; h.t = h.cfg.hole_time;
         if (h.rise) { const pool = (WORLD.floors[Math.max(0, floor.index - 1)] || floor.theme).enemies; const k = spawnEnemy(pool[Math.floor(Math.random() * pool.length)], { x: h.x, y: h.y }); k.spawnT = 0.4; }
         SFX.hurt();
       } else if (!h.warn && h.t <= 0) holes.splice(i, 1);
-      else if (!h.warn && player.flyT <= 0 && player.dashT <= 0 && Math.hypot(player.x - h.x, (player.y - h.y) * 1.6) < C.collapse.hole_radius) hurtPlayer(C.collapse.damage);
+      else if (!h.warn && player.flyT <= 0 && player.dashT <= 0 && Math.hypot(player.x - h.x, (player.y - h.y) * 1.6) < h.cfg.hole_radius) hurtPlayer(h.cfg.damage);
     }
-    if (gimmick() !== 'collapse' || room.type !== 'normal' || roomState.cleared || !enemies.length) return;
+    if ((gimmick() !== 'collapse' && gimmick() !== 'ink') || room.type !== 'normal' || roomState.cleared || !enemies.length) return;
+    const HC = holeCfg();
     run.collapseT += dt;
-    if (run.collapseT < C.collapse.period) return;
+    if (run.collapseT < HC.period) return;
     run.collapseT = 0;
-    for (let i = 0; i < C.collapse.holes; i++) {
+    for (let i = 0; i < HC.holes; i++) {
       const x = FLOOR.x0 + 20 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 40), y = FLOOR.y0 + 20 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 40);
-      holes.push({ x, y, warn: true, t: C.collapse.warn, rise: i < C.collapse.rise_enemy });
+      holes.push({ x, y, warn: true, t: HC.warn, rise: i < HC.rise_enemy, cfg: HC });
     }
-    showMsg('바닥이 흔들립니다', 0.8);
+    showMsg(HC.msg || '바닥이 흔들립니다', 0.8);
   }
   function drawHoles() {
-    const R = C.collapse.hole_radius;
+    // 지우개 가루
+    for (const d of roomState.dust || []) {
+      ctx.fillStyle = C.eraser.color; ctx.beginPath(); ctx.ellipse(d.x, d.y, d.r, d.r / 1.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.5)';
+      for (let i = 0; i < 6; i++) ctx.fillRect(Math.round(d.x + Math.cos(i * 2.1) * d.r * 0.6), Math.round(d.y + Math.sin(i * 1.7) * d.r * 0.35), 2, 1);
+    }
     for (const h of holes) {
+      const R = h.cfg.hole_radius;
       ctx.beginPath(); ctx.ellipse(h.x, h.y, R, R / 1.6, 0, 0, Math.PI * 2);
       if (h.warn) { ctx.strokeStyle = `rgba(250,204,21,${0.5 + 0.5 * Math.sin(time * 25)})`; ctx.lineWidth = 1; ctx.stroke(); }
-      else { ctx.fillStyle = '#07060a'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke(); }
+      else { ctx.fillStyle = h.cfg.color || '#07060a'; ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.6)'; ctx.stroke(); }
     }
   }
 
+  function stormCfg() { const g = gimmick(); return g === 'sandstorm' || g === 'blank' ? C[g] : null; }
   function stormLevel() {
-    if (gimmick() !== 'sandstorm') return 0;
-    const S = C.sandstorm, ph = run.stormClock % S.period, start = S.period - S.duration;
+    const S = stormCfg();
+    if (!S) return 0;
+    const ph = run.stormClock % S.period, start = S.period - S.duration;
     if (ph < start) return 0;
     return Math.min(1, (ph - start) / S.ramp, (S.period - ph) / S.ramp);
   }
   function updateStorm(dt) {
-    if (gimmick() !== 'sandstorm') return;
+    if (!stormCfg()) return;
     run.stormClock += dt;
     const on = stormLevel() > 0;
-    if (on && !run.stormOn) showMsg('모래 폭풍!', 1.0);
+    if (on && !run.stormOn) showMsg(stormCfg().msg || '모래 폭풍!', 1.0);
     run.stormOn = on;
   }
   function drawStorm() {
     const k = stormLevel();
     if (k <= 0) return;
-    const r = W + (C.sandstorm.radius_min - W) * k;
+    const S = stormCfg(), r = W + (S.radius_min - W) * k;
     ctx.save();
     ctx.globalAlpha = k;
-    ctx.fillStyle = C.sandstorm.color;
+    ctx.fillStyle = S.color;
     ctx.beginPath();
     ctx.rect(RX - 4, RY - 4, RW + 8, RH + 8);
     ctx.arc(player.x, player.y - 8, r, 0, Math.PI * 2, true);
     ctx.fill('evenodd');
-    ctx.fillStyle = 'rgba(240,210,150,0.5)';
+    ctx.fillStyle = gimmick() === 'blank' ? 'rgba(120,113,108,0.35)' : 'rgba(240,210,150,0.5)'; // 백지는 연필 자국
     for (let i = 0; i < 40; i++) {
       const x = RX + ((i * 53 + time * 160) % RW), y = RY + ((i * 37 + time * 25) % RH);
       ctx.fillRect(Math.round(x), Math.round(y), 5, 1);
@@ -2090,8 +2144,8 @@
     const rows = [
       { l: 19, t: 1.5, s: `<b>${PARTNER.child}</b>`, c: 'small' },
       { l: 19, t: 10, s: state, c: 'tiny' },
-      { l: 120, t: 1.5, s: `${WORLD.name} ${floor.index + 1}층 · ${floor.theme.name}`, c: 'small' },
-      { l: 120, t: 10, s: (slotText().replace(/^ · /, '') || `아이템 ${run.items.length} · Tab 자세히`), c: 'tiny' },
+      { l: 120, t: 1.5, s: stageTitle(), c: 'small' },
+      { l: 120, t: 10, s: [deadlineText(), slotText().replace(/^ · /, '')].filter(Boolean).join(' · ') || `아이템 ${run.items.length} · Tab 자세히`, c: 'tiny' },
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
     const html = rows.filter(r => r.s).map(r =>
@@ -2297,7 +2351,7 @@
     if (h.page === 'main') {
       body = HUB_MAIN.map((m, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">${m.label}
         <span class="dim">${m.id === 'wipe' && h.wipeArm ? '한 번 더 누르면 지웁니다' : m.sub()}</span></div>`).join('');
-      body = `<div class="ptitle">캐시 섬</div>${body}
+      body = `<div class="ptitle">땍꾸의 작업실</div>${body}
         <div class="dim foot">원정 ${save.runs}회 · 클리어 ${save.clears}회 · ↑↓ 고르기 · Enter 결정</div>`;
     } else if (h.page === 'upgrade') {
       body = HUB.upgrades.map((up, i) => {
@@ -2380,17 +2434,18 @@
 
   function renderResult() {
     const r = result;
-    const head = r.how === 'clear' ? `${r.world.name} 클리어!` : r.how === 'dead' ? '되감기 — 캐시 섬으로' : '원정 포기';
+    const head = r.how === 'clear' ? (r.deadline != null ? `${r.world.name} 업로드 완료!` : `${r.world.name} 클리어!`) : r.how === 'dead' ? '쓰러짐 — 작업실로' : '원정 포기';
     const opened = r.unlocked.length ? `<div class="ptitle">새로 열림</div><div><b>${r.unlocked.join(' · ')}</b></div>` : '';
     const codes = Object.entries(r.res.codes).map(([k, n]) => `${C.code_families[k] || k} +${n}`).join(' · ') || '없음';
     screenShow('result', `<div class="big">${head}</div>
       <div class="dim">${r.partner.child} · ${r.world.name} · ${r.diff.label}</div>
       <div>도달 ${r.floor}층 · 형태 ${r.form.name}(${C.stage_labels[r.form.stage]}) · 용량 ${Core.dataCapacity(r.form, {}, C.capacity)}${C.capacity.unit}</div>
+      ${r.deadline != null ? `<div>${r.late ? '<b style="color:#f87171">휴재</b> · 기록 조각 절반' : r.how === 'clear' ? `마감 ${Math.floor(r.deadline)}시간 전 업로드 · 조각 +${Math.floor(r.deadline) * C.deadline.fragments_per_hour}` : `남은 마감 ${Math.floor(r.deadline)}시간`}</div>` : ''}
       <div>처치 ${r.killTotal} · 보스 ${r.res.bossesKilled} · 아이템 ${r.items}개</div>
       <div>소스 코드 ${codes} <span class="dim">(저장됨)</span></div>
       <div>기록 조각 <b>+${r.fragments}</b> <span class="dim">(가진 조각 ${save.fragments})</span></div>
       <div class="dim">남은 비트 ${r.bitsLost}개는 사라집니다 · 시드 ${r.seed}</div>${opened}
-      <div class="foot">Enter 캐시 섬으로</div>`);
+      <div class="foot">Enter 작업실로</div>`);
   }
 
   // 거점 배경: 바다 위 작은 섬 (코드로 그린 임시 그림)
@@ -2453,7 +2508,7 @@
     if (mode === 'title') {
       drawIsland(W / 2);
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H);
-      screenShow('title', `<div class="logo">디지털 월드</div><div class="dim">로그라이트 슈팅 프로토타입</div>
+      screenShow('title', `<div class="logo">땍꾸의 여정</div><div class="dim">웹툰 작가 땍꾸의 마감 로그라이트</div>
         <div class="foot blink">Enter 또는 Space</div>`);
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
@@ -2503,6 +2558,7 @@
       time += dt;
       updatePlayer(dt);
       updateStorm(dt);
+      updateDeadline(dt);
       updateCollapse(dt);
       updateEnemies(dt);
       updateBullets(dt);
@@ -2520,7 +2576,7 @@
     ctx.fillStyle = '#121218'; ctx.fillRect(0, 0, W, H);
     beginWorldView();
     drawRoom();
-    if (gimmick() === 'mirror') { ctx.fillStyle = C.mirror.tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
+    if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();
     drawWorld();
     drawLobs();
@@ -2548,6 +2604,6 @@
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }
   };
 })();

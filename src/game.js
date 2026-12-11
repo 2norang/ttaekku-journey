@@ -2837,7 +2837,7 @@
       <div>소스 코드 ${codes} <span class="dim">(저장됨)</span></div>
       <div>기록 조각 <b>+${r.fragments}</b> <span class="dim">(가진 조각 ${save.fragments})</span></div>
       <div class="dim">남은 비트 ${r.bitsLost}개는 사라집니다 · 시드 ${r.seed}</div>${opened}
-      <div class="foot">Enter 작업실로</div>`);
+      <div class="foot">R 바로 다시 하기 · Enter 작업실로</div>`);
   }
 
   // 거점 배경: 바다 위 작은 섬 (코드로 그린 임시 그림)
@@ -2928,6 +2928,7 @@
         const mug = sprite(UI_IMG.mug);
         if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(30, 60, 124, 116); ctx.drawImage(mug, 32, 62); }
       } else drawBody(110, H - 60, 120, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+      if (pressed('restart')) { newRun(randomSeed()); return; } // R 한 번 더: 같은 설정으로 바로 새 판
       if (menuKeys().ok) goHub();
     }
   }

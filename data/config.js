@@ -15,7 +15,13 @@ GAME_DATA.config = {
     "base_range": 160,
     "base_damage": 1.0,
     "bullet_radius": 3,
-    "hp_per_cell": 1
+    "hp_per_cell": 1,
+    "shoot_directions": 4,
+    "accel": 14,
+    "decel": 9,
+    "shot_inherit": 0.45,
+    "shot_drop_time": 0.15,
+    "shot_lift": 5
   },
 
   "bond": {

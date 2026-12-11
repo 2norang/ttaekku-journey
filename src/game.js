@@ -114,7 +114,14 @@
       curActions[name] = C.input[name].some(c => keys.has(c) || tapped.has(c)) || padNow;
     }
     tapped.clear();
+    // 공격 방향 키를 누른 순서 (4방향일 때 나중에 누른 키 우선)
+    for (const d of ['up', 'down', 'left', 'right']) {
+      const i = shootOrder.indexOf(d), on = curActions['shoot_' + d];
+      if (on && (i < 0 || justPressed['shoot_' + d])) { if (i >= 0) shootOrder.splice(i, 1); shootOrder.push(d); }
+      else if (!on && i >= 0) shootOrder.splice(i, 1);
+    }
   }
+  const shootOrder = [];
   const justPressed = {};
   const held = n => curActions[n];
   const pressed = n => justPressed[n];
@@ -133,6 +140,14 @@
     return Core.normalizeMove(x, y);
   }
   function shootInput() {
+    if (C.player.shoot_directions === 4) {
+      if (pad) {
+        const ax = pad.axes[2] || 0, ay = pad.axes[3] || 0;
+        const s = Core.snap4(ax, ay, C.pad.deadzone);
+        if (s) return s;
+      }
+      return Core.lastPressedDir(shootOrder);
+    }
     let x = (held('shoot_right') ? 1 : 0) - (held('shoot_left') ? 1 : 0);
     let y = (held('shoot_down') ? 1 : 0) - (held('shoot_up') ? 1 : 0);
     let dz = 0;
@@ -161,6 +176,13 @@
     return null;
   }
 
+  // ---------- 탄이 사라질 때 튀는 자국 ----------
+  const splashes = [];
+  function splash(b) {
+    if (splashes.length > 60) splashes.shift();
+    splashes.push({ x: b.x, y: b.y, r: b.r, t: 0.18, color: b.friendly ? (b.big ? '#fde68a' : '#fb923c') : '#f472b6' });
+  }
+
   // ---------- 떠오르는 글자 ----------
   const floaters = [];
   function floatText(x, y, text, color) {
@@ -179,12 +201,13 @@
       maxHp: start.stats.hp * C.player.hp_per_cell, hp: start.stats.hp * C.player.hp_per_cell,
       invuln: 0, fireCd: 0, specialCd: 0, bond: 0,
       tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, facing: 1, dead: false,
-      moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
+      vx: 0, vy: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
       swing: null // 근접 공격 { t, dir, reach, hits }
     };
     enemies = [];
     for (const b of bullets) b.active = false;
     floaters.length = 0;
+    splashes.length = 0;
     waveIndex = 0; waveTimer = 0.8; hitThisWave = false; paused = false;
   }
 
@@ -240,7 +263,9 @@
     for (let i = 0; i < pat.count; i++) {
       const off = (i - (pat.count - 1) / 2) * pat.spread_deg * Math.PI / 180;
       const a = base + off;
-      spawnBullet({ x: player.x, y: player.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      // 걸으면서 쏘면 이동 속도 일부가 탄에 더해진다
+      spawnBullet({ x: player.x, y: player.y,
+        vx: Math.cos(a) * speed + player.vx * P.shot_inherit, vy: Math.sin(a) * speed + player.vy * P.shot_inherit,
         life, r: P.bullet_radius, dmg, attr: f.attribute, friendly: true, pierce: pat.pierce });
     }
     SFX.shoot();
@@ -332,11 +357,17 @@
           p.dashHits.push(e);
         }
       }
+      p.vx = p.dashDir.x * speed; p.vy = p.dashDir.y * speed; // 돌진이 끝나면 미끄러지듯 멈춤
     } else {
-      p.x += mv.x * speed * dt;
-      p.y += mv.y * speed * dt;
+      // 아이작식 관성: 붙을 때 살짝 늦고, 뗄 때 미끄러지듯 멈춘다
+      const v = Core.approachVelocity(p.vx, p.vy, mv.x * speed, mv.y * speed, P.accel, P.decel, dt);
+      p.vx = v.x; p.vy = v.y;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
     }
     const r = P.hit_radius;
+    if (p.x < FLOOR.x0 + r || p.x > FLOOR.x1 - r) p.vx = 0;
+    if (p.y < FLOOR.y0 + r || p.y > FLOOR.y1 - r) p.vy = 0;
     p.x = Math.min(FLOOR.x1 - r, Math.max(FLOOR.x0 + r, p.x));
     p.y = Math.min(FLOOR.y1 - r, Math.max(FLOOR.y0 + r, p.y));
     if (mv.x) p.facing = Math.sign(mv.x);
@@ -526,7 +557,7 @@
       if (!b.active) continue;
       b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
       if (b.life <= 0 || b.x < FLOOR.x0 - 4 || b.x > FLOOR.x1 + 4 || b.y < FLOOR.y0 - 4 || b.y > FLOOR.y1 + 4) {
-        b.active = false; continue;
+        b.active = false; splash(b); continue;
       }
       if (b.friendly) {
         for (const e of enemies) {
@@ -535,7 +566,7 @@
             const sp = Math.hypot(b.vx, b.vy) || 1;
             damageEnemy(e, b.dmg, b.attr, b.vx / sp * C.enemy.knockback, b.vy / sp * C.enemy.knockback);
             b.hits.push(e);
-            if (b.hits.length > b.pierce) { b.active = false; break; }
+            if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }
           }
         }
       } else if (!player.dead && player.invuln <= 0 && player.flyT <= 0) { // 적 탄은 바닥 높이라 날면 넘어간다
@@ -670,7 +701,9 @@
   }
 
   function drawBullet(b) {
-    const lift = 4;
+    // 사거리 끝에서 바닥으로 떨어진다
+    const P = C.player;
+    const lift = b.friendly ? P.shot_lift * Math.min(1, b.life / P.shot_drop_time) : 4;
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = b.friendly ? (b.big ? '#fde68a' : '#fb923c') : '#f472b6';
@@ -692,6 +725,12 @@
       ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(player.x, player.y, C.player.hit_radius, 0, Math.PI * 2); ctx.stroke();
       for (const e of enemies) { ctx.beginPath(); ctx.arc(e.x, e.y, enemyRadius(e), 0, Math.PI * 2); ctx.stroke(); }
+    }
+    for (const s of splashes) {
+      const k = s.t / 0.18;
+      ctx.globalAlpha = k;
+      ctx.strokeStyle = s.color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r + (1 - k) * 5, (s.r + (1 - k) * 5) * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
     }
     for (const f of floaters) {
       ctx.globalAlpha = Math.min(1, f.t * 3);
@@ -777,6 +816,7 @@
       updateBullets(dt);
       updateWaves(dt);
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }
+      for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t -= dt; if (splashes[i].t <= 0) splashes.splice(i, 1); }
       for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t <= 0) floaters.splice(i, 1);
       if (msgT > 0 && msgT < 9000) { msgT -= dt; if (msgT <= 0) msgEl.textContent = ''; }
       if (flashT > 0) flashT -= dt;

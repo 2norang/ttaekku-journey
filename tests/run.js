@@ -48,6 +48,18 @@ test('8방향 스냅: 8방향 모두 단위 벡터', () => {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const v = snap8(Math.cos(a), Math.sin(a)); near(Math.hypot(v.x, v.y), 1); }
 });
 
+console.log('4방향 공격 · 관성');
+const { snap4, lastPressedDir, approachVelocity } = Core;
+test('4방향 스냅: 큰 축 쪽', () => { const v = snap4(0.9, 0.4); eq(v.x, 1); eq(v.y, 0); });
+test('4방향 스냅: 세로', () => { const v = snap4(-0.3, -0.8); eq(v.x, 0); eq(v.y, -1); });
+test('4방향 스냅: 데드존', () => eq(snap4(0.1, 0.1, 0.35), null));
+test('두 키를 누르면 나중에 누른 쪽', () => { const v = lastPressedDir(['up', 'right']); eq(v.x, 1); eq(v.y, 0); });
+test('아무것도 안 누르면 null', () => eq(lastPressedDir([]), null));
+test('관성: 한 프레임에 최고 속도까지 가지 않음', () => { const v = approachVelocity(0, 0, 80, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
+test('관성: 떼면 서서히 멈춤', () => { const v = approachVelocity(80, 0, 0, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
+test('관성: 충분히 지나면 최고 속도', () => { let v = { x: 0, y: 0 }; for (let i = 0; i < 120; i++) v = approachVelocity(v.x, v.y, 80, 0, 14, 9, 1 / 60); near(Math.round(v.x), 80); });
+test('설정: 공격 4방향', () => eq(D.config.player.shoot_directions, 4));
+
 console.log('근접 판정');
 const { inArc } = Core;
 test('앞쪽 가까운 적은 맞음', () => eq(inArc(0, 0, 1, 0, 110, 30, 20, 5, 0), true));

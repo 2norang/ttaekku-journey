@@ -45,6 +45,27 @@
     return cos >= Math.cos(arcDeg / 2 * Math.PI / 180);
   }
 
+  // 4방향 스냅: 더 큰 축 쪽으로. 데드존 안이면 null.
+  function snap4(x, y, deadzone) {
+    const len = Math.hypot(x, y);
+    if (len === 0 || len < (deadzone || 0)) return null;
+    if (Math.abs(x) >= Math.abs(y)) return { x: Math.sign(x), y: 0 };
+    return { x: 0, y: Math.sign(y) };
+  }
+
+  // 키보드 4방향: 지금 눌려 있는 방향 키 중 가장 나중에 누른 것. order는 누른 순서 배열.
+  function lastPressedDir(order) {
+    const dirs = { up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 } };
+    for (let i = order.length - 1; i >= 0; i--) if (dirs[order[i]]) return dirs[order[i]];
+    return null;
+  }
+
+  // 속도를 목표 쪽으로 부드럽게 맞춘다 (관성). 입력이 있으면 accel, 없으면 decel.
+  function approachVelocity(vx, vy, tx, ty, accel, decel, dt) {
+    const k = Math.min(1, ((tx || ty) ? accel : decel) * dt);
+    return { x: vx + (tx - vx) * k, y: vy + (ty - vy) * k };
+  }
+
   const Evolution = {
     // 루트의 형태 순서: 시작 형태 + route.forms
     chain(partner, routeName) {
@@ -114,7 +135,7 @@
     return errors;
   }
 
-  const Core = { DamageCalc, normalizeMove, snap8, inArc, Evolution, validateData };
+  const Core = { DamageCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution, validateData };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(this);

@@ -1,0 +1,157 @@
+// 월드와 층. 층마다 타일 색(바닥 두 색, 벽, 벽 앞면, 문), 등장 적, 층 보스.
+// 3단계: 1~3층 끝은 중간 보스(녹슨 경비대장), 4층 끝은 월드 보스(크래시 크로우). 층마다 보스 체력 +25%.
+// 월드 1 패킷 사막: 1~3층 지연 도마뱀 우두머리, 4층 핑 서펀트. 고유 장치 sandstorm(모래 폭풍: 주기적으로 시야가 좁아짐).
+// unlock: null(처음부터) 또는 { "world_clear": 앞 월드 번호 }.
+// 월드 2 미러 성: 고유 장치 mirror(탄이 벽에 한 번 튕김). 월드 3 스택 탑: collapse(바닥이 꺼지고 아래층 적이 올라옴).
+// ending: 이 월드를 처음 깨면 그 엔딩을 보여 준다(5단계: 스택 탑 = 노멀 엔딩, 1부 끝).
+// 6단계: 월드 4~6은 스택 탑을 깨면 한꺼번에 열려 순서 자유. 월드 7은 { "world_clear_all": [4,5,6] }.
+//   월드 7 휴지통 바다는 층마다 gimmick(지난 월드 장치)을 따로 쓴다. ending final: 트루 엔딩 조건이면 true로 바뀐다.
+//   npc: 이 월드를 깨면 캐시 섬으로 이사 오는 주민.
+// bug_chip: 이 월드의 고유 장치. 버그 칩이 박힌 적은 체력이 늘고 붉은 테두리로 보인다.
+var GAME_DATA = GAME_DATA || {};
+GAME_DATA.worlds = [
+  {
+    "id": 0, "name": "캐시 섬", "main_attribute": "mixed", "unlock": null,
+    "mid_boss": "rusty_chief", "gimmick": "bug_chip", "world_boss": "crash_crow",
+    "floors": [
+      { "name": "해변",
+        "tiles": { "floor": ["#d6c38f", "#cdb983"], "wall": "#8a7a55", "wall_face": "#a08f66", "door": "#3a2f1e" },
+        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
+      { "name": "초원",
+        "tiles": { "floor": ["#6f9e55", "#679650"], "wall": "#3f5f33", "wall_face": "#4b6f3c", "door": "#1c2a17" },
+        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
+      { "name": "숲",
+        "tiles": { "floor": ["#4a6b3f", "#456439"], "wall": "#2b3d25", "wall_face": "#34492d", "door": "#121a10" },
+        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
+      { "name": "옛 서버실",
+        "tiles": { "floor": ["#5b6170", "#555a68"], "wall": "#2e313a", "wall_face": "#3a3e49", "door": "#111318" },
+        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "crash_crow" }
+    ]
+    },
+  {
+    "id": 1, "name": "패킷 사막", "main_attribute": "corrupt", "unlock": { "world_clear": 0 },
+    "mid_boss": "lizard_alpha", "world_boss": "ping_serpent", "gimmick": "sandstorm",
+    "floors": [
+      { "name": "모래 언덕",
+        "tiles": { "floor": ["#e0b872", "#d8ae66"], "wall": "#9a6f34", "wall_face": "#b0823f", "door": "#3d2a12" },
+        "enemies": ["lag_lizard", "sand_eel", "noise_bat"], "boss": "lizard_alpha" },
+      { "name": "데이터 협곡",
+        "tiles": { "floor": ["#c98f5a", "#c08552"], "wall": "#7a4a26", "wall_face": "#8f5a30", "door": "#2e1b0d" },
+        "enemies": ["lag_lizard", "sand_eel", "dup_jelly"], "boss": "lizard_alpha" },
+      { "name": "폭풍 지대",
+        "tiles": { "floor": ["#b8a07a", "#ae9670"], "wall": "#6b5a3e", "wall_face": "#7d6a4a", "door": "#251d12" },
+        "enemies": ["sand_eel", "dup_jelly", "noise_bat", "lag_lizard"], "boss": "lizard_alpha" },
+      { "name": "핑 신전",
+        "tiles": { "floor": ["#8a7f6a", "#827762"], "wall": "#4a4232", "wall_face": "#5a5140", "door": "#18140d" },
+        "enemies": ["sand_eel", "dup_jelly", "rusty_guard", "lag_lizard"], "boss": "ping_serpent" }
+    ]
+  },
+  {
+    "id": 2, "name": "미러 성", "main_attribute": "logic", "unlock": { "world_clear": 1 },
+    "mid_boss": "reflect_knight", "world_boss": "reflex_queen", "gimmick": "mirror",
+    "floors": [
+      { "name": "거울 회랑",
+        "tiles": { "floor": ["#b9c2d6", "#b0b9ce"], "wall": "#5b6478", "wall_face": "#6d7790", "door": "#1e2230" },
+        "enemies": ["mirror_sentry", "glass_soldier", "noise_bat"], "boss": "reflect_knight" },
+      { "name": "그림자 정원",
+        "tiles": { "floor": ["#5d5a7a", "#565371"], "wall": "#2d2a45", "wall_face": "#3a3656", "door": "#14121f" },
+        "enemies": ["shade_moth", "mirror_sentry", "dup_jelly"], "boss": "reflect_knight" },
+      { "name": "반사 탑",
+        "tiles": { "floor": ["#9aa6c4", "#919dba"], "wall": "#4a5370", "wall_face": "#5a6585", "door": "#1a1e2c" },
+        "enemies": ["glass_soldier", "shade_moth", "mirror_sentry"], "boss": "reflect_knight" },
+      { "name": "왕좌의 방",
+        "tiles": { "floor": ["#d8d0e8", "#cfc6e0"], "wall": "#6b5f86", "wall_face": "#7e70a0", "door": "#221c30" },
+        "enemies": ["mirror_sentry", "glass_soldier", "shade_moth"], "boss": "reflex_queen" }
+    ]
+  },
+  {
+    "id": 3, "name": "스택 탑", "main_attribute": "guard", "unlock": { "world_clear": 2 }, "ending": "normal",
+    "mid_boss": "stack_admins", "world_boss": "overflow", "gimmick": "collapse",
+    "floors": [
+      { "name": "바닥 층",
+        "tiles": { "floor": ["#8c8579", "#847d71"], "wall": "#4a453d", "wall_face": "#5a544a", "door": "#1a1814" },
+        "enemies": ["stack_block", "turret_shroom", "noise_bat"], "boss": "stack_admins" },
+      { "name": "푸시 층",
+        "tiles": { "floor": ["#7f8a96", "#77828e"], "wall": "#3f4752", "wall_face": "#4d5663", "door": "#15181c" },
+        "enemies": ["stack_block", "spawner_tower", "drill_mole"], "boss": "stack_admins" },
+      { "name": "팝 층",
+        "tiles": { "floor": ["#8f7d9a", "#867491"], "wall": "#4a3d54", "wall_face": "#5a4b66", "door": "#18131c" },
+        "enemies": ["turret_shroom", "drill_mole", "spawner_tower"], "boss": "stack_admins" },
+      { "name": "오버플로 정상",
+        "tiles": { "floor": ["#a0605a", "#975852"], "wall": "#542a26", "wall_face": "#66342f", "door": "#1f0e0c" },
+        "enemies": ["stack_block", "spawner_tower", "turret_shroom", "drill_mole"], "boss": "overflow" }
+    ]
+  },
+  {
+    "id": 4, "name": "펌웨어 공장", "main_attribute": "logic", "unlock": { "world_clear": 3 },
+    "mid_boss": "assembly_squad", "world_boss": "motherboard", "gimmick": "patch_module", "npc": "볼트",
+    "floors": [
+      { "name": "조립 라인",
+        "tiles": { "floor": ["#6b7280", "#636a77"], "wall": "#374151", "wall_face": "#454d5c", "door": "#111827" },
+        "enemies": ["assembly_bot", "press_turret", "weld_drone"], "boss": "assembly_squad" },
+      { "name": "도장 구역",
+        "tiles": { "floor": ["#7c6f64", "#74685d"], "wall": "#3f3832", "wall_face": "#4d453e", "door": "#17130f" },
+        "enemies": ["assembly_bot", "weld_drone", "bolt_spawner"], "boss": "assembly_squad" },
+      { "name": "검수실",
+        "tiles": { "floor": ["#8a9a9b", "#819192"], "wall": "#3e4a4b", "wall_face": "#4b5859", "door": "#141a1a" },
+        "enemies": ["press_turret", "bolt_spawner", "assembly_bot"], "boss": "assembly_squad" },
+      { "name": "중앙 기판",
+        "tiles": { "floor": ["#14532d", "#124b29"], "wall": "#052e16", "wall_face": "#0a3d1f", "door": "#021208" },
+        "enemies": ["assembly_bot", "weld_drone", "press_turret", "bolt_spawner"], "boss": "motherboard" }
+    ]
+  },
+  {
+    "id": 5, "name": "핫픽스 도시", "main_attribute": "mixed", "unlock": { "world_clear": 3 },
+    "mid_boss": "fixers", "world_boss": "rollback", "gimmick": "cartridge", "npc": "유나",
+    "floors": [
+      { "name": "네온 골목",
+        "tiles": { "floor": ["#3b2f4a", "#362b44"], "wall": "#1e1529", "wall_face": "#2a1f38", "door": "#0b0710" },
+        "enemies": ["neon_thug", "glitch_cat", "patch_sniper"], "boss": "fixers" },
+      { "name": "패치 시장",
+        "tiles": { "floor": ["#4a3b2f", "#44362b"], "wall": "#291e15", "wall_face": "#382a1f", "door": "#100b07" },
+        "enemies": ["neon_thug", "hotfix_slime", "patch_sniper"], "boss": "fixers" },
+      { "name": "지하 서버",
+        "tiles": { "floor": ["#2f3b4a", "#2b3644"], "wall": "#151e29", "wall_face": "#1f2a38", "door": "#070b10" },
+        "enemies": ["glitch_cat", "hotfix_slime", "patch_sniper"], "boss": "fixers" },
+      { "name": "시계탑",
+        "tiles": { "floor": ["#4a4a2f", "#44442b"], "wall": "#29291a", "wall_face": "#383824", "door": "#10100a" },
+        "enemies": ["neon_thug", "glitch_cat", "hotfix_slime", "patch_sniper"], "boss": "rollback" }
+    ]
+  },
+  {
+    "id": 6, "name": "아카이브 화산", "main_attribute": "corrupt", "unlock": { "world_clear": 3 },
+    "mid_boss": "fossil_guard", "world_boss": "legacy", "gimmick": "record_fusion", "npc": "화석지기 오닉스",
+    "floors": [
+      { "name": "잿빛 기슭",
+        "tiles": { "floor": ["#57534e", "#504c47"], "wall": "#292524", "wall_face": "#38332f", "door": "#0c0a09" },
+        "enemies": ["fossil_beast", "ash_crow", "magma_record"], "boss": "fossil_guard" },
+      { "name": "기록 갱도",
+        "tiles": { "floor": ["#6b4f3a", "#634935"], "wall": "#3a2a1f", "wall_face": "#4a3628", "door": "#140e0a" },
+        "enemies": ["magma_record", "ember_totem", "fossil_beast"], "boss": "fossil_guard" },
+      { "name": "용암 서고",
+        "tiles": { "floor": ["#7f2d1d", "#76291b"], "wall": "#3f160e", "wall_face": "#521d12", "door": "#170805" },
+        "enemies": ["ash_crow", "ember_totem", "magma_record"], "boss": "fossil_guard" },
+      { "name": "분화구",
+        "tiles": { "floor": ["#991b1b", "#8f1919"], "wall": "#450a0a", "wall_face": "#5c0f0f", "door": "#1a0404" },
+        "enemies": ["fossil_beast", "ash_crow", "magma_record", "ember_totem"], "boss": "legacy" }
+    ]
+  },
+  {
+    "id": 7, "name": "휴지통 바다", "main_attribute": "mixed", "unlock": { "world_clear_all": [4, 5, 6] }, "ending": "final",
+    "mid_boss": "echo_crash_crow", "world_boss": "defrag", "gimmick": "mixed",
+    "floors": [
+      { "name": "얕은 삭제층", "gimmick": "bug_chip",
+        "tiles": { "floor": ["#1e3a5f", "#1b3556"], "wall": "#0c1a2e", "wall_face": "#12243d", "door": "#050b14" },
+        "enemies": ["deleted_fish", "trash_crab", "noise_bat"], "boss": "echo_crash_crow" },
+      { "name": "가라앉은 섬", "gimmick": "sandstorm",
+        "tiles": { "floor": ["#1e293b", "#1b2535"], "wall": "#0b1120", "wall_face": "#111a2c", "door": "#04070d" },
+        "enemies": ["deleted_fish", "null_jelly", "sand_eel"], "boss": "echo_ping_serpent" },
+      { "name": "거울 해구", "gimmick": "mirror",
+        "tiles": { "floor": ["#312e81", "#2c2975"], "wall": "#16143f", "wall_face": "#1f1c55", "door": "#080716" },
+        "enemies": ["void_sentry", "null_jelly", "shade_moth"], "boss": "echo_reflex_queen" },
+      { "name": "디프래그의 심연", "gimmick": "collapse",
+        "tiles": { "floor": ["#0f0f1a", "#0d0d17"], "wall": "#05050a", "wall_face": "#0a0a12", "door": "#000000" },
+        "enemies": ["trash_crab", "void_sentry", "deleted_fish", "spawner_tower"], "boss": "defrag" }
+    ]
+  }
+];

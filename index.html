@@ -20,6 +20,25 @@
          text-shadow: 0 2px 0 #000; font-weight: bold; }
   #help { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #9ca3af; pointer-events: none;
           text-shadow: 0 1px 0 #000; }
+  /* 거점 · 타이틀 · 결과 화면 (링커 LCD) */
+  #screen { display: none; position: absolute; background: #a9c8b4; color: #1d3b33;
+            border: 0.45em solid #2a2d36; box-shadow: inset 0 0 0 0.12em #16181e, 0 0.3em 0 #16181e; padding: 0.8em 1em; line-height: 1.55;
+            background-image: repeating-linear-gradient(0deg, rgba(0,0,0,0.05) 0 1px, transparent 1px 2px); }
+  #screen.hub { left: 54%; right: 3%; top: 8%; max-height: 80%; overflow: hidden; }
+  #screen.title { left: 25%; right: 25%; top: 9%; text-align: center; }
+  #screen.result { left: 15%; right: 15%; top: 14%; }
+  #screen .logo { font-size: 2.4em; font-weight: bold; letter-spacing: 0.08em; }
+  #screen .big { font-size: 1.5em; font-weight: bold; margin-bottom: 0.3em; }
+  #screen .ptitle { font-weight: bold; color: #2a2d36; border-bottom: 0.1em solid #4f6f62; margin: 0.4em 0 0.25em; }
+  #screen .ptitle:first-child { margin-top: 0; }
+  #screen .opt { padding: 0.15em 0.4em; border: 0.12em solid transparent; }
+  #screen .opt .dim { display: block; font-size: 0.8em; }
+  #screen .opt.sel { border-color: #1d3b33; background: rgba(242,193,78,0.4); }
+  #screen .dim { color: #4f6f62; font-size: 0.85em; }
+  #screen .foot { margin-top: 0.6em; }
+  #screen .talk { min-height: 4em; }
+  #screen .blink { animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: 0.2; } }
   /* 링커 단말 창: 어두운 테두리 + LCD 바탕 */
   #evo { display: none; position: absolute; left: 6%; right: 6%; top: 10%; background: #a9c8b4; color: #1d3b33;
          border: 0.5em solid #2a2d36; box-shadow: inset 0 0 0 0.15em #16181e, 0 0.3em 0 #16181e;
@@ -50,7 +69,8 @@
   <div id="msg"></div>
   <div id="panel"></div>
   <div id="evo"></div>
-  <div id="help">이동 WASD · 대시/날기 Space · 근접 Shift · 일시 진화 Q · 궁극기 E · 원거리 방향키 · 지도 Tab · 일시정지 P · 소리 M · 다시 R · (테스트) 유대 B · 방 정리 K · 코드 해금 U</div>
+  <div id="screen"></div>
+  <div id="help">이동 WASD · 대시/날기 Space · 근접 Shift · 일시 진화 Q · 궁극기 E · 원거리 방향키 · 지도 Tab · 일시정지 P · 소리 M · 포기 R · (테스트) 유대 B · 방 정리 K · 코드 해금 U</div>
 </div>
 <script src="data/config.js"></script>
 <script src="data/attribute_chart.js"></script>
@@ -60,6 +80,8 @@
 <script src="data/items.js"></script>
 <script src="data/bosses.js"></script>
 <script src="data/worlds.js"></script>
+<script src="data/events.js"></script>
+<script src="data/hub.js"></script>
 <script src="src/core.js"></script>
 <script src="src/game.js"></script>
 </body>

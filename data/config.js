@@ -82,6 +82,30 @@ GAME_DATA.config = {
     "purify":       { "label": "정화", "color": "#f0abfc" }
   },
 
+  "drops": {
+    "enemy_bit_chance": 0.4, "enemy_bits": 1, "boss_bits": 10,
+    "room_clear_chance": 0.35,
+    "room_clear_table": [
+      { "kind": "bits", "amount": 3, "w": 5 },
+      { "kind": "heart", "amount": 1, "w": 3 },
+      { "kind": "key", "amount": 1, "w": 2 }
+    ],
+    "pickup_radius": 9
+  },
+
+  "shop": {
+    "item_price": 15, "heal_price": 6, "key_price": 5, "heal_amount": 1,
+    "curse_hp_cost": 1,
+    "secret_bits": 10
+  },
+
+  "bug_chip": { "chance": 0.12, "per_floor": 0.04, "hp_mult": 1.5, "color": "#ef4444" },
+
+  "meta": {
+    "save_key": "digitalworld.save.v1",
+    "fragments": { "per_floor": 3, "per_boss": 4, "clear_bonus": 10 }
+  },
+
   "capacity": {
     "unit": "MB",
     "stage_base": { "1": 8, "2": 32, "3": 96, "4": 256 },
@@ -100,8 +124,8 @@ GAME_DATA.config = {
 
   "room_labels": {
     "start": "시작 방", "normal": "", "boss": "보스 방", "treasure": "보물 방",
-    "shop": "상점 — 3단계에서 만듭니다", "event": "이벤트 방 — 3단계에서 만듭니다",
-    "curse": "저주 방 — 3단계에서 만듭니다", "secret": "비밀 방"
+    "shop": "상점", "event": "이벤트 방",
+    "curse": "저주 방 — 체력을 내고 손상 아이템", "secret": "비밀 방"
   },
   "room_colors": {
     "boss": "#ef4444", "treasure": "#facc15", "shop": "#60a5fa", "event": "#a78bfa", "curse": "#991b1b", "secret": "#9ca3af"

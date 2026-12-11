@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'attribute_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds']) {
+for (const f of ['config', 'attribute_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -205,6 +205,75 @@ test('아이템 배율이 용량에 반영됨', () => {
   if (!(dataCapacity(MONS.zik, m, CAP) > dataCapacity(MONS.zik, {}, CAP))) throw new Error('안 커짐');
 });
 test('보스에 용량 값이 있음', () => D.bosses.forEach(b => { if (!(b.capacity > 0)) throw new Error(b.id); }));
+
+console.log('재화 · 상점');
+const { pickWeighted, priceOf, canPay, Meta } = Core;
+test('가중치 뽑기: 무게 0은 나오지 않음', () => {
+  const rng = Core.mulberry32(7);
+  for (let i = 0; i < 500; i++) if (pickWeighted(rng, [{ id: 'a', w: 1 }, { id: 'b', w: 0 }]).id !== 'a') throw new Error('b가 나옴');
+});
+test('가중치 뽑기: 비율이 대략 맞음', () => {
+  const rng = Core.mulberry32(9); let a = 0;
+  for (let i = 0; i < 4000; i++) if (pickWeighted(rng, [{ id: 'a', w: 3 }, { id: 'b', w: 1 }]).id === 'a') a++;
+  if (a < 2800 || a > 3200) throw new Error(a);
+});
+test('가격 할인 10% (반올림, 최소 1)', () => { eq(priceOf(15, 0.1), 14); eq(priceOf(1, 0.9), 1); eq(priceOf(15, 0), 15); });
+test('지불: 비트 · 열쇠 모자라면 못 냄', () => {
+  eq(canPay({ bits: 4, keys: 0, hp: 3 }, { bits: 5 }), false);
+  eq(canPay({ bits: 5, keys: 0, hp: 3 }, { bits: 5 }), true);
+  eq(canPay({ bits: 0, keys: 0, hp: 3 }, { keys: 1 }), false);
+});
+test('지불: 체력은 0이 되게 낼 수 없음', () => { eq(canPay({ hp: 1 }, { hp: 1 }), false); eq(canPay({ hp: 1.5 }, { hp: 1 }), true); });
+
+console.log('메타 저장');
+const MCFG = D.config.meta.fragments;
+test('새 저장은 모두 0', () => { const s = Meta.newSave(); eq(s.fragments, 0); eq(Object.keys(s.codes).length, 0); });
+test('깨진 저장도 읽힘', () => { const s = Meta.normalize({ fragments: -5, codes: { machine: 'x', noise: 3 } }); eq(s.fragments, 0); eq(s.codes.machine, 0); eq(s.codes.noise, 3); });
+test('null 저장 → 새 저장', () => eq(Meta.normalize(null).runs, 0));
+test('쓰러져도 소스 코드는 남음', () => {
+  const out = Meta.commitRun(Meta.newSave(), { floorsCleared: 0, bossesKilled: 0, clear: false, codes: { machine: 5 }, kills: { rusty_guard: 5 }, forms: ['zik'] }, MCFG);
+  eq(out.save.codes.machine, 5); eq(out.save.dex.enemies.rusty_guard, 5); eq(out.save.runs, 1); eq(out.save.clears, 0);
+});
+test('코드는 런마다 더해짐', () => {
+  let s = Meta.newSave();
+  s = Meta.commitRun(s, { codes: { damaged: 10 } }, MCFG).save;
+  s = Meta.commitRun(s, { codes: { damaged: 7 } }, MCFG).save;
+  eq(s.codes.damaged, 17);
+});
+test('원본 저장은 바뀌지 않음', () => { const s = Meta.newSave(); Meta.commitRun(s, { codes: { noise: 1 } }, MCFG); eq(s.codes.noise, undefined); });
+test('기록 조각 = 층 · 보스 · 클리어 보너스', () => {
+  const r = { floorsCleared: 4, bossesKilled: 4, clear: true, fragmentsBonus: 2 };
+  eq(Meta.fragmentsFor(r, MCFG), 4 * MCFG.per_floor + 4 * MCFG.per_boss + MCFG.clear_bonus + 2);
+});
+test('영구 강화: 조각이 모자라면 못 삼', () => {
+  const up = D.hub.upgrades[0];
+  const out = Meta.buy(Meta.newSave(), up); eq(out.ok, false);
+});
+test('영구 강화: 사면 조각이 줄고 레벨이 오름, 최대에서 멈춤', () => {
+  const up = D.hub.upgrades[0];
+  let s = Meta.normalize({ fragments: 1000 });
+  for (let i = 0; i < up.costs.length; i++) { const o = Meta.buy(s, up); eq(o.ok, true); s = o.save; }
+  eq(Meta.level(s, up.id), up.costs.length);
+  eq(s.fragments, 1000 - up.costs.reduce((a, b) => a + b, 0));
+  eq(Meta.buy(s, up).ok, false);
+});
+test('영구 강화 효과가 런 보너스로', () => {
+  const s = Meta.normalize({ upgrades: { start_hp: 1, shop_discount: 2, start_bits: 1 } });
+  const b = Meta.bonuses(s, D.hub.upgrades);
+  eq(b.start_hp, 1); near(b.shop_discount, 0.2); eq(b.start_bits, 5);
+});
+test('진화 조건 코드 = 저장 + 이번 런', () => { const t = Meta.totalCodes({ machine: 30 }, { machine: 10, noise: 1 }); eq(t.machine, 40); eq(t.noise, 1); });
+test('저장 코드로 변이 루트가 열림', () => {
+  const P = D.partners[0];
+  const codes = Meta.totalCodes({ machine: 40 }, {});
+  const c = Core.EvolutionResolver.resolve(P, 'flareback', { machine: 3 }, codes).find(x => x.formId === 'bluefuse');
+  eq(c.available, true);
+});
+test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));
+test('월드 0: 1~3층 중간 보스, 4층 월드 보스', () => {
+  const f = D.worlds[0].floors;
+  eq(f[0].boss, 'rusty_chief'); eq(f[2].boss, 'rusty_chief'); eq(f[3].boss, 'crash_crow');
+});
 
 console.log('보스');
 test('크래시 크로우: 페이즈마다 속성이 다름', () => {

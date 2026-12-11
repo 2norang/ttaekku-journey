@@ -270,6 +270,82 @@
     return Math.max(1, Math.round(base * s('attack') / 100 * s('fire_rate') / 100 * (s('speed') + s('range')) / 200));
   }
 
+  // ---------- 재화 · 상점 ----------
+  // 가중치(w)로 하나 뽑기
+  function pickWeighted(rng, list) {
+    const total = list.reduce((s, x) => s + (x.w || 0), 0);
+    let r = rng() * total;
+    for (const x of list) { r -= x.w || 0; if (r < 0) return x; }
+    return list[list.length - 1];
+  }
+  function priceOf(base, discount) { return Math.max(1, Math.round(base * (1 - (discount || 0)))); }
+  // 런 지갑에서 cost({bits, keys, hp})를 낼 수 있는지. hp는 0이 되면 안 되므로 cost보다 많아야 한다.
+  function canPay(wallet, cost) {
+    const c = cost || {};
+    return (wallet.bits || 0) >= (c.bits || 0) && (wallet.keys || 0) >= (c.keys || 0) && (wallet.hp || 0) > (c.hp || 0);
+  }
+
+  // ---------- 메타 저장 (캐시 섬) ----------
+  // 저장 형태: { codes:{계열:n}, fragments, upgrades:{id:레벨}, dex:{enemies:{id:n}, forms:{id:true}}, runs, clears, talk }
+  const Meta = {
+    newSave() {
+      return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, talk: 0 };
+    },
+    // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
+    normalize(raw) {
+      const s = Meta.newSave();
+      if (!raw || typeof raw !== 'object') return s;
+      const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0);
+      for (const [k, v] of Object.entries(raw.codes || {})) s.codes[k] = num(v);
+      s.fragments = num(raw.fragments);
+      for (const [k, v] of Object.entries(raw.upgrades || {})) s.upgrades[k] = num(v);
+      const dex = raw.dex || {};
+      for (const [k, v] of Object.entries(dex.enemies || {})) s.dex.enemies[k] = num(v);
+      for (const k of Object.keys(dex.forms || {})) s.dex.forms[k] = true;
+      s.runs = num(raw.runs); s.clears = num(raw.clears); s.talk = num(raw.talk);
+      return s;
+    },
+    // 런 결과: { floorsCleared, bossesKilled, clear, codes, kills:{적id:n}, forms:[id], fragmentsBonus }
+    fragmentsFor(result, cfg) {
+      return (result.floorsCleared || 0) * cfg.per_floor + (result.bossesKilled || 0) * cfg.per_boss +
+        (result.clear ? cfg.clear_bonus : 0) + (result.fragmentsBonus || 0);
+    },
+    // 원본은 그대로 두고 새 저장을 돌려준다. 소스 코드는 쓰러져도 모두 남는다.
+    commitRun(save, result, cfg) {
+      const s = Meta.normalize(JSON.parse(JSON.stringify(save)));
+      for (const [k, n] of Object.entries(result.codes || {})) s.codes[k] = (s.codes[k] || 0) + n;
+      for (const [k, n] of Object.entries(result.kills || {})) s.dex.enemies[k] = (s.dex.enemies[k] || 0) + n;
+      for (const f of result.forms || []) s.dex.forms[f] = true;
+      const got = Meta.fragmentsFor(result, cfg);
+      s.fragments += got;
+      s.runs += 1;
+      if (result.clear) s.clears += 1;
+      return { save: s, fragments: got };
+    },
+    level(save, id) { return save.upgrades[id] || 0; },
+    nextCost(save, up) { const lv = Meta.level(save, up.id); return lv < up.costs.length ? up.costs[lv] : null; },
+    buy(save, up) {
+      const cost = Meta.nextCost(save, up);
+      if (cost == null || save.fragments < cost) return { ok: false, save };
+      const s = Meta.normalize(JSON.parse(JSON.stringify(save)));
+      s.fragments -= cost;
+      s.upgrades[up.id] = Meta.level(s, up.id) + 1;
+      return { ok: true, save: s };
+    },
+    // 런 시작에 붙는 영구 강화 효과
+    bonuses(save, upgrades) {
+      const b = { start_hp: 0, shop_discount: 0, start_bits: 0 };
+      for (const up of upgrades) if (up.id in b) b[up.id] = Meta.level(save, up.id) * up.per_level;
+      return b;
+    },
+    // 진화 조건에 쓰는 코드 수 = 저장된 코드 + 이번 런 코드
+    totalCodes(saved, run) {
+      const t = Object.assign({}, saved);
+      for (const [k, n] of Object.entries(run || {})) t[k] = (t[k] || 0) + n;
+      return t;
+    }
+  };
+
   // 데이터 파일 형식 점검. 문제 목록을 돌려준다.
   function validateData(data) {
     const errors = [];
@@ -346,13 +422,27 @@
       need(bossIds.has(f.boss), `${w.name} ${i + 1}층: 보스 ${f.boss} 없음`);
     }));
 
+    (data.events || []).forEach(ev => {
+      need(ev.options && ev.options.length > 0, `이벤트 ${ev.id}: options 없음`);
+      (ev.options || []).forEach((o, i) => {
+        need(o.outcomes && o.outcomes.length > 0, `이벤트 ${ev.id} 선택 ${i}: outcomes 없음`);
+        Object.keys(o.cost || {}).forEach(k => need(['bits', 'keys', 'hp'].includes(k), `이벤트 ${ev.id}: 모르는 cost ${k}`));
+        (o.outcomes || []).forEach(oc => Object.keys(oc.give || {}).forEach(k =>
+          need(['bits', 'heal', 'keys', 'item', 'fragments'].includes(k), `이벤트 ${ev.id}: 모르는 give ${k}`)));
+      });
+    });
+    if (data.hub) (data.hub.upgrades || []).forEach(up => {
+      need(['start_hp', 'shop_discount', 'start_bits'].includes(up.id), `강화 ${up.id}: 모르는 id`);
+      need(Array.isArray(up.costs) && up.costs.length > 0, `강화 ${up.id}: costs 없음`);
+    });
+
     return errors;
   }
 
   const Core = {
     DamageCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution,
     mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
-    validateData
+    pickWeighted, priceOf, canPay, Meta, validateData
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;

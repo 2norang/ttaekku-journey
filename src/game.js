@@ -201,7 +201,7 @@
       maxHp: start.stats.hp * C.player.hp_per_cell, hp: start.stats.hp * C.player.hp_per_cell,
       invuln: 0, fireCd: 0, specialCd: 0, bond: 0,
       tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, facing: 1, dead: false,
-      vx: 0, vy: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
+      vx: 0, vy: 0, meleeCd: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
       swing: null // 근접 공격 { t, dir, reach, hits }
     };
     enemies = [];
@@ -253,7 +253,6 @@
   }
 
   function firePlayer(dir) {
-    if (player.form.attack_type === 'melee') { meleeSwing(dir); return; }
     const f = player.form, s = f.stats, P = C.player;
     const pat = C.shot_patterns[f.shot];
     const speed = P.base_bullet_speed;
@@ -379,11 +378,17 @@
       if (dir.x) p.facing = Math.sign(dir.x);
       if (p.fireCd <= 0) {
         firePlayer(dir);
-        const rate = P.base_fire_rate * p.form.stats.fire_rate / 100 * (p.form.attack_type === 'melee' ? C.melee.rate_mult : 1);
-        p.fireCd = 1 / rate;
+        p.fireCd = 1 / (P.base_fire_rate * p.form.stats.fire_rate / 100);
       }
     }
     if (p.fireCd < 0 && !dir) p.fireCd = 0;
+
+    // 근접 공격 (Shift): 방향키를 누르고 있으면 그쪽, 아니면 마지막 공격 방향
+    p.meleeCd = Math.max(0, p.meleeCd - dt);
+    if (held('melee') && p.meleeCd <= 0) {
+      meleeSwing(p.aim);
+      p.meleeCd = C.melee.cooldown;
+    }
 
     p.specialCd = Math.max(0, p.specialCd - dt);
     if (pressed('special') && p.specialCd <= 0) useSpecial();
@@ -765,13 +770,13 @@
     // 미니맵 (오른쪽 위)
     ctx.strokeStyle = '#9ca3af'; ctx.strokeRect(W - 22.5, 6.5, 14, 9);
     ctx.fillStyle = '#e5e7eb'; ctx.fillRect(W - 18, 9, 5, 4);
-    // 필살기 쿨타임 (오른쪽 아래)
+    // 궁극기 쿨타임 (오른쪽 아래)
     const cx = W - 16, cy = H - 18, cd = p.specialCd / p.form.special.cooldown;
     ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = cd <= 0 ? '#fde68a' : '#78716c';
     ctx.beginPath(); ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - cd)); ctx.closePath(); ctx.fill();
-    // 이동 기술 쿨타임 (필살기 왼쪽)
+    // 이동 기술 쿨타임 (궁극기 왼쪽)
     const mx = W - 36, my = H - 18, mcd = p.moveCd / C.move_skills[p.form.move_skill].cooldown;
     ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = mcd <= 0 ? '#93c5fd' : '#78716c';
@@ -787,9 +792,9 @@
     const rows = [
       { l: 90, t: 3.2, s: `${f.name} · ${C.stage_labels[f.stage]} · <span style="color:${a.color}">${a.label}</span>` },
       { l: 90, t: 8.5, s: p.tempT > 0 ? `일시 진화 ${p.tempT.toFixed(1)}초` : (p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초` : (p.bond >= C.bond.max ? 'Q 일시 진화 가능' : `유대 ${Math.floor(p.bond)}%`)) },
-      { l: 90, t: 13.8, s: `${f.attack_type === 'melee' ? '근접' : '원거리'} · ${C.move_skills[f.move_skill].label}${p.flyT > 0 ? ' 중' : ''}` },
-      { l: W - 70, t: H - 32, s: `Shift ${C.move_skills[f.move_skill].label}` },
-      { l: W - 70, t: H - 21, s: `${C.specials[f.special.name].label}` },
+      { l: 90, t: 13.8, s: p.flyT > 0 ? '날기 중' : '' },
+      { l: W - 70, t: H - 32, s: `Space ${C.move_skills[f.move_skill].label}` },
+      { l: W - 70, t: H - 21, s: `E ${C.specials[f.special.name].label}` },
       { l: W - 70, t: 7, s: `웨이브 ${waveIndex}` }
     ];
     const html = rows.filter(r => r.s).map(r =>

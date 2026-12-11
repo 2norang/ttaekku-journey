@@ -85,13 +85,19 @@ test('적 3종 행동: charge · shooter · flyer', () => {
   const b = D.enemies.map(e => e.behavior).sort().join(',');
   eq(b, 'charge,flyer,shooter');
 });
-test('공격 방식 원거리·근접, 이동 기술 돌진·날기가 모두 쓰임', () => {
-  const a = new Set(D.monsters.map(m => m.attack_type)), mv = new Set(D.monsters.map(m => m.move_skill));
-  eq([...a].sort().join(','), 'melee,ranged'); eq([...mv].sort().join(','), 'dash,fly');
+test('이동 기술 돌진·날기가 모두 쓰임', () => {
+  const mv = new Set(D.monsters.map(m => m.move_skill));
+  eq([...mv].sort().join(','), 'dash,fly');
 });
-test('잘못된 공격 방식을 잡음', () => {
-  const bad = JSON.parse(JSON.stringify(D)); bad.monsters[0].attack_type = 'magic';
+test('잘못된 이동 기술을 잡음', () => {
+  const bad = JSON.parse(JSON.stringify(D)); bad.monsters[0].move_skill = 'teleport';
   if (validateData(bad).length === 0) throw new Error('오류를 못 잡음');
+});
+test('키 배치: Space 이동 기술 · Shift 근접 · Q 일시 진화 · E 궁극기 · 방향키 원거리', () => {
+  const I = D.config.input;
+  eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'ShiftLeft'); eq(I.temp_evolve[0], 'KeyQ');
+  eq(I.special[0], 'KeyE'); eq(I.shoot_up[0], 'ArrowUp');
+  const used = Object.values(I).flat(); eq(used.length, new Set(used).size, '키 중복');
 });
 test('형태 점검이 잘못된 데이터를 잡음', () => {
   const bad = JSON.parse(JSON.stringify(D));

@@ -101,7 +101,6 @@
       need(m.special && data.config.specials[m.special.name], `${m.id}: 모르는 special`);
       need(m.special && m.special.cooldown > 0, `${m.id}: special.cooldown 없음`);
       need(m.size === 32 || m.size === 48, `${m.id}: size는 32 또는 48`);
-      need(['ranged', 'melee'].includes(m.attack_type), `${m.id}: attack_type은 ranged 또는 melee`);
       need(data.config.move_skills[m.move_skill], `${m.id}: 모르는 move_skill ${m.move_skill}`);
       need(typeof m.sprite === 'string', `${m.id}: sprite 없음`);
     });

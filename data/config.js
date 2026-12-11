@@ -42,7 +42,7 @@ GAME_DATA.config = {
     "arc_deg": 110,
     "reach_base": 30,
     "damage_mult": 1.8,
-    "rate_mult": 0.8,
+    "cooldown": 0.45,
     "swing_time": 0.12,
     "knockback": 90
   },
@@ -103,10 +103,11 @@ GAME_DATA.config = {
     "shoot_down":  ["ArrowDown"],
     "shoot_left":  ["ArrowLeft"],
     "shoot_right": ["ArrowRight"],
-    "special":     ["Space"],
+    "move_skill":  ["Space"],
+    "melee":       ["ShiftLeft", "ShiftRight"],
     "temp_evolve": ["KeyQ"],
-    "use_item":    ["KeyE"],
-    "move_skill":  ["ShiftLeft", "ShiftRight"],
+    "special":     ["KeyE"],
+    "use_item":    [],
     "map":         ["Tab"],
     "pause":       ["Escape", "KeyP"],
     "restart":     ["KeyR"],
@@ -117,7 +118,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "special": 5, "temp_evolve": 4, "use_item": 2, "move_skill": 1, "map": 8, "pause": 9 }
+    "buttons": { "move_skill": 0, "melee": 2, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

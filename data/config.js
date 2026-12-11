@@ -52,6 +52,7 @@ GAME_DATA.config = {
     "swing_time": 0.12,
     "knockback": 90
   },
+  "guard": { "max": 3, "speed_mult": 0.35, "regen": 0.8, "regen_delay": 0.7, "break_time": 1.5, "block_radius": 9, "push": 120 },
   "smoke": { "inhale": 0.24, "cooldown": 0.85, "offset": 14, "radius": 22, "life": 1.8, "drift": 26, "tick": 0.3, "tick_mult": 0.35, "burst_mult": 0.8, "knockback": 150 },
 
   "enemy": {
@@ -288,8 +289,9 @@ GAME_DATA.config = {
     "shoot_left":  ["ArrowLeft"],
     "shoot_right": ["ArrowRight"],
     "move_skill":  ["Space"],
-    "melee":       ["ShiftLeft", "ShiftRight"],
-    "temp_evolve": ["KeyQ"],
+    "melee":       ["KeyQ"],
+    "guard":       ["ShiftLeft", "ShiftRight"],
+    "temp_evolve": [],
     "special":     ["KeyE"],
     "lob":         ["KeyF", "ControlRight"],
     "use_item":    ["KeyC"],
@@ -305,7 +307,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "use_item": 3, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
+    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "use_item": 3, "special": 5, "guard": 4, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

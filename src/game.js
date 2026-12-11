@@ -334,6 +334,11 @@
   function clearBullets() { for (const b of bullets) b.active = false; }
   // 미러 성: 모든 탄이 벽에 한 번 튕긴다
   // 장치: 휴지통 바다는 층마다 다르다
+  // 원고 1화(item_set)는 그 세트 물건만, 다른 월드는 세트 없는 물건 중 그 월드 것
+  function itemInWorld(i) {
+    if (WORLD.item_set) return i.set === WORLD.item_set;
+    return !i.set && (!i.worlds || i.worlds.includes(WORLD.id));
+  }
   function gimmick() { return (floor && floor.theme && floor.theme.gimmick) || (WORLD && WORLD.gimmick); }
   function stageTitle() {
     return WORLD.deadline ? `${WORLD.name} · ${floor.index + 1}/${WORLD.floors.length} ${floor.theme.name}` : `${WORLD.name} ${floor.index + 1}층 · ${floor.theme.name}`;
@@ -397,7 +402,7 @@
     run = {
       seed, floorIndex: 0, items: [], codes: {}, tags: {},
       mods: Core.itemMods([], ITEM, modOpts()),
-      pool: Core.shuffle(poolRng, D.items.filter(i => !i.worlds || i.worlds.includes(WORLD.id)).map(i => i.id)),
+      pool: Core.shuffle(poolRng, D.items.filter(itemInWorld).map(i => i.id)),
       clear: false, bonus,
       bits: bonus.start_bits, keys: 0,
       kills: {}, bossesKilled: 0, floorsCleared: 0, fragmentsBonus: 0, forms: [start.id],
@@ -529,10 +534,11 @@
   const TUT = [
     { text: '일단 걸어 볼까요? <b>WASD</b>로 움직여요.', done: s => s.moved > 60 },
     { text: '펜으로 낙서를 지워요. <b>방향키</b> 쪽으로 펜촉이 날아가요.', done: () => player.fireCd > 0 },
-    { text: '가까이 붙으면 <b>Shift</b>! "습" 들이쉬고 "후~" 연기로 밀어내요.', done: () => player.inhaleT > 0 },
+    { text: '가까이 붙으면 <b>Q</b>! "습" 들이쉬고 "후~" 연기로 밀어내요.', done: () => player.inhaleT > 0 },
+    { text: '<b>Shift</b>를 꾹 누르면 앉아서 날아오는 탄을 막아요. 파란 칸 3개만큼 막아요.', done: () => !!player.guarding },
     { text: '탄이 날아오면 <b>Space</b>로 대시해서 피해요.', done: () => player.dashT > 0 || player.flyT > 0 },
     { text: '<b>F</b>는 먹물 병 던지기. 멀리 있거나 숨은 적에게 좋아요.', done: () => player.lobCd > 0 },
-    { text: '몰입 게이지가 차면 <b>Q</b>, 궁극기는 <b>E</b>. 이제 문으로 가요!', done: s => s.t > 5 }
+    { text: '궁극기는 <b>E</b>. 적을 잡으면 몰입 게이지(번개)가 차고, 가득 차면 저절로 몰입해요. 문으로 가요!', done: s => s.t > 6 }
   ];
   let tut = null, cutIn = null;
   function startTutorial() { tut = { i: 0, moved: 0, t: 0, okT: 0, lx: player.x, ly: player.y }; }
@@ -651,10 +657,10 @@
     if (tag) {
       const i = run.pool.findIndex(id => (ITEM[id].tags || []).includes(tag));
       if (i >= 0) return run.pool.splice(i, 1)[0];
-      const any = D.items.filter(it => (it.tags || []).includes(tag) && (!it.worlds || it.worlds.includes(WORLD.id)));
+      const any = D.items.filter(it => (it.tags || []).includes(tag) && itemInWorld(it));
       if (any.length) return any[Math.floor(run.rng() * any.length)].id;
     }
-    const any = D.items.filter(it => !it.worlds || it.worlds.includes(WORLD.id));
+    const any = D.items.filter(itemInWorld);
     return run.pool.length ? run.pool.pop() : any[Math.floor(run.rng() * any.length)].id;
   }
 
@@ -837,8 +843,12 @@
     player.hp = Math.min(maxHp(), player.hp);
     if (player.hp <= 0) player.hp = 0.5;
     SFX.item();
-    const tags = (def.tags || []).map(t => `<span style="color:${C.tags[t].color}">${C.tags[t].label}</span>`).join(' ');
-    showMsg(`${def.name}<br><span style="font-size:0.6em;color:#e5e7eb">${def.desc} · ${tags}</span>`, 2.2);
+    const parts = def.desc.split('. '), flavor = parts.length > 1 ? parts[0] : '', eff = parts.length > 1 ? parts.slice(1).join('. ') : def.desc;
+    showMsg(`<div style="display:inline-block;background:rgba(28,25,23,0.88);border:2px solid #fde68a;border-radius:0.25em;padding:0.3em 0.8em;font-size:1.35em;line-height:1.35">` +
+      `<span style="font-size:0.55em;color:#a8a29e">장비 획득</span><br>${def.name}<br>` +
+      (flavor ? `<span style="font-size:0.55em;color:#d6d3d1">${flavor}</span><br>` : '') +
+      `<span style="font-size:0.7em;color:#86efac">▲ ${eff}</span></div>`, 2.8);
+    floatText(player.x, player.y - 46, def.name, '#fde68a');
   }
 
   // ---------- 덕목 ----------
@@ -1028,9 +1038,23 @@
     player.bond = 0;
     flashT = 0.25;
     SFX.evolve();
-    cutIn = { t: 0.9, title: '몰입 · Q', text: (PARTNER.skill_names && PARTNER.skill_names.temp) || MON[nextId].name };
+    cutIn = { t: 0.9, title: '몰입 게이지 가득!', text: (PARTNER.skill_names && PARTNER.skill_names.temp) || MON[nextId].name };
   }
 
+  // 앉아 막기로 막았으면 true. 방어 칸이 다 닳으면 잠깐 막을 수 없다.
+  function guardBlock(from) {
+    const p = player;
+    if (!p.guarding || p.guardHp < 1) return false;
+    p.guardHp -= 1; p.guardFlash = 0.15;
+    SFX.uiSelect(); floatText(p.x, p.y - 34, '막음!', '#93c5fd');
+    if (from && from.def) { // 몸으로 부딪친 적은 밀어낸다
+      const dx = from.x - p.x, dy = from.y - p.y, d = Math.hypot(dx, dy) || 1;
+      from.kx = (from.kx || 0) + dx / d * C.guard.push; from.ky = (from.ky || 0) + dy / d * C.guard.push;
+      from.x += dx / d * 6; from.y += dy / d * 6;
+    }
+    if (p.guardHp < 1) { p.guardBreak = C.guard.break_time; p.guardHp = 0; showMsg('방어가 풀렸어요!', 0.9); }
+    return true;
+  }
   function hurtPlayer(dmg) {
     if (player.invuln > 0 || player.dead || player.dashT > 0 || evoMenu || choiceMenu) return;
     player.hp = Math.max(0, player.hp - dmg);
@@ -1072,6 +1096,14 @@
 
     const mv = moveInput();
     let speed = P.base_move_speed * stat('speed') / 100;
+    // 앉아 막기 (Shift 꾹): 느려지고 공격은 못 하지만 날아오는 탄 · 몸 닿기를 막는다. 막을 때마다 방어 칸이 준다.
+    const G = C.guard;
+    if (p.guardHp == null) { p.guardHp = G.max; p.guardBreak = 0; p.guardRest = 0; }
+    p.guardBreak = Math.max(0, p.guardBreak - dt);
+    p.guarding = held('guard') && p.guardBreak <= 0 && !(p.dashT > 0) && !(p.flyT > 0);
+    if (p.guarding) { speed *= G.speed_mult; p.guardRest = G.regen_delay; }
+    else if ((p.guardRest -= dt) <= 0) p.guardHp = Math.min(G.max, p.guardHp + G.regen * dt);
+    if (p.guardFlash > 0) p.guardFlash -= dt;
     if (p.exhaustT > 0) speed *= C.bond.exhaust_speed_mult;
     if (p.flyT <= 0 && (roomState.dust || []).some(d => Math.hypot(p.x - d.x, (p.y - d.y) * 1.6) < d.r)) speed *= C.eraser.slow;
 
@@ -1124,7 +1156,7 @@
     } else if (dir) {
       p.aim = dir; p.look = dir;
       if (dir.x) p.facing = Math.sign(dir.x);
-      if (p.fireCd <= 0) {
+      if (p.fireCd <= 0 && !p.guarding) {
         firePlayer(dir);
         p.fireCd = 1 / (P.base_fire_rate * stat('fire_rate') / 100);
       }
@@ -1133,10 +1165,10 @@
 
     // 간접 공격 (F): 마지막 공격 방향
     p.lobCd = Math.max(0, (p.lobCd || 0) - dt);
-    if (held('lob') && p.lobCd <= 0) fireLob(p.aim);
+    if (held('lob') && p.lobCd <= 0 && !p.guarding) fireLob(p.aim);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
-    if (held('melee') && p.meleeCd <= 0 && !(p.inhaleT > 0)) {
+    if (held('melee') && p.meleeCd <= 0 && !(p.inhaleT > 0) && !p.guarding) {
       p.inhaleT = C.smoke.inhale; p.inhaleDir = { x: p.aim.x, y: p.aim.y }; p.meleeCd = C.smoke.cooldown;
       SFX.inhale(); floatText(p.x, p.y - 30, '습...', '#e5e7eb');
     }
@@ -1150,7 +1182,7 @@
     }
     p.specialCd = Math.max(0, p.specialCd - dt);
     if (pressed('special') && p.specialCd <= 0) useSpecial();
-    if (pressed('temp_evolve')) tryTempEvolve();
+    if (p.bond >= C.bond.max && p.tempT <= 0 && enemies.some(e => !e.dead)) tryTempEvolve(); // 몰입은 저절로
     if (p.invuln > 0) p.invuln -= dt;
     if (p.swing) { p.swing.t -= dt; if (p.swing.t <= 0) p.swing = null; }
 
@@ -1508,7 +1540,7 @@
       // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
       const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
       if (!player.dead && !overGround && !e.hidden && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
-        hurtPlayer(e.def.contact_damage);
+        if (!(player.invuln > 0) && guardBlock(e)) player.invuln = 0.3; else hurtPlayer(e.def.contact_damage);
       }
     }
     for (let i = 0; i < enemies.length; i++) {
@@ -1626,9 +1658,10 @@
           }
         }
       } else if (!player.dead && player.invuln <= 0 && player.flyT <= 0) { // 적 탄은 바닥 높이라 날면 넘어간다
-        if (Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) {
+        const gr = player.guarding && player.guardHp >= 1 ? C.guard.block_radius : 0;
+        if (Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r + gr) {
           b.active = false;
-          hurtPlayer(b.dmg);
+          if (!guardBlock()) hurtPlayer(b.dmg);
         }
       }
     }
@@ -1949,7 +1982,25 @@
       }
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
+    if (p.guarding) { ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.08, 0.78); ctx.translate(-p.x, -p.y); }
     drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
+    if (p.guarding) {
+      ctx.restore();
+      // 둘레 방어막: 원고지처럼 하얀 테, 방어 칸이 줄면 옅어진다
+      const k = p.guardHp / C.guard.max, rr = sz * 0.5 + 2;
+      ctx.strokeStyle = p.guardFlash > 0 ? 'rgba(255,255,255,0.95)' : `rgba(147,197,253,${0.35 + 0.5 * k})`;
+      ctx.lineWidth = p.guardFlash > 0 ? 3 : 2;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - sz * 0.28, rr, rr * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = `rgba(191,219,254,${0.12 + 0.1 * k})`; ctx.fill();
+    }
+    if (p.guardHp != null && (p.guarding || p.guardHp < C.guard.max)) { // 방어 칸 표시
+      for (let i = 0; i < C.guard.max; i++) {
+        const full = p.guardHp >= i + 1, part = !full && p.guardHp > i;
+        ctx.fillStyle = '#0f172a'; ctx.fillRect(Math.round(p.x - 9 + i * 7), Math.round(p.y + 3), 6, 3);
+        ctx.fillStyle = p.guardBreak > 0 ? '#ef4444' : full ? '#93c5fd' : part ? '#475569' : '#1e293b';
+        ctx.fillRect(Math.round(p.x - 8 + i * 7), Math.round(p.y + 4), 4, 1);
+      }
+    }
     ctx.globalAlpha = 1;
     const cp = C.shot_patterns[shotId()];
     const mod = run.items.find(id => ITEM[id].type === 'module');
@@ -2335,6 +2386,7 @@
     else if (kind === 'bucket') { r(2, 3, 7, 6); r(3, 1, 5, 1); r(2, 1, 1, 2); r(8, 1, 1, 2); r(9, 5, 1, 3); }
     else if (kind === 'hand') { r(2, 4, 7, 5); r(2, 1, 1, 3); r(4, 0, 1, 4); r(6, 0, 1, 4); r(8, 1, 1, 3); r(0, 5, 2, 1); }
     else if (kind === 'star') { r(4, 0, 2, 10); r(0, 4, 10, 2); r(2, 2, 6, 6); }
+    else if (kind === 'shield') { r(1, 0, 8, 2); r(0, 1, 10, 5); r(1, 6, 8, 2); r(3, 8, 4, 1); r(4, 9, 2, 1); }
     else if (kind === 'bolt') { r(5, 0, 3, 2); r(4, 2, 3, 2); r(2, 4, 6, 2); r(4, 6, 2, 2); r(3, 8, 2, 2); }
   }
   function drawTool(x, y, t) {
@@ -2380,14 +2432,15 @@
     const mvS = C.move_skills[p.form.move_skill];
     const full = p.bond >= C.bond.max && p.tempT <= 0;
     const tools = [
-      { icon: 'smoke', key: 'SH', ready: p.meleeCd <= 0, cd: p.meleeCd / C.smoke.cooldown, active: p.inhaleT > 0 },
+      { icon: 'smoke', key: 'Q', ready: p.meleeCd <= 0, cd: p.meleeCd / C.smoke.cooldown, active: p.inhaleT > 0 },
+      { icon: 'shield', key: 'SH', ready: !(p.guardBreak > 0), cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.max), active: !!p.guarding },
       { icon: 'pen', key: '', ready: true, cd: 0, active: false },
       { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
       { icon: 'hand', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 || p.flyT > 0 },
       { icon: 'star', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
-      { icon: 'bolt', key: 'Q', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
+      { icon: 'bolt', key: '', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
-    tools.forEach((t, i) => drawTool(3, UI.top + 4 + i * 23, t));
+    tools.forEach((t, i) => drawTool(3, UI.top + 4 + i * 21, t));
     // 오른쪽: 내비게이터(지도)
     const rx = W - UI.right + 3, rw = UI.right - 6;
     cspBox(rx, UI.top + 3, rw, 70);
@@ -2496,7 +2549,7 @@
     const next = PARTNER_OF[f.id] ? Core.Evolution.nextForm(PARTNER_OF[f.id], player && player.route || 'normal', f.id) : null;
     const N = Object.assign({}, f.attacks, PARTNER && PARTNER.skill_names || {});
     return `원거리 (방향키) <b>${N.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
-      근접 (Shift) <b>${N.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
+      근접 (Q) <b>${N.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
       간접 (F) <b>${N.lob}</b> <span class="dim">던져서 바닥에 먹물 · 범위 · 숨은 적을 끌어냄</span><br>
       이동 (Space) <b>${C.move_skills[f.move_skill].label}</b><br>
       궁극기 (E) <b>${N.special || C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +

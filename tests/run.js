@@ -160,7 +160,7 @@ test('잘못된 이동 기술을 잡음', () => {
 });
 test('키 배치: Space 이동 기술 · Shift 근접 · Q 일시 진화 · E 궁극기 · 방향키 원거리', () => {
   const I = D.config.input;
-  eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'ShiftLeft'); eq(I.temp_evolve[0], 'KeyQ');
+  eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'KeyQ'); eq(I.guard[0], 'ShiftLeft');
   eq(I.special[0], 'KeyE'); eq(I.shoot_up[0], 'ArrowUp');
   const used = Object.values(I).flat(); eq(used.length, new Set(used).size, '키 중복');
 });

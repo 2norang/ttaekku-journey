@@ -12,7 +12,7 @@
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.worlds = [
   {
-    "id": 0, "name": "원고 1화", "main_attribute": "mixed", "unlock": null, "deadline": true,
+    "id": 0, "name": "원고 1화", "main_attribute": "mixed", "unlock": null, "deadline": true, "item_set": "ttaekku",
     "mid_boss": "blank_terror", "gimmick": "none", "world_boss": "deadline_demon",
     "floors": [
       { "name": "콘티", "gimmick": "none",

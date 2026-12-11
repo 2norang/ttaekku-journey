@@ -153,13 +153,9 @@ test('비밀 방은 보스 방과 붙지 않음', () => maps.forEach(m => {
 
 console.log('런 진화 판정');
 const partner = D.partners[0];
-test('지크, 태그 없음: 플레어백이 기본 진화로 열림', () => {
+test('지크, 태그 없음: 정규 루트로 플레어백이 열림', () => {
   const c = EvolutionResolver.resolve(partner, 'zik', {}, {});
-  eq(c.length, 1); eq(c[0].formId, 'flareback'); eq(c[0].available, true); eq(c[0].fallback, true);
-});
-test('지크, 끈기 1: 정규 루트 조건 충족', () => {
-  const c = EvolutionResolver.resolve(partner, 'zik', { perseverance: 1 }, {});
-  eq(c[0].available, true); eq(c[0].fallback, false); eq(c[0].route, 'normal');
+  eq(c.length, 1); eq(c[0].formId, 'flareback'); eq(c[0].available, true); eq(c[0].route, 'normal');
 });
 test('플레어백: 후보 3개 (볼카노 · 블루퓨즈 · 써멀런)', () => {
   const c = EvolutionResolver.resolve(partner, 'flareback', {}, {});
@@ -169,13 +165,22 @@ test('플레어백: 코드가 없으면 변이·폭주는 잠김', () => {
   const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3, damaged: 3 }, {});
   eq(c.find(x => x.formId === 'bluefuse').available, false);
   eq(c.find(x => x.formId === 'thermal_run').available, false);
-  eq(c.find(x => x.formId === 'volcano').available, true); // 기본 진화
+  eq(c.find(x => x.formId === 'volcano').available, true);
 });
-test('플레어백: 기계 태그 3 + 기계 코드 40이면 블루퓨즈 열림', () => {
+test('플레어백: 기계 태그 3 + 기계 코드 40이면 블루퓨즈 열림, 정규도 그대로 열림', () => {
   const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3 }, { machine: 40 });
   const b = c.find(x => x.formId === 'bluefuse');
   eq(b.available, true); eq(b.route, 'variant');
-  eq(c.find(x => x.formId === 'volcano').available, false); // 다른 루트가 열렸으니 기본 진화는 없음
+  eq(c.find(x => x.formId === 'volcano').available, true);
+});
+test('정규 루트는 어떤 태그·코드에서도 늘 열림', () => {
+  for (const tags of [{}, { machine: 5 }, { damaged: 9, wild: 2 }]) {
+    for (const cur of ['zik', 'flareback', 'volcano']) {
+      const c = EvolutionResolver.resolve(partner, cur, tags, { machine: 99, damaged: 99 });
+      const n = c.find(x => x.reasons.some(r => r.route === 'normal'));
+      eq(n.available, true, cur);
+    }
+  }
 });
 test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(partner, 'corona_drake', {}, {}).length, 0));
 

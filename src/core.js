@@ -214,7 +214,7 @@
 
   // ---------- 런 진화 판정 ----------
   // 지금 형태에서 갈 수 있는 다음 형태 후보. 같은 형태로 가는 루트가 여럿이면 하나로 합친다.
-  // 아무 루트도 조건을 못 채우면 정규 루트를 '기본 진화'로 열어 둔다.
+  // 정규 루트는 조건 없이 늘 열려 있다. 변이·폭주만 태그와 소스 코드 조건을 본다.
   const EvolutionResolver = {
     resolve(partner, currentId, tags, codes) {
       const byForm = new Map();
@@ -223,23 +223,20 @@
         const i = chain.indexOf(currentId);
         if (i < 0 || i + 1 >= chain.length) continue;
         const formId = chain[i + 1];
-        const missingTags = Object.entries(route.tags || {})
+        const always = routeName === 'normal';
+        const missingTags = always ? [] : Object.entries(route.tags || {})
           .filter(([t, n]) => (tags[t] || 0) < n)
           .map(([t, n]) => ({ tag: t, need: n, have: tags[t] || 0 }));
         const cu = route.code_unlock;
-        const codeLock = cu && (codes[cu.family] || 0) < cu.count ? { family: cu.family, need: cu.count, have: codes[cu.family] || 0 } : null;
+        const codeLock = !always && cu && (codes[cu.family] || 0) < cu.count ? { family: cu.family, need: cu.count, have: codes[cu.family] || 0 } : null;
         const ok = missingTags.length === 0 && !codeLock;
         const entry = { route: routeName, ok, missingTags, codeLock };
-        if (!byForm.has(formId)) byForm.set(formId, { formId, route: null, available: false, fallback: false, reasons: [] });
+        if (!byForm.has(formId)) byForm.set(formId, { formId, route: null, available: false, reasons: [] });
         const c = byForm.get(formId);
         c.reasons.push(entry);
         if (ok && !c.available) { c.available = true; c.route = routeName; }
       }
       const list = [...byForm.values()];
-      if (list.length && !list.some(c => c.available)) {
-        const normal = list.find(c => c.reasons.some(r => r.route === 'normal'));
-        if (normal) { normal.available = true; normal.fallback = true; normal.route = 'normal'; }
-      }
       for (const c of list) if (!c.route) c.route = c.reasons[0].route;
       return list;
     }

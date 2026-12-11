@@ -863,14 +863,14 @@
       const m = MON[c.formId], a = ATTR[m.attribute];
       const routes = c.reasons.map(r => {
         const lbl = C.route_labels[r.route];
+        if (r.route === 'normal') return `<div class="ok">${lbl} 루트 — 늘 열림</div>`;
         return r.ok ? `<div class="ok">${lbl} 루트 조건 충족</div>` : `<div class="no">${lbl}: ${reasonText(r)}</div>`;
       }).join('');
-      const fb = c.fallback ? '<div class="ok">조건을 채운 루트가 없어 기본 진화로 열림</div>' : '';
       return `<div class="card ${i === sel ? 'sel' : ''} ${c.available ? '' : 'locked'}">
         <div class="name">${m.name}</div>
         <div class="sub">${C.stage_labels[m.stage]} · <span style="color:${a.color}">${a.label}</span> · ${C.move_skills[m.move_skill].label}</div>
         <div class="sub">${C.specials[m.special.name].label}</div>
-        ${routes}${fb}
+        ${routes}
         ${c.available ? '' : '<div class="no">잠김</div>'}
       </div>`;
     }).join('');

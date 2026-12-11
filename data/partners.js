@@ -11,6 +11,7 @@ GAME_DATA.partners = [
     "sync": { "with": "daon", "form": "solstice" },
     "child": "땍꾸",
     "avatar": "assets/sprites/ttaekku.png",
+    "skill_names": { "shot": "펜촉 콕", "melee": "습 · 후 연기", "lob": "먹물 병", "special": "마감 원고 폭격", "temp": "몰입 모드" },
     "virtue": "끈기",
     "virtue_passive": { "id": "low_hp_attack_up", "hp_at_most": 1, "attack_mult": 1.3 },
     "start_monster": "zik",

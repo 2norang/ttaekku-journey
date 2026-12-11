@@ -43,6 +43,18 @@ test('멈춤', () => { const v = normalizeMove(0, 0); eq(v.x, 0); eq(v.y, 0); })
 test('스틱 절반 입력은 줄이지 않음', () => { const v = normalizeMove(0.5, 0); eq(v.x, 0.5); });
 test('8방향 스냅: 약간 비튼 오른쪽 → 오른쪽', () => { const v = snap8(1, 0.2); eq(v.x, 1); eq(v.y, 0); });
 test('8방향 스냅: 왼쪽 위 대각선', () => { const v = snap8(-0.7, -0.6); near(v.x, -Math.SQRT1_2); near(v.y, -Math.SQRT1_2); });
+test('스프라이트 8방향: 5칸 + 왼쪽 뒤집기', () => {
+  const f = (x, y) => { const r = Core.spriteFrame(x, y); return r.frame + (r.flip ? 'L' : ''); };
+  eq([f(0, 1), f(1, 1), f(1, 0), f(1, -1), f(0, -1), f(-1, -1), f(-1, 0), f(-1, 1)].join(' '), '0 1 2 3 4 3L 2L 1L');
+});
+test('스프라이트 시트: 형태마다 가로 5칸 PNG', () => {
+  const fs = require('fs'), path = require('path');
+  Object.values(D.monsters).forEach(m => {
+    const buf = fs.readFileSync(path.join(__dirname, '..', m.sprite));
+    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
+    eq(w, h * 5, m.sprite); eq(h, m.size, m.sprite);
+  });
+});
 test('8방향 스냅: 데드존 안이면 null', () => eq(snap8(0.1, 0.1, 0.35), null));
 test('8방향 스냅: 8방향 모두 단위 벡터', () => {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const v = snap8(Math.cos(a), Math.sin(a)); near(Math.hypot(v.x, v.y), 1); }

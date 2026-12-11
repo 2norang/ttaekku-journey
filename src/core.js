@@ -482,10 +482,17 @@
     return errors;
   }
 
+  // 보는 방향 → 5방향 시트의 칸(0 앞 · 1 앞옆 · 2 옆 · 3 뒤옆 · 4 뒤)과 좌우 뒤집기. 화면은 y가 아래로 큰 좌표.
+  function spriteFrame(dx, dy) {
+    if (!dx && !dy) return { frame: 0, flip: false };
+    const oct = Math.round(Math.atan2(Math.abs(dx), dy) / (Math.PI / 4)); // 0 아래 … 4 위
+    return { frame: Math.max(0, Math.min(4, oct)), flip: dx < 0 && oct > 0 && oct < 4 };
+  }
+
   const Core = {
     DamageCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution,
     mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
-    pickWeighted, priceOf, canPay, Meta, validateData
+    pickWeighted, priceOf, canPay, Meta, validateData, spriteFrame
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;

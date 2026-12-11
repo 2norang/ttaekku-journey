@@ -338,7 +338,7 @@
       baseForm: start, form: start, route: 'normal',
       hp: start.stats.hp * C.player.hp_per_cell + bonus.start_hp,
       invuln: 0, fireCd: 0, specialCd: 0, bond: 0,
-      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, facing: 1, dead: false,
+      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, look: { x: 0, y: 1 }, facing: 1, dead: false,
       vx: 0, vy: 0, meleeCd: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
       swing: null
     };
@@ -828,11 +828,12 @@
     }
     clampPlayerToRoom();
     if (mv.x) p.facing = Math.sign(mv.x);
+    if (mv.x || mv.y) p.look = { x: mv.x, y: mv.y };
 
     const dir = shootInput() || autoAim();
     p.fireCd -= dt;
     if (dir) {
-      p.aim = dir;
+      p.aim = dir; p.look = dir;
       if (dir.x) p.facing = Math.sign(dir.x);
       if (p.fireCd <= 0) {
         firePlayer(dir);
@@ -1425,9 +1426,14 @@
     const img = sprite(opts.sprite);
     const cy = footY - size / 2 - (opts.h || 0);
     if (img) {
+      // 가로 5칸 시트면 보는 방향에 맞는 칸(8방향 = 5칸 + 왼쪽 3칸 뒤집기), 한 장이면 좌우만 뒤집기
+      const sheet = img.width === img.height * 5;
+      const look = opts.dir || { x: opts.facing || 1, y: 1 };
+      const sf = sheet ? Core.spriteFrame(look.x, look.y) : { frame: 0, flip: opts.facing < 0 };
+      const fw = sheet ? img.height : img.width;
       ctx.save();
-      if (opts.facing < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      if (sf.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+      ctx.drawImage(img, sf.frame * fw, 0, fw, img.height, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
       ctx.restore();
       return;
     }
@@ -1458,10 +1464,10 @@
     }
     if (p.dashT > 0) {
       ctx.globalAlpha = 0.35;
-      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, f.size, f.color, f.attribute, '', { facing: p.facing });
+      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, f.size, f.color, f.attribute, '', { sprite: f.sprite, facing: p.facing, dir: p.look });
       ctx.globalAlpha = 1;
     }
-    drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: f.sprite, facing: p.facing, h: p.h });
+    drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: f.sprite, facing: p.facing, dir: p.look, h: p.h });
     if (p.swing) {
       const sw = p.swing, a = Math.atan2(sw.dir.y, sw.dir.x), half = C.melee.arc_deg / 2 * Math.PI / 180;
       ctx.fillStyle = `rgba(255,237,180,${0.25 + sw.t / C.melee.swing_time * 0.45})`;

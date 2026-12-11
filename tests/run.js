@@ -383,7 +383,7 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
 test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 지추노', () => {
   const f = D.worlds[0].floors;
   eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');
-  eq(f.map(x => x.gimmick).join(','), 'blank,eraser,ink,layer,deadline');
+  eq(f.map(x => x.gimmick).join(','), 'none,eraser,ink,layer,deadline');
   eq(new Set(f.map(x => x.boss)).size, 5); eq(f[4].boss, 'deadline_demon');
   ok(D.worlds[0].deadline, '마감 시계');
 });

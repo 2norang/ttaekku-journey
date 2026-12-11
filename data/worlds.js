@@ -13,9 +13,9 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.worlds = [
   {
     "id": 0, "name": "원고 1화", "main_attribute": "mixed", "unlock": null, "deadline": true,
-    "mid_boss": "blank_terror", "gimmick": "blank", "world_boss": "deadline_demon",
+    "mid_boss": "blank_terror", "gimmick": "none", "world_boss": "deadline_demon",
     "floors": [
-      { "name": "콘티", "gimmick": "blank",
+      { "name": "콘티", "gimmick": "none",
         "tiles": { "floor": ["#f5f5f4", "#ecebe9"], "wall": "#a8a29e", "wall_face": "#c4bfba", "door": "#57534e" },
         "enemies": ["doodle_bug", "blank_ghost", "panel_box"], "boss": "blank_terror",
         "layout": [".T...", "S123B", ".E.$."],

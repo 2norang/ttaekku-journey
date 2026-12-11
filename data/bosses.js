@@ -5,7 +5,7 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.bosses = [
   {
     "id": "crash_crow", "name": "크래시 크로우", "world": 0,
-    "hp": 60, "size": 64, "speed": 28, "contact_damage": 1,
+    "hp": 60, "size": 64, "speed": 28, "contact_damage": 1, "capacity": 64,
     "code_family": "noise", "sprite": "assets/sprites/crash_crow.png", "color": "#1f2937",
     "phases": [
       {

@@ -82,6 +82,18 @@ GAME_DATA.config = {
     "purify":       { "label": "정화", "color": "#f0abfc" }
   },
 
+  "capacity": {
+    "unit": "MB",
+    "stage_base": { "1": 8, "2": 32, "3": 96, "4": 256 },
+    "note": "용량 = 단계 기본값 × 공격/100 × 연사/100 × (이동+사거리)/200. 아이템 배율도 곱한다."
+  },
+
+  "hud": {
+    "bezel": "#2a2d36", "bezel_hi": "#4b5060", "bezel_lo": "#16181e",
+    "lcd": "#a9c8b4", "lcd_dim": "#8fb09c", "ink": "#1d3b33", "ink_soft": "#4f6f62",
+    "accent": "#f2c14e"
+  },
+
   "code_families": { "machine": "기계", "damaged": "손상", "noise": "잡음" },
 
   "route_labels": { "normal": "정규", "variant": "변이", "overload": "폭주" },

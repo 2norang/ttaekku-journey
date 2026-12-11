@@ -262,6 +262,14 @@
     return tags;
   }
 
+  // 용량(MB): 형태의 강함을 한 숫자로. 단계 기본값 × 공격 × 연사 × (이동+사거리)/2, 아이템 배율 포함.
+  function dataCapacity(form, mods, cfg) {
+    const m = mods || {};
+    const s = k => form.stats[k] * (m[k] || 1);
+    const base = cfg.stage_base[String(form.stage)] || 1;
+    return Math.max(1, Math.round(base * s('attack') / 100 * s('fire_rate') / 100 * (s('speed') + s('range')) / 200));
+  }
+
   // 데이터 파일 형식 점검. 문제 목록을 돌려준다.
   function validateData(data) {
     const errors = [];
@@ -343,7 +351,7 @@
 
   const Core = {
     DamageCalc, normalizeMove, snap8, snap4, lastPressedDir, approachVelocity, inArc, Evolution,
-    mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags,
+    mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
     validateData
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;

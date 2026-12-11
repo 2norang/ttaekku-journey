@@ -30,7 +30,7 @@
     canvas.style.height = H * K + 'px';
     wrap.style.width = W * K + 'px';
     wrap.style.height = H * K + 'px';
-    infoEl.style.fontSize = (4 * K) + 'px';
+    infoEl.style.fontSize = (5 * K) + 'px';
     msgEl.style.fontSize = (7 * K) + 'px';
     msgEl.style.top = (H * K * 0.3) + 'px';
     helpEl.style.fontSize = (3.2 * K) + 'px';
@@ -868,8 +868,9 @@
       }).join('');
       return `<div class="card ${i === sel ? 'sel' : ''} ${c.available ? '' : 'locked'}">
         <div class="name">${m.name}</div>
-        <div class="sub">${C.stage_labels[m.stage]} · <span style="color:${a.color}">${a.label}</span> · ${C.move_skills[m.move_skill].label}</div>
+        <div class="sub">${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} · ${C.move_skills[m.move_skill].label}</div>
         <div class="sub">${C.specials[m.special.name].label}</div>
+        <div class="sub">용량 <b>${playerCapacity(m)}${C.capacity.unit}</b> (지금 ${playerCapacity(player.baseForm)}${C.capacity.unit})</div>
         ${routes}
         ${c.available ? '' : '<div class="no">잠김</div>'}
       </div>`;
@@ -1112,98 +1113,214 @@
     ctx.globalAlpha = 1;
   }
 
-  // 미니맵: 들어간 방은 밝게, 옆에 있는 걸 아는 방은 어둡게, 지금 방은 흰색
-  function drawMap(ox, oy, cw, ch, gap) {
+  // ---------- 링커 단말 HUD ----------
+  // 화면 네 귀퉁이에 단말기 테두리 + LCD 창을 두고, 숫자·게이지는 캔버스, 한글은 DOM으로 그린다.
+  const HUDC = C.hud;
+  const PANELS = {
+    link:  { x: 4,       y: 4,       w: 112, h: 74, title: 'LINKER' },
+    map:   { x: W - 116, y: 4,       w: 112, h: 74, title: 'MAP' },
+    data:  { x: 4,       y: H - 66,  w: 112, h: 62, title: 'DATA' },
+    skill: { x: W - 116, y: H - 66,  w: 112, h: 62, title: 'SKILL' }
+  };
+  function lcdRect(p) { return { x: p.x + 4, y: p.y + 10, w: p.w - 8, h: p.h - 14 }; }
+
+  // 3×5 도트 글꼴 (영문 대문자 · 숫자). 작은 글자도 흐려지지 않게 직접 찍는다.
+  const FONT = {
+    '0': '111101101101111', '1': '010110010010111', '2': '111001111100111', '3': '111001111001111', '4': '101101111001001',
+    '5': '111100111001111', '6': '111100111101111', '7': '111001001001001', '8': '111101111101111', '9': '111101111001111',
+    'A': '010101111101101', 'B': '110101110101110', 'C': '011100100100011', 'D': '110101101101110', 'E': '111100110100111',
+    'F': '111100110100100', 'G': '011100101101011', 'H': '101101111101101', 'I': '111010010010111', 'J': '001001001101010',
+    'K': '101101110101101', 'L': '100100100100111', 'M': '101111111101101', 'N': '110101101101101', 'O': '010101101101010',
+    'P': '110101110100100', 'Q': '010101101110011', 'R': '110101110101101', 'S': '011100010001110', 'T': '111010010010010',
+    'U': '101101101101111', 'V': '101101101101010', 'W': '101101111111101', 'X': '101101010101101', 'Y': '101101010010010',
+    'Z': '111001010100111', ' ': '000000000000000', '-': '000000111000000', '/': '001001010100100', '.': '000000000000010',
+    ':': '000010000010000'
+  };
+  function pixelText(text, x, y, color, scale, align) {
+    const s = scale || 1, str = String(text).toUpperCase(), w = str.length * 4 * s - s;
+    let px = Math.round(align === 'right' ? x - w : align === 'center' ? x - w / 2 : x);
+    const py = Math.round(y);
+    ctx.fillStyle = color;
+    for (const ch of str) {
+      const g = FONT[ch] || FONT[' '];
+      for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(px + (i % 3) * s, py + Math.floor(i / 3) * s, s, s);
+      px += 4 * s;
+    }
+  }
+
+  function drawPanel(p) {
+    // 단말기 테두리 (밝은 윗변 · 어두운 아랫변으로 도톰하게)
+    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(p.x, p.y + 1, p.w, p.h);
+    ctx.fillStyle = HUDC.bezel; ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = HUDC.bezel_hi; ctx.fillRect(p.x + 1, p.y, p.w - 2, 1); ctx.fillRect(p.x, p.y + 1, 1, p.h - 2);
+    // 나사 점
+    ctx.fillStyle = HUDC.bezel_lo;
+    ctx.fillRect(p.x + 2, p.y + 2, 2, 2); ctx.fillRect(p.x + p.w - 4, p.y + 2, 2, 2);
+    pixelText(p.title, p.x + 7, p.y + 2, HUDC.accent, 1);
+    const l = lcdRect(p);
+    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(l.x - 1, l.y - 1, l.w + 2, l.h + 2);
+    ctx.fillStyle = HUDC.lcd; ctx.fillRect(l.x, l.y, l.w, l.h);
+    // LCD 가로줄 무늬
+    ctx.fillStyle = 'rgba(0,0,0,0.05)';
+    for (let yy = l.y + 1; yy < l.y + l.h; yy += 2) ctx.fillRect(l.x, yy, l.w, 1);
+  }
+
+  function playerCapacity(form) { return Core.dataCapacity(form || player.form, run.mods, C.capacity); }
+  function bossCapacity(b) { return Math.round(b.def.capacity * (1 + floor.index * C.dungeon.boss_hp_per_floor)); }
+
+  // 미니맵: 지금 방 진하게, 들어간 방 중간, 옆에 있다고 아는 방은 테두리만
+  function drawMap(ox, oy, cw, ch, gap, big) {
     const map = floor.map;
     for (const r of map.rooms) {
       const st = floor.state[r.id];
       if (!st.known && !st.visited) continue;
       const x = ox + r.x * (cw + gap), y = oy + r.y * (ch + gap);
-      ctx.fillStyle = r === room ? '#ffffff' : (st.visited ? '#9ca3af' : '#4b5563');
-      ctx.fillRect(x, y, cw, ch);
+      if (r === room) { ctx.fillStyle = big ? '#ffffff' : HUDC.ink; ctx.fillRect(x, y, cw, ch); }
+      else if (st.visited) { ctx.fillStyle = big ? '#9ca3af' : HUDC.ink_soft; ctx.fillRect(x, y, cw, ch); }
+      else { ctx.strokeStyle = big ? '#6b7280' : HUDC.ink_soft; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1); }
       const c = C.room_colors[r.type];
       if (c) { ctx.fillStyle = c; ctx.fillRect(x + Math.floor(cw / 2) - 1, y + Math.floor(ch / 2) - 1, 3, 3); }
     }
   }
 
+  const BOSS_PANEL = { x: Math.round((W - 220) / 2), y: H - 33, w: 220, h: 24 };
   function drawBossBar() {
     const b = enemies.find(e => e.isBoss);
     if (!b || b.spawnT > 0) return;
-    const w = 200, x = Math.round((W - w) / 2), y = H - 12;
-    ctx.fillStyle = '#1f2937'; ctx.fillRect(x - 1, y - 1, w + 2, 7);
+    const p = BOSS_PANEL;
+    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(p.x, p.y + 1, p.w, p.h);
+    ctx.fillStyle = HUDC.bezel; ctx.fillRect(p.x, p.y, p.w, p.h);
+    ctx.fillStyle = HUDC.bezel_hi; ctx.fillRect(p.x + 1, p.y, p.w - 2, 1);
+    const x = p.x + 6, y = p.y + 14, w = p.w - 12;
+    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(x - 1, y - 1, w + 2, 7);
+    ctx.fillStyle = HUDC.lcd_dim; ctx.fillRect(x, y, w, 5);
     ctx.fillStyle = ATTR[b.attr].color; ctx.fillRect(x, y, Math.round(w * Math.max(0, b.hp) / b.maxHp), 5);
-    ctx.fillStyle = '#e5e7eb'; // 페이즈 칸
+    ctx.fillStyle = HUDC.accent; // 페이즈 칸
     for (let i = 1; i < b.def.phases.length; i++) ctx.fillRect(x + Math.round(w * b.def.phases[i].hp_from), y - 2, 1, 9);
+  }
+
+  function drawSegments(x, y, n, filled, segW, segH, gap, on, off) {
+    for (let i = 0; i < n; i++) {
+      ctx.fillStyle = i < filled ? on : off;
+      ctx.fillRect(x + i * (segW + gap), y, segW, segH);
+    }
+  }
+
+  function drawSkillSlot(x, y, key, ready, cdRatio, active) {
+    const s = 26;
+    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(x - 1, y - 1, s + 2, s + 2);
+    ctx.fillStyle = HUDC.lcd; ctx.fillRect(x, y, s, s);
+    if (!ready) { ctx.fillStyle = 'rgba(29,59,51,0.45)'; ctx.fillRect(x, y, s, Math.round(s * cdRatio)); }
+    if (ready || active) {
+      const blink = active || Math.floor(time * 4) % 2;
+      ctx.strokeStyle = blink ? HUDC.accent : HUDC.ink; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    }
+    pixelText(key, x + 2, y + 2, HUDC.ink, 1);
   }
 
   function drawHud() {
     const p = player, mh = maxHp();
-    for (let i = 0; i < Math.ceil(mh); i++) { // 데이터 칸
-      const x = 8 + i * 11, y = 6;
-      const cap = Math.min(1, mh - i);
-      ctx.fillStyle = '#1f2937'; ctx.fillRect(x, y, Math.round(9 * cap), 9);
-      const fill = Math.max(0, Math.min(cap, p.hp - i));
-      ctx.fillStyle = '#38bdf8'; ctx.fillRect(x, y, Math.round(9 * fill), 9);
-      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, Math.round(9 * cap) - 1, 8);
+    for (const k of Object.keys(PANELS)) drawPanel(PANELS[k]);
+
+    // LINKER: 이름 · 단계 · 속성은 DOM, 체력 · 유대 · 단계 숫자는 캔버스
+    const L = lcdRect(PANELS.link);
+    // 단계 표시 (오른쪽 위 큰 숫자)
+    ctx.fillStyle = ATTR[p.form.attribute].color; ctx.fillRect(L.x + L.w - 15, L.y + 2, 13, 13);
+    pixelText(String(p.form.stage), L.x + L.w - 8.5, L.y + 4, '#ffffff', 2, 'center');
+    // HP: 배터리 칸
+    pixelText('HP', L.x + 3, L.y + 21, HUDC.ink, 1);
+    for (let i = 0; i < Math.ceil(mh); i++) {
+      const x = L.x + 16 + i * 10, y = L.y + 21;
+      const cap = Math.min(1, mh - i), fill = Math.max(0, Math.min(cap, p.hp - i));
+      ctx.strokeStyle = HUDC.ink; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, Math.round(8 * cap), 6);
+      ctx.fillStyle = HUDC.ink; ctx.fillRect(x + 2, y + 2, Math.max(0, Math.round((8 * cap - 3) * (fill / cap || 0))), 3);
     }
-    const gx = 8, gy = 19, gw = 60; // 유대 게이지
-    ctx.fillStyle = '#1f2937'; ctx.fillRect(gx, gy, gw, 4);
-    const full = p.bond >= C.bond.max;
-    ctx.fillStyle = full && Math.floor(time * 6) % 2 ? '#fde68a' : '#f59e0b';
-    ctx.fillRect(gx, gy, Math.round(gw * (p.tempT > 0 ? p.tempT / C.bond.temp_duration : p.bond / C.bond.max)), 4);
-    ctx.fillStyle = ATTR[p.form.attribute].color; // 단계 아이콘
-    ctx.fillRect(72, 15, 12, 12);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 9px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(String(p.form.stage), 78, 21);
-    // 미니맵 (오른쪽 위)
-    const g = floor.map;
-    drawMap(W - g.grid_w * 8 - 4, 4, 7, 5, 1);
-    // 궁극기 · 이동 기술 쿨타임 (오른쪽 아래)
-    const cx = W - 16, cy = H - 18, cd = p.specialCd / p.form.special.cooldown;
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = cd <= 0 ? '#fde68a' : '#78716c';
-    ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - cd)); ctx.closePath(); ctx.fill();
-    const mx = W - 36, my = H - 18, mcd = p.moveCd / C.move_skills[p.form.move_skill].cooldown;
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = mcd <= 0 ? '#93c5fd' : '#78716c';
-    ctx.beginPath(); ctx.moveTo(mx, my); ctx.arc(mx, my, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - mcd)); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#9ca3af'; ctx.font = '8px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    ctx.fillText('B 0  K 0', 8, H - 8);
+    // SYNC: 유대 게이지 10칸
+    pixelText('SYNC', L.x + 3, L.y + 31, HUDC.ink, 1);
+    const syncRatio = p.tempT > 0 ? p.tempT / C.bond.temp_duration : p.bond / C.bond.max;
+    const full = p.bond >= C.bond.max && p.tempT <= 0;
+    drawSegments(L.x + 22, L.y + 31, 10, Math.round(syncRatio * 10), 6, 5, 1,
+      full && Math.floor(time * 6) % 2 ? HUDC.accent : HUDC.ink, HUDC.lcd_dim);
+
+    // MAP
+    const M = lcdRect(PANELS.map), g = floor.map;
+    drawMap(Math.round(M.x + (M.w - g.grid_w * 8) / 2), Math.round(M.y + (M.h - g.grid_h * 6) / 2), 7, 5, 1);
+    pixelText(`${floor.index + 1}F`, PANELS.map.x + PANELS.map.w - 7, PANELS.map.y + 2, HUDC.accent, 1, 'right');
+
+    // SKILL: Space · E · Q
+    const S = lcdRect(PANELS.skill);
+    const mvS = C.move_skills[p.form.move_skill];
+    const slots = [
+      { key: 'SPC', ready: p.moveCd <= 0, cd: p.moveCd / mvS.cooldown, active: p.dashT > 0 || p.flyT > 0 },
+      { key: 'E', ready: p.specialCd <= 0, cd: p.specialCd / p.form.special.cooldown, active: false },
+      { key: 'Q', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
+    ];
+    slots.forEach((s, i) => drawSkillSlot(S.x + 6 + i * 34, S.y + 3, s.key, s.ready, s.cd, s.active));
+
+    // DATA: 비트 · 열쇠 (3단계 전까지 0)
+    const Dp = lcdRect(PANELS.data);
+    pixelText('BIT 0   KEY 0', Dp.x + 3, Dp.y + Dp.h - 9, HUDC.ink_soft, 1);
+
     drawBossBar();
   }
 
-  // Tab: 큰 지도와 소지품
+  // Tab: 큰 지도
   function drawBigMap() {
     const g = floor.map, cw = 22, ch = 14, gap = 3;
     const w = g.grid_w * (cw + gap), h = g.grid_h * (ch + gap);
-    ctx.fillStyle = 'rgba(0,0,0,0.75)'; ctx.fillRect(0, 0, W, H);
-    drawMap(Math.round((W - w) / 2), Math.round((H - h) / 2), cw, ch, gap);
+    ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, W, H);
+    drawMap(Math.round((W - w) / 2) + 50, Math.round((H - h) / 2), cw, ch, gap, true);
+  }
+
+  function attrBadge(attr) {
+    const a = ATTR[attr];
+    return `<span class="badge" style="background:${a.color}">${a.label}</span>`;
   }
 
   function updateInfo() {
-    const p = player, f = p.form, a = ATTR[f.attribute];
-    const tagText = Object.entries(run.tags).map(([t, n]) => `<span style="color:${C.tags[t].color}">${C.tags[t].label} ${n}</span>`).join(' ');
+    const p = player, f = p.form;
+    const L = lcdRect(PANELS.link), Dp = lcdRect(PANELS.data), S = lcdRect(PANELS.skill);
+    const state = p.tempT > 0 ? `일시 진화 ${p.tempT.toFixed(1)}초`
+      : p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초`
+      : p.flyT > 0 ? '날기 중'
+      : p.bond >= C.bond.max ? 'Q 일시 진화 가능' : '';
+    const tagText = Object.entries(run.tags).map(([t, n]) => `<span style="color:${C.tags[t].color};filter:brightness(0.6)">${C.tags[t].label} ${n}</span>`).join(' ') || '태그 없음';
+    const codeTotal = Object.values(run.codes).reduce((a, b) => a + b, 0);
     const boss = enemies.find(e => e.isBoss && e.spawnT <= 0);
     const rows = [
-      { l: 90, t: 3.2, s: `${f.name} · ${C.stage_labels[f.stage]} · <span style="color:${a.color}">${a.label}</span>` },
-      { l: 90, t: 8.5, s: p.tempT > 0 ? `일시 진화 ${p.tempT.toFixed(1)}초` : (p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초` : (p.bond >= C.bond.max ? 'Q 일시 진화 가능' : `유대 ${Math.floor(p.bond)}%`)) },
-      { l: 90, t: 13.8, s: p.flyT > 0 ? '날기 중' : '' },
-      { l: 200, t: 3.2, s: `${WORLD.name} ${floor.index + 1}층 · ${floor.theme.name}` },
-      { l: W - 110, t: H - 42, s: tagText },
-      { l: W - 70, t: H - 32, s: `Space ${C.move_skills[f.move_skill].label}` },
-      { l: W - 70, t: H - 21, s: `E ${C.specials[f.special.name].label}` },
-      { l: (W - 200) / 2, t: H - 20, s: boss ? `${boss.def.name}` : '' }
+      { l: L.x + 3, t: L.y + 1, s: `<b>${f.name}</b>`, c: 'lcd' },
+      { l: L.x + 3, t: L.y + 10, s: `${C.stage_labels[f.stage]} ${attrBadge(f.attribute)}`, c: 'lcd small' },
+      { l: L.x + 3, t: L.y + 39, s: `용량 <b>${playerCapacity()}${C.capacity.unit}</b>`, c: 'lcd small' },
+      { l: L.x + 3, t: L.y + 47, s: state, c: 'lcd small' },
+      { l: Dp.x + 3, t: Dp.y + 1, s: tagText, c: 'lcd small' },
+      { l: Dp.x + 3, t: Dp.y + 10, s: `아이템 ${run.items.length} · 코드 ${codeTotal}`, c: 'lcd small' },
+      { l: Dp.x + 3, t: Dp.y + 19, s: `${WORLD.name} ${floor.index + 1}층 ${floor.theme.name}`, c: 'lcd small' },
+      { l: S.x + 6, t: S.y + 31, s: C.move_skills[f.move_skill].label, c: 'lcd tiny' },
+      { l: S.x + 40, t: S.y + 31, s: C.specials[f.special.name].label, c: 'lcd tiny' },
+      { l: S.x + 74, t: S.y + 31, s: '진화', c: 'lcd tiny' },
+      { l: BOSS_PANEL.x + 6, t: BOSS_PANEL.y + 2, s: boss ? `${boss.def.name} ${attrBadge(boss.attr)} 용량 ${bossCapacity(boss)}${C.capacity.unit}` : '', c: 'small' }
     ];
     const html = rows.filter(r => r.s).map(r =>
-      `<div class="row" style="left:${r.l * K}px;top:${r.t * K}px">${r.s}</div>`).join('');
+      `<div class="row ${r.c || ''}" style="left:${r.l * K}px;top:${r.t * K}px">${r.s}</div>`).join('');
     if (html !== infoEl._last) { infoEl.innerHTML = html; infoEl._last = html; }
   }
 
+  // Tab: 형태 정보 · 아이템 · 소스 코드
   function updatePanel(show) {
     if (!show) { if (panelEl.style.display !== 'none') panelEl.style.display = 'none'; return; }
-    const items = run.items.map(id => `${ITEM[id].name} <span style="color:#9ca3af">${ITEM[id].desc}</span>`).join('<br>') || '없음';
+    const f = player.form;
+    const st = k => Math.round(f.stats[k] * (run.mods[k] || 1));
+    const items = run.items.map(id => `${ITEM[id].name} <span class="dim">${ITEM[id].desc}</span>`).join('<br>') || '없음';
     const codes = Object.entries(run.codes).map(([k, n]) => `${C.code_families[k] || k} ${n}`).join(' · ') || '없음';
-    const html = `<b>아이템</b><br>${items}<br><br><b>소스 코드</b> ${codes}<br><b>시드</b> ${run.seed}`;
+    const html = `<div class="ptitle">형태 정보</div>
+      <b>${f.name}</b><br>
+      단계 ${C.stage_labels[f.stage]} · 속성 ${attrBadge(f.attribute)}<br>
+      이동 기술 ${C.move_skills[f.move_skill].label} · 궁극기 ${C.specials[f.special.name].label}<br>
+      공격 ${st('attack')} · 연사 ${st('fire_rate')} · 이동 ${st('speed')} · 사거리 ${st('range')}<br>
+      용량 <b>${playerCapacity()}${C.capacity.unit}</b> <span class="dim">(강함을 한 숫자로 본 값)</span>
+      <div class="ptitle">아이템</div>${items}
+      <div class="ptitle">소스 코드</div>${codes}
+      <div class="dim">시드 ${run.seed}</div>`;
     if (panelEl._last !== html) { panelEl.innerHTML = html; panelEl._last = html; }
     panelEl.style.display = 'block';
   }

@@ -191,6 +191,21 @@ test('공격력 배율은 곱해짐', () => near(itemMods(['sharp_claw', 'grit_b
 test('최대 체력 합산', () => near(itemMods(['roast_meat', 'cracked_core'], IT).max_hp, 0.5));
 test('태그 개수', () => { const t = itemTags(['roast_meat', 'sharp_claw', 'scope_lens'], IT); eq(t.wild, 2); eq(t.machine, 1); });
 
+console.log('용량');
+const { dataCapacity } = Core;
+const MONS = Object.fromEntries(D.monsters.map(m => [m.id, m]));
+const CAP = D.config.capacity;
+test('지크 용량 = 단계 기본값 8MB', () => eq(dataCapacity(MONS.zik, {}, CAP), 8));
+test('정규 루트를 따라 용량이 커짐', () => {
+  const chain = ['zik', 'flareback', 'volcano', 'corona_drake'].map(id => dataCapacity(MONS[id], {}, CAP));
+  for (let i = 1; i < chain.length; i++) if (!(chain[i] > chain[i - 1])) throw new Error(chain.join(' < '));
+});
+test('아이템 배율이 용량에 반영됨', () => {
+  const m = itemMods(['sharp_claw'], IT);
+  if (!(dataCapacity(MONS.zik, m, CAP) > dataCapacity(MONS.zik, {}, CAP))) throw new Error('안 커짐');
+});
+test('보스에 용량 값이 있음', () => D.bosses.forEach(b => { if (!(b.capacity > 0)) throw new Error(b.id); }));
+
 console.log('보스');
 test('크래시 크로우: 페이즈마다 속성이 다름', () => {
   const b = D.bosses[0]; eq(b.phases.length, 2);

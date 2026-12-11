@@ -982,15 +982,17 @@
     const p = player, r = C.player.hit_radius, open = doorsOpen();
     const inDoorX = Math.abs(p.x - FCX) <= DOOR_HALF - r;
     const inDoorY = Math.abs(p.y - FCY) <= DOOR_HALF - r;
-    const up = open && doorVisible('up') && inDoorX;
-    const down = open && doorVisible('down') && inDoorX;
-    const left = open && doorVisible('left') && inDoorY;
-    const right = open && doorVisible('right') && inDoorY;
+    // 이미 문 틈(벽 두께) 안에 들어가 있으면 옆으로 비켜도 문 안으로 본다
+    const up = open && doorVisible('up') && (inDoorX || p.y < FLOOR.y0);
+    const down = open && doorVisible('down') && (inDoorX || p.y > FLOOR.y1);
+    const left = open && doorVisible('left') && (inDoorY || p.x < FLOOR.x0);
+    const right = open && doorVisible('right') && (inDoorY || p.x > FLOOR.x1);
     const minY = up ? FLOOR.y0 - T : FLOOR.y0 + r, maxY = down ? FLOOR.y1 + T : FLOOR.y1 - r;
     const minX = left ? FLOOR.x0 - T : FLOOR.x0 + r, maxX = right ? FLOOR.x1 + T : FLOOR.x1 - r;
     // 문 안쪽(벽 두께 안)에서는 옆으로 못 비켜 가게
-    if (p.y < FLOOR.y0 + r || p.y > FLOOR.y1 - r) p.x = Math.min(FCX + DOOR_HALF - r, Math.max(FCX - DOOR_HALF + r, p.x));
-    if (p.x < FLOOR.x0 + r || p.x > FLOOR.x1 - r) p.y = Math.min(FCY + DOOR_HALF - r, Math.max(FCY - DOOR_HALF + r, p.y));
+    // (문 틈 안에 있을 때만. 벽에 부딪힌 것만으로 문 쪽으로 끌어당기면 순간이동처럼 보인다)
+    if ((up && p.y < FLOOR.y0 + r) || (down && p.y > FLOOR.y1 - r)) p.x = Math.min(FCX + DOOR_HALF - r, Math.max(FCX - DOOR_HALF + r, p.x));
+    if ((left && p.x < FLOOR.x0 + r) || (right && p.x > FLOOR.x1 - r)) p.y = Math.min(FCY + DOOR_HALF - r, Math.max(FCY - DOOR_HALF + r, p.y));
     if (p.x < minX || p.x > maxX) p.vx = 0;
     if (p.y < minY || p.y > maxY) p.vy = 0;
     p.x = Math.min(maxX, Math.max(minX, p.x));

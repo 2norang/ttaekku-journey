@@ -9,7 +9,8 @@ GAME_DATA.partners = [
   {
     "id": "hangyeol",
     "sync": { "with": "daon", "form": "solstice" },
-    "child": "한결",
+    "child": "땍꾸",
+    "avatar": "assets/sprites/ttaekku.png",
     "virtue": "끈기",
     "virtue_passive": { "id": "low_hp_attack_up", "hp_at_most": 1, "attack_mult": 1.3 },
     "start_monster": "zik",

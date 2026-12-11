@@ -3,6 +3,7 @@
 // 월드 1 패킷 사막: 1~3층 지연 도마뱀 우두머리, 4층 핑 서펀트. 고유 장치 sandstorm(모래 폭풍: 주기적으로 시야가 좁아짐).
 // unlock: null(처음부터) 또는 { "world_clear": 앞 월드 번호 }.
 // 월드 2 미러 성: 고유 장치 mirror(탄이 벽에 한 번 튕김). 월드 3 스택 탑: collapse(바닥이 꺼지고 아래층 적이 올라옴).
+// 땍꾸의 여정: 월드 0 = 원고 1화. 층 = 원고 스테이지(5개), 층마다 gimmick과 보스가 다르다. deadline: 마감 시계를 쓴다.
 // ending: 이 월드를 처음 깨면 그 엔딩을 보여 준다(5단계: 스택 탑 = 노멀 엔딩, 1부 끝).
 // 6단계: 월드 4~6은 스택 탑을 깨면 한꺼번에 열려 순서 자유. 월드 7은 { "world_clear_all": [4,5,6] }.
 //   월드 7 휴지통 바다는 층마다 gimmick(지난 월드 장치)을 따로 쓴다. ending final: 트루 엔딩 조건이면 true로 바뀐다.
@@ -11,23 +12,26 @@
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.worlds = [
   {
-    "id": 0, "name": "캐시 섬", "main_attribute": "mixed", "unlock": null,
-    "mid_boss": "rusty_chief", "gimmick": "bug_chip", "world_boss": "crash_crow",
+    "id": 0, "name": "원고 1화", "main_attribute": "mixed", "unlock": null, "deadline": true,
+    "mid_boss": "blank_terror", "gimmick": "blank", "world_boss": "deadline_demon",
     "floors": [
-      { "name": "해변",
-        "tiles": { "floor": ["#d6c38f", "#cdb983"], "wall": "#8a7a55", "wall_face": "#a08f66", "door": "#3a2f1e" },
-        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
-      { "name": "초원",
-        "tiles": { "floor": ["#6f9e55", "#679650"], "wall": "#3f5f33", "wall_face": "#4b6f3c", "door": "#1c2a17" },
-        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
-      { "name": "숲",
-        "tiles": { "floor": ["#4a6b3f", "#456439"], "wall": "#2b3d25", "wall_face": "#34492d", "door": "#121a10" },
-        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "rusty_chief" },
-      { "name": "옛 서버실",
-        "tiles": { "floor": ["#5b6170", "#555a68"], "wall": "#2e313a", "wall_face": "#3a3e49", "door": "#111318" },
-        "enemies": ["rusty_guard", "lag_lizard", "noise_bat"], "boss": "crash_crow" }
+      { "name": "콘티", "gimmick": "blank",
+        "tiles": { "floor": ["#f5f5f4", "#ecebe9"], "wall": "#a8a29e", "wall_face": "#c4bfba", "door": "#57534e" },
+        "enemies": ["doodle_bug", "blank_ghost", "panel_box"], "boss": "blank_terror" },
+      { "name": "스케치", "gimmick": "eraser",
+        "tiles": { "floor": ["#e7e5e4", "#dedbd9"], "wall": "#78716c", "wall_face": "#8f8984", "door": "#3f3b38" },
+        "enemies": ["eraser_crumb", "messy_line", "pencil_dart"], "boss": "tangle_lump" },
+      { "name": "펜선", "gimmick": "ink",
+        "tiles": { "floor": ["#fafaf9", "#f0efed"], "wall": "#1c1917", "wall_face": "#292524", "door": "#000000" },
+        "enemies": ["ink_blot", "nib_bird", "smudge", "messy_line"], "boss": "shaky_hand" },
+      { "name": "채색", "gimmick": "layer",
+        "tiles": { "floor": ["#fde68a", "#fcd9a0"], "wall": "#7c3aed", "wall_face": "#8b5cf6", "door": "#2e1065" },
+        "enemies": ["paint_drop", "layer_ghost", "bucket_turret"], "boss": "layer_knot" },
+      { "name": "식자 · 마감", "gimmick": "deadline",
+        "tiles": { "floor": ["#e0f2fe", "#d5ecfa"], "wall": "#0f172a", "wall_face": "#1e293b", "door": "#020617" },
+        "enemies": ["typo_bug", "bubble_mob", "notif_popup", "nib_bird"], "boss": "deadline_demon" }
     ]
-    },
+  },
   {
     "id": 1, "name": "패킷 사막", "main_attribute": "corrupt", "unlock": { "world_clear": 0 },
     "mid_boss": "lizard_alpha", "world_boss": "ping_serpent", "gimmick": "sandstorm",

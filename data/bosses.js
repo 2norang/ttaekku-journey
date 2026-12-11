@@ -506,5 +506,129 @@ GAME_DATA.bosses = [
         ]
       }
     ]
+  },
+  {
+    "id": "blank_terror", "name": "백지 공포", "world": 0, "role": "mid",
+    "hp": 36, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 20,
+    "code_family": "noise", "sprite": "assets/sprites/blank_terror.png", "color": "#f1f5f9",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "guard", "element": "light",
+        "patterns": [
+          {"type": "aimed_spread", "count": 3, "spread_deg": 16, "speed": 90, "wait": 1.3},
+          {"type": "summon", "enemy": "blank_ghost", "count": 1, "max_adds": 2, "wait": 1.2},
+          {"type": "ring", "count": 8, "speed": 75, "repeat": 1, "gap": 0.3, "wait": 1.4}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "백지 공포 · 텅 빈 마감 칸", "attribute": "mixed", "element": "light", "size_mult": 1.15,
+        "patterns": [
+          {"type": "ring", "count": 10, "speed": 80, "repeat": 2, "gap": 0.3, "wait": 1.2},
+          {"type": "charge", "telegraph": 0.5, "speed": 160, "time": 0.5, "wait": 0.9},
+          {"type": "summon", "enemy": "doodle_bug", "count": 2, "max_adds": 3, "wait": 1.2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "tangle_lump", "name": "엉킨 선 덩어리", "world": 0, "role": "mid",
+    "hp": 44, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 28,
+    "code_family": "damaged", "sprite": "assets/sprites/tangle_lump.png", "color": "#6b7280",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "corrupt", "element": "wind",
+        "patterns": [
+          {"type": "charge", "telegraph": 0.5, "speed": 180, "time": 0.5, "wait": 0.8},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 95, "wait": 1.2},
+          {"type": "summon", "enemy": "eraser_crumb", "count": 1, "max_adds": 2, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "엉킨 선 덩어리 · 지우다 만 선", "attribute": "corrupt", "element": "earth", "size_mult": 1.15,
+        "patterns": [
+          {"type": "stack", "count": 6, "radius": 40, "gap": 0.12, "hold": 0.6, "speed": 90, "wait": 1.1},
+          {"type": "charge", "telegraph": 0.5, "speed": 200, "time": 0.5, "wait": 0.7},
+          {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.2}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "shaky_hand", "name": "손떨림 괴물", "world": 0, "role": "mid",
+    "hp": 52, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 36,
+    "code_family": "damaged", "sprite": "assets/sprites/shaky_hand.png", "color": "#1f2937",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "logic", "element": "dark",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 10, "speed": 110, "wait": 1.0},
+          {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9},
+          {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.2}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "손떨림 괴물 · 번진 펜선", "attribute": "corrupt", "element": "dark", "size_mult": 1.15,
+        "patterns": [
+          {"type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 0.9},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 8, "speed": 120, "wait": 0.9},
+          {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "layer_knot", "name": "레이어 꼬임", "world": 0, "role": "mid",
+    "hp": 60, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 44,
+    "code_family": "noise", "sprite": "assets/sprites/layer_knot.png", "color": "#a78bfa",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "mixed", "element": "water",
+        "patterns": [
+          {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.2},
+          {"type": "summon", "enemy": "paint_drop", "count": 1, "max_adds": 2, "wait": 1.0},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 12, "speed": 105, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "레이어 꼬임 · 병합 실패", "attribute": "guard", "element": "light", "size_mult": 1.15,
+        "patterns": [
+          {"type": "bounce_ring", "count": 12, "speed": 90, "bounces": 2, "wait": 1.1},
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.2},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.0}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "deadline_demon", "name": "마감 악마", "world": 0, "role": "world",
+    "hp": 110, "size": 64, "speed": 24, "contact_damage": 1, "capacity": 80,
+    "code_family": "noise", "sprite": "assets/sprites/deadline_demon.png", "color": "#dc2626",
+    "phases": [
+      {
+        "hp_from": 1.0, "name": "마감 악마 · D-1", "attribute": "mixed", "element": "fire",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
+          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 1.0},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.1}
+        ]
+      },
+      {
+        "hp_from": 0.66, "name": "마감 악마 · 마감 3시간 전", "attribute": "corrupt", "element": "thunder",
+        "patterns": [
+          {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 22, "damage": 1, "wait": 1.1},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 0.9},
+          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 1, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.33, "name": "마감 악마 · 업로드 10분 전", "attribute": "corrupt", "element": "dark", "size_mult": 1.25,
+        "patterns": [
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.0},
+          {"type": "ring", "count": 18, "speed": 100, "repeat": 2, "gap": 0.3, "wait": 1.0},
+          {"type": "shock", "telegraph": 1.4, "safe": 1, "safe_radius": 22, "damage": 1, "wait": 0.9},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 10, "speed": 130, "wait": 0.8}
+        ]
+      }
+    ]
   }
 ];

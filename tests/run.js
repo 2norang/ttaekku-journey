@@ -139,9 +139,9 @@ test('정직: 손상 아이템 단점이 절반 (글리치 눈 체력 -0.5 → -
   near(Core.itemMods(['glitch_eye'], I).max_hp, -0.5);
 });
 test('월드 0~3, 스택 탑을 깨면 노멀 엔딩', () => {
-  eq(D.worlds.slice(0, 4).map(w => w.name).join(','), '캐시 섬,패킷 사막,미러 성,스택 탑');
+  eq(D.worlds.slice(0, 4).map(w => w.name).join(','), '원고 1화,패킷 사막,미러 성,스택 탑');
   eq(D.worlds[3].ending, 'normal'); ok(D.hub.endings.normal.pages.length > 0);
-  D.worlds.forEach(w => eq(w.floors.length, 4, w.name));
+  D.worlds.forEach(w => eq(w.floors.length, w.deadline ? 5 : 4, w.name));
 });
 test('미러 성 · 스택 탑 보스는 3페이즈', () => {
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
@@ -251,7 +251,7 @@ test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(part
 
 console.log('아이템');
 const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
-test('아이템 65종 (모듈 4 · 카트리지 8 · 유대 8 포함)', () => eq(D.items.length, 65));
+test('아이템 83종 (모듈 4 · 카트리지 8 · 유대 8 · 방송 · 원고 장비 18 포함)', () => eq(D.items.length, 83));
 test('원소 10종: 설정 · 상성표가 같은 목록', () => {
   const a = Object.keys(D.config.elements).sort().join(), b = Object.keys(D.element_chart.strong).sort().join();
   eq(Object.keys(D.config.elements).length, 10); eq(a, b);
@@ -365,9 +365,12 @@ test('저장 코드로 변이 루트가 열림', () => {
   eq(c.available, true);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));
-test('월드 0: 1~3층 중간 보스, 4층 월드 보스', () => {
+test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 마감 악마', () => {
   const f = D.worlds[0].floors;
-  eq(f[0].boss, 'rusty_chief'); eq(f[2].boss, 'rusty_chief'); eq(f[3].boss, 'crash_crow');
+  eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');
+  eq(f.map(x => x.gimmick).join(','), 'blank,eraser,ink,layer,deadline');
+  eq(new Set(f.map(x => x.boss)).size, 5); eq(f[4].boss, 'deadline_demon');
+  ok(D.worlds[0].deadline, '마감 시계');
 });
 
 console.log('보스');

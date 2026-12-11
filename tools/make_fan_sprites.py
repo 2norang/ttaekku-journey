@@ -14,34 +14,27 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets', 'ref', 'fans.webp')
 OUT = os.path.join(ROOT, 'assets', 'sprites')
 
-# 적 id: (팬 그림 속 위치). 너굴(doodle_bug) · 나체(notif_popup)는 make_fan_hand.py가 직접 그린다.
+# 적 id: (팬 그림 속 위치). 손으로 그린 9종은 make_fan_hand.py가 만든다.
 BOXES = {
     'eraser_crumb':  (105, 175, 212, 278),   # 바다
     'crumb_small':   (105, 175, 212, 278),
-    'blank_ghost':   (392, 395, 502, 512),   # 지니
     'panel_box':     (343, 522, 428, 618),   # 슈가
-    'messy_line':    (58, 278, 178, 458),    # 쇠돌이
     'pencil_dart':   (328, 248, 428, 378),   # 아포리아
-    'ink_blot':      (880, 495, 1010, 615),  # 윤재박
-    'nib_bird':      (203, 578, 337, 722),   # 목버드
     'smudge':        (593, 288, 708, 392),   # 히스
     'smudge_small':  (593, 288, 708, 392),
     'paint_drop':    (793, 152, 958, 232),   # 스크램블
     'paint_small':   (793, 152, 958, 232),
-    'layer_ghost':   (1038, 848, 1200, 992), # 정연호
-    'bucket_turret': (528, 392, 668, 608),   # 택님
-    'typo_bug':      (476, 732, 608, 862),   # 오가
     'bubble_mob':    (893, 878, 1042, 1012), # ajh
 }
-SIZE = 32
+SIZE = 24
 
 # 보스: (팬 그림 속 위치, 도트 크기). 크기는 bosses.js의 size와 같아야 1:1로 그려진다.
 BOSSES = {
-    'blank_terror':   ((435, 215, 582, 350), 48),   # 정구리 (콘티)
-    'tangle_lump':    ((790, 218, 935, 372), 48),   # 리곰 (스케치)
-    'shaky_hand':     ((322, 68, 432, 230), 48),    # 민용기 (펜선)
-    'layer_knot':     ((755, 432, 888, 572), 48),   # 롤루랄라 (채색)
-    'deadline_demon': ((978, 372, 1118, 568), 64),  # 지추노 (식자 · 마감)
+    'blank_terror':   ((435, 215, 582, 350), 40),   # 정구리 (콘티)
+    'tangle_lump':    ((790, 218, 935, 372), 40),   # 리곰 (스케치)
+    'shaky_hand':     ((322, 68, 432, 230), 40),    # 민용기 (펜선)
+    'layer_knot':     ((755, 432, 888, 572), 40),   # 롤루랄라 (채색)
+    'deadline_demon': ((978, 372, 1118, 568), 56),  # 지추노 (식자 · 마감)
 }
 
 
@@ -101,7 +94,7 @@ def to_pixel(c, inner, SIZE=SIZE):
     # 알파를 고려해 줄이기: 색은 불투명 픽셀 기준
     small = c.resize((nw, nh), Image.LANCZOS)
     a = small.split()[3].point(lambda v: 255 if v > 110 else 0)
-    rgb = small.convert('RGB').quantize(colors=14 if SIZE == 32 else 20, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
+    rgb = small.convert('RGB').quantize(colors=12 if SIZE <= 24 else 20, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
     out = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
     spr = rgb.convert('RGBA'); spr.putalpha(a)
     out.alpha_composite(spr, ((SIZE - nw) // 2, SIZE - 1 - nh))  # 발을 바닥에
@@ -119,7 +112,7 @@ def main():
     im = Image.open(SRC).convert('RGB')
     sprites = {}
     for id_, box in BOXES.items():
-        inner = 18 if id_.endswith('_small') else 29
+        inner = 14 if id_.endswith('_small') else 22
         sprites[id_] = to_pixel(cut(im, box), inner)
         sprites[id_].save(os.path.join(OUT, id_ + '.png'))
     ids = list(BOXES)
@@ -133,7 +126,7 @@ def main():
         b.save(os.path.join(OUT, id_ + '.png')); bs.append(b)
     pv = Image.new('RGBA', (sum(b.width for b in bs) * 4, 64 * 4), (60, 56, 64, 255)); x = 0
     for b in bs:
-        pv.alpha_composite(b.resize((b.width * 4, b.height * 4), Image.NEAREST), (x, (64 - b.height) * 4)); x += b.width * 4
+        pv.alpha_composite(b.resize((b.width * 4, b.height * 4), Image.NEAREST), (x, (56 - b.height) * 4)); x += b.width * 4
     pv.save(os.path.join(OUT, 'bosses_preview.png'))
     print(len(ids), 'sprites')
 

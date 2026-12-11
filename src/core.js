@@ -225,6 +225,39 @@
         return { seed, grid_w: W, grid_h: H, start: 0, rooms, attempt };
       }
       throw new Error('던전 생성 실패: seed ' + seed);
+    },
+    // 정해진 지도: 글자 줄 배열. S 시작 · 1~9 일반(웨이브 번호) · B 보스 · T 보물 · $ 상점 · E 이벤트 · C 저주 · ? 비밀 · . 빈칸
+    // 옆 칸끼리 문으로 이어진다(비밀 방과 보스 방은 잇지 않는다).
+    fromLayout(rows, seed) {
+      const H = rows.length, W = Math.max(...rows.map(r => r.length));
+      const TYPE = { S: 'start', B: 'boss', T: 'treasure', $: 'shop', E: 'event', C: 'curse', '?': 'secret' };
+      const rooms = [], at = {};
+      rows.forEach((row, y) => [...row].forEach((ch, x) => {
+        if (ch === '.' || ch === ' ') return;
+        const num = /[1-9]/.test(ch);
+        const r = { id: rooms.length, x, y, type: num ? 'normal' : TYPE[ch], doors: {}, wave: num ? Number(ch) - 1 : null };
+        if (!r.type) throw new Error('지도 글자 오류: ' + ch);
+        at[y * W + x] = r; rooms.push(r);
+      }));
+      for (const r of rooms) {
+        for (const d of Object.keys(DIRS)) {
+          const nx = r.x + DIRS[d][0], ny = r.y + DIRS[d][1];
+          if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+          const n = at[ny * W + nx];
+          if (!n) continue;
+          if ((r.type === 'secret' && n.type === 'boss') || (r.type === 'boss' && n.type === 'secret')) continue;
+          r.doors[d] = n.id;
+        }
+      }
+      const start = rooms.find(r => r.type === 'start');
+      if (!start || !rooms.some(r => r.type === 'boss')) throw new Error('지도에 시작(S) · 보스(B)가 필요합니다');
+      start.dist = 0;
+      const bfs = [start];
+      while (bfs.length) {
+        const r = bfs.shift();
+        for (const to of Object.values(r.doors)) if (rooms[to].dist == null && rooms[to].type !== 'secret') { rooms[to].dist = r.dist + 1; bfs.push(rooms[to]); }
+      }
+      return { seed, grid_w: W, grid_h: H, start: start.id, rooms, fixed: true };
     }
   };
 

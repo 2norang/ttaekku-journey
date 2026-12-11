@@ -35,6 +35,15 @@ BOXES = {
 }
 SIZE = 32
 
+# 보스: (팬 그림 속 위치, 도트 크기). 크기는 bosses.js의 size와 같아야 1:1로 그려진다.
+BOSSES = {
+    'blank_terror':   ((435, 215, 582, 350), 48),   # 정구리 (콘티)
+    'tangle_lump':    ((790, 218, 935, 372), 48),   # 리곰 (스케치)
+    'shaky_hand':     ((322, 68, 432, 230), 48),    # 민용기 (펜선)
+    'layer_knot':     ((755, 432, 888, 572), 48),   # 롤루랄라 (채색)
+    'deadline_demon': ((978, 372, 1118, 568), 64),  # 지추노 (식자 · 마감)
+}
+
 
 def is_bg(c):
     r, g, b = c[:3]
@@ -85,14 +94,14 @@ def cut(im, box):
     return c.crop(c.getbbox())
 
 
-def to_pixel(c, inner):
+def to_pixel(c, inner, SIZE=SIZE):
     w, h = c.size
     k = inner / max(w, h)
     nw, nh = max(1, round(w * k)), max(1, round(h * k))
     # 알파를 고려해 줄이기: 색은 불투명 픽셀 기준
     small = c.resize((nw, nh), Image.LANCZOS)
     a = small.split()[3].point(lambda v: 255 if v > 110 else 0)
-    rgb = small.convert('RGB').quantize(colors=14, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
+    rgb = small.convert('RGB').quantize(colors=14 if SIZE == 32 else 20, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
     out = Image.new('RGBA', (SIZE, SIZE), (0, 0, 0, 0))
     spr = rgb.convert('RGBA'); spr.putalpha(a)
     out.alpha_composite(spr, ((SIZE - nw) // 2, SIZE - 1 - nh))  # 발을 바닥에
@@ -118,6 +127,14 @@ def main():
     for i, id_ in enumerate(ids):
         pv.alpha_composite(sprites[id_].resize((SIZE * 4, SIZE * 4), Image.NEAREST), (i * SIZE * 4, 0))
     pv.save(os.path.join(OUT, 'fans_preview.png'))
+    bs = []
+    for id_, (box, size) in BOSSES.items():
+        b = to_pixel(cut(im, box), size - 3, size)
+        b.save(os.path.join(OUT, id_ + '.png')); bs.append(b)
+    pv = Image.new('RGBA', (sum(b.width for b in bs) * 4, 64 * 4), (60, 56, 64, 255)); x = 0
+    for b in bs:
+        pv.alpha_composite(b.resize((b.width * 4, b.height * 4), Image.NEAREST), (x, (64 - b.height) * 4)); x += b.width * 4
+    pv.save(os.path.join(OUT, 'bosses_preview.png'))
     print(len(ids), 'sprites')
 
 

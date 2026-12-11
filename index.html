@@ -15,6 +15,18 @@
   #info .lcd { color: #1c1917; text-shadow: none; }
   #info .small { font-size: 0.8em; }
   #info .tiny { font-size: 0.62em; }
+  #info .row.wrap { white-space: normal; line-height: 1.45; }
+  #info .menu { color: #c8c8c8; letter-spacing: 0.02em; }
+  #info .ttl { color: #a3a3a3; }
+  #info .lec { color: #f5f5f4; }
+  /* 이야기 대사 창: 캔버스 아래쪽 말풍선 */
+  #talk { display: none; position: absolute; left: 7%; right: 23%; bottom: 7%; padding: 0.6em 0.9em; background: #ffffff; color: #1c1917;
+          border: 0.2em solid #111; border-radius: 0.9em; box-shadow: 0.3em 0.3em 0 rgba(0,0,0,0.5); line-height: 1.5; }
+  #talk .who { display: inline-block; font-weight: 900; color: #fff; background: #dc2626; padding: 0 0.5em; border-radius: 0.3em; margin-bottom: 0.25em; }
+  #talk.chat { background: #1f2937; color: #e5e7eb; border-radius: 0.3em; }
+  #talk.chat .who { background: #6366f1; }
+  #talk .say { font-size: 1.1em; }
+  #talk .next { text-align: right; font-size: 0.7em; color: #9ca3af; }
   .badge.el { color: #111827; }
   .badge { display: inline-block; padding: 0 0.35em; color: #fff; border-radius: 0.2em; text-shadow: none; font-size: 0.9em; }
   #msg { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; color: #ffffff;
@@ -77,13 +89,14 @@
 </head>
 <body>
 <div id="wrap">
-  <canvas id="game" width="480" height="270"></canvas>
+  <canvas id="game" width="640" height="360"></canvas>
   <div id="info"></div>
   <div id="msg"></div>
   <div id="panel"></div>
   <div id="evo"></div>
   <div id="screen"></div>
-  <div id="help">이동 WASD · 대시/날기 Space · 근접 Shift · 간접 F · 일시 진화 Q · 궁극기 E · 원거리 방향키(8방향) · 지도 Tab · 일시정지 P · 소리 M · 포기 R · (테스트) 유대 B · 방 정리 K · 코드 해금 U</div>
+  <div id="talk"></div>
+  <div id="help">이동 WASD · 대시/날기 Space · 연기 Shift · 간접 F · 일시 진화 Q · 궁극기 E · 원거리 방향키(8방향) · 지도 Tab · 일시정지 P · 소리 M · 포기 R · (테스트) 유대 B · 방 정리 K · 코드 해금 U</div>
 </div>
 <script src="data/config.js"></script>
 <script src="data/attribute_chart.js"></script>

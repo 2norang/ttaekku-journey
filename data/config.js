@@ -2,13 +2,13 @@
 // 브라우저에서 파일로 바로 열리게 JSON 대신 JS 파일에 JSON 모양 그대로 담는다.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.config = {
-  "screen": { "w": 480, "h": 270 },
+  "screen": { "w": 640, "h": 360 },
   "tile": 16,
-  "room_tiles": { "w": 15, "h": 9 },
+  "room_tiles": { "w": 19, "h": 11 },
 
   "player": {
     "base_move_speed": 80,
-    "hit_radius": 5,
+    "hit_radius": 3.5,
     "invuln_time": 1.0,
     "base_bullet_speed": 180,
     "base_fire_rate": 2.7,
@@ -52,6 +52,7 @@ GAME_DATA.config = {
     "swing_time": 0.12,
     "knockback": 90
   },
+  "smoke": { "inhale": 0.24, "cooldown": 0.85, "offset": 14, "radius": 22, "life": 1.8, "drift": 26, "tick": 0.3, "tick_mult": 0.35, "burst_mult": 0.8, "knockback": 150 },
 
   "enemy": {
     "hit_radius_ratio": 0.3,
@@ -61,7 +62,7 @@ GAME_DATA.config = {
     "knockback": 40
   },
 
-  "enemy_bullet": { "speed": 90, "radius": 3, "damage": 0.5 },
+  "enemy_bullet": { "speed": 90, "radius": 2.5, "damage": 0.5 },
 
   "dungeon": {
     "grid_w": 9,

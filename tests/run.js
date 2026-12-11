@@ -365,6 +365,21 @@ test('저장 코드로 변이 루트가 열림', () => {
   eq(c.available, true);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));
+test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => {
+  const w = D.worlds[0];
+  for (const f of w.floors) {
+    const m = DungeonGenerator.fromLayout(f.layout, 1);
+    const again = DungeonGenerator.fromLayout(f.layout, 2);
+    if (JSON.stringify(m.rooms) !== JSON.stringify(again.rooms)) throw new Error(f.name + ': 지도가 매번 다름');
+    for (const r of m.rooms) {
+      if (r.type !== 'secret' && r.dist == null) throw new Error(f.name + ': 닿지 않는 방 ' + r.id);
+      if (r.type === 'normal' && !f.waves[r.wave]) throw new Error(f.name + ': 웨이브 없음 ' + (r.wave + 1));
+      for (const [d, to] of Object.entries(r.doors)) if (m.rooms[to].doors[Core.OPPOSITE[d]] !== r.id) throw new Error(f.name + ': 문이 한쪽만');
+    }
+    for (const wv of f.waves) for (const id of wv) if (!D.enemies.some(e => e.id === id)) throw new Error('없는 적 ' + id);
+    if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
+  }
+});
 test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 지추노', () => {
   const f = D.worlds[0].floors;
   eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');

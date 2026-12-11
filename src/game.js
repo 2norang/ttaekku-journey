@@ -30,6 +30,7 @@
   const infoEl = document.getElementById('info');
   const msgEl = document.getElementById('msg');
   const helpEl = document.getElementById('help');
+  const talkEl = document.getElementById('talk');
   const evoEl = document.getElementById('evo');
   const panelEl = document.getElementById('panel');
   const screenEl = document.getElementById('screen');
@@ -38,18 +39,20 @@
     const dpr = window.devicePixelRatio || 1;
     const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, innerHeight * dpr / H))); // 기기 픽셀 정수배
     K = dev / dpr;
+    const KF = K * W / 480;
     canvas.style.width = W * K + 'px';
     canvas.style.height = H * K + 'px';
     wrap.style.width = W * K + 'px';
     wrap.style.height = H * K + 'px';
-    infoEl.style.fontSize = (5 * K) + 'px';
-    msgEl.style.fontSize = (7 * K) + 'px';
+    talkEl.style.fontSize = (5 * KF) + 'px';
+    infoEl.style.fontSize = (5.6 * KF) + 'px';
+    msgEl.style.fontSize = (7 * KF) + 'px';
     msgEl.style.top = (H * K * 0.3) + 'px';
-    helpEl.style.fontSize = (3.2 * K) + 'px';
+    helpEl.style.fontSize = (3.2 * KF) + 'px';
     helpEl.style.bottom = (1 * K) + 'px';
-    evoEl.style.fontSize = (4.5 * K) + 'px';
-    panelEl.style.fontSize = (4 * K) + 'px';
-    screenEl.style.fontSize = (4.5 * K) + 'px';
+    evoEl.style.fontSize = (4.5 * KF) + 'px';
+    panelEl.style.fontSize = (4 * KF) + 'px';
+    screenEl.style.fontSize = (4.5 * KF) + 'px';
     infoEl._last = null;
   }
   addEventListener('resize', fit);
@@ -61,15 +64,27 @@
   const FLOOR = { x0: RX + T, y0: RY + T, x1: RX + RW - T, y1: RY + RH - T };
   const FCX = (FLOOR.x0 + FLOOR.x1) / 2, FCY = (FLOOR.y0 + FLOOR.y1) / 2;
   const DOOR_HALF = C.dungeon.door_width / 2;
-  // 인터페이스는 위쪽 얇은 띠 하나로 줄이고, 방은 남은 화면에 맞춰 확대해서 그린다(게임 속 좌표는 그대로)
-  const HUD_H = 18;
-  const VIEW = { z: Math.max(1, Math.floor(Math.min(W / RW, (H - HUD_H) / RH + 0.3))), cx: W / 2, cy: HUD_H + Math.round((H - HUD_H) / 2) };
+  // 클립 스튜디오 같은 작업 화면: 위 메뉴줄 · 왼쪽 도구 팔레트 · 오른쪽 내비게이터/레이어/강좌 · 아래 상태줄.
+  // 가운데 캔버스에 방을 정수배(2배)로 그리고, 방이 캔버스보다 크면 땍꾸를 따라 화면이 움직인다.
+  const UI = { top: 14, left: 26, right: 124, bottom: 12 };
+  const VP = { x: UI.left, y: UI.top, w: W - UI.left - UI.right, h: H - UI.top - UI.bottom };
+  const HUD_H = UI.top;
+  const VIEW = { z: Math.max(1, Math.floor(Math.min(VP.w / 240, VP.h / 150))), cx: VP.x + VP.w / 2, cy: VP.y + VP.h / 2 };
+  const cam = { x: RX + RW / 2, y: RY + RH / 2 };
+  function updateCamera() {
+    const vw = VP.w / VIEW.z, vh = VP.h / VIEW.z;
+    const fx = player ? player.x : RX + RW / 2, fy = player ? player.y - 8 : RY + RH / 2;
+    cam.x = RW <= vw ? RX + RW / 2 : Math.max(RX + vw / 2, Math.min(RX + RW - vw / 2, fx));
+    cam.y = RH <= vh ? RY + RH / 2 : Math.max(RY + vh / 2, Math.min(RY + RH - vh / 2, fy));
+  }
   function beginWorldView() {
     ctx.save();
+    ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
     ctx.imageSmoothingEnabled = false; // 확대할 때 도트가 번지지 않게(번지면 움직일 때 가장자리가 어른거림)
+    updateCamera();
     ctx.translate(Math.round(VIEW.cx), Math.round(VIEW.cy));
     ctx.scale(VIEW.z, VIEW.z);
-    ctx.translate(-(RX + RW / 2), -(RY + RH / 2));
+    ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   }
 
   // ---------- 스프라이트 (없으면 플레이스홀더) ----------
@@ -111,7 +126,28 @@
       o.start(t); o.stop(t + dur);
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
+  // 숨소리: 걸러 낸 잡음. 들이쉴 때는 점점 커지는 높은 "습", 내쉴 때는 확 퍼졌다 잦아드는 낮은 "후"
+  function breath(dur, f0, f1, vol, inhale) {
+    if (muted) return;
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime, n = Math.floor(audio.sampleRate * dur);
+      const buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      const src = audio.createBufferSource(); src.buffer = buf;
+      const f = audio.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
+      f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+      const g = audio.createGain(), v = vol * C.sound.volume;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(v, t + (inhale ? dur * 0.85 : 0.04));
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(audio.destination);
+      src.start(t); src.stop(t + dur);
+    } catch (e) { /* 소리는 없어도 된다 */ }
+  }
   const SFX = {
+    inhale: () => breath(0.24, 3200, 5600, 0.9, true),
+    exhale: () => breath(0.55, 1500, 380, 1.2, false),
     shoot: () => beep(880, 0.05, 'square', 0.25, 660),
     hit: () => beep(220, 0.06, 'square', 0.4, 160),
     strong: () => beep(520, 0.08, 'square', 0.5, 900),
@@ -403,6 +439,7 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
+    talk = null; renderTalk();
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
@@ -443,10 +480,12 @@
 
   function startFloor(i) {
     run.floorIndex = i;
-    const fseed = (run.seed + (i + 1) * 7919) >>> 0;
-    const map = Core.DungeonGenerator.generate(fseed, C.dungeon);
+    const th = WORLD.floors[i];
+    // 정해진 지도가 있으면 그대로(적 배치도 매번 같게), 없으면 무작위 생성
+    const fseed = th.layout ? (1000 + (i + 1) * 7919) >>> 0 : (run.seed + (i + 1) * 7919) >>> 0;
+    const map = th.layout ? Core.DungeonGenerator.fromLayout(th.layout, fseed) : Core.DungeonGenerator.generate(fseed, C.dungeon);
     floor = {
-      index: i, seed: fseed, theme: WORLD.floors[i], map,
+      index: i, seed: fseed, theme: th, map, lectureIdx: 0,
       state: map.rooms.map(r => ({
         visited: false, known: false,
         cleared: !(r.type === 'normal' || r.type === 'boss'),
@@ -456,6 +495,30 @@
       }))
     };
     enterRoom(map.start, null);
+    lectureT = 3;
+    if (th.story) startTalk(th.story.intro);
+  }
+
+  // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
+  let talk = null, lectureT = 0;
+  function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
+  function renderTalk() {
+    if (!talk) { talkEl.style.display = 'none'; return; }
+    const [who, text] = talk.lines[talk.i];
+    talkEl.className = who === '채팅' ? 'chat' : '';
+    talkEl.innerHTML = `<div class="who">${who}</div><div class="say">${text}</div><div class="next">Enter 다음 · Esc 건너뛰기 ${talk.i + 1}/${talk.lines.length}</div>`;
+    talkEl.style.display = 'block';
+  }
+  function updateTalk() {
+    const k = menuKeys();
+    if (k.back) talk = null;
+    else if (k.ok) { talk.i++; if (talk.i >= talk.lines.length) talk = null; }
+    else return;
+    renderTalk();
+  }
+  function lectureText() {
+    const L = floor && floor.theme.lecture;
+    return L ? L[floor.lectureIdx % L.length] : '';
   }
 
   // ---------- 방 ----------
@@ -485,7 +548,8 @@
     }
     lobs.length = 0;
     splashes.length = 0;
-    player.swing = null; player.dashT = 0;
+    player.swing = null; player.dashT = 0; player.inhaleT = 0;
+    clouds.length = 0;
     // 들어온 문 반대편 안쪽에 선다
     const inset = 14;
     if (fromDir === 'up') { player.x = FCX; player.y = FLOOR.y1 - inset; }
@@ -501,16 +565,18 @@
     if (!roomState.spawned) {
       roomState.spawned = true;
       if (room.type === 'normal') {
+        const wave = room.wave != null && floor.theme.waves ? floor.theme.waves[room.wave] : null;
         const [a, b] = C.dungeon.enemies_per_room;
-        const n = Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra + DIFF.extra_enemies;
+        const n = wave ? wave.length + DIFF.extra_enemies : Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra + DIFF.extra_enemies;
         const B = C.bug_chip, bugChance = gimmick() === 'bug_chip' ? B.chance + B.per_floor * floor.index : 0;
         for (let i = 0; i < n; i++) {
           const pool = floor.theme.enemies;
-          const e = spawnEnemy(pool[Math.floor(rng() * pool.length)], null, rng);
+          const e = spawnEnemy(wave && i < wave.length ? wave[i] : pool[Math.floor(rng() * pool.length)], null, rng);
           if (rng() < bugChance) { e.bug = true; e.hp = e.maxHp = e.hp * B.hp_mult; }
         }
       } else if (room.type === 'boss') {
         spawnBoss(BOSS[floor.theme.boss]);
+        if (floor.theme.story) startTalk(floor.theme.story.boss);
       } else if (room.type === 'treasure') {
         roomState.pedestal = { item: drawItem() };
       } else if (room.type === 'shop' && !DIFF.no_shop) {
@@ -582,6 +648,7 @@
       player.hp = Math.min(maxHp(), player.hp + care.amount);
       floatText(player.x, player.y - 40, '배려 +' + care.amount, '#86efac');
     }
+    if (room.type === 'normal' && floor.theme.lecture) { floor.lectureIdx++; lectureT = 3; } // 방을 깰 때마다 강좌 한 줄
     if (room.type === 'boss' && !roomState.bossDone) {
       roomState.bossDone = true;
       if (run.deadline != null) addDeadline(C.deadline.boss_hours, '스테이지 완료');
@@ -779,6 +846,53 @@
     }
     beep(sw.hits.length ? 330 : 520, 0.07, 'sawtooth', 0.35, sw.hits.length ? 200 : 300);
     tryBreakSecretWall(dir, sw.reach);
+  }
+
+  // 땍꾸 근접: "습" 들이쉬고 "후" 내쉬면 연기가 퍼진다. 처음에 밀어내고, 머무는 동안 조금씩 피해, 적 탄은 흩어진다
+  const clouds = [];
+  function exhaleSmoke(dir) {
+    const S = C.smoke, M = C.melee;
+    SFX.exhale(); floatText(player.x, player.y - 30, '후~', '#f5f5f4');
+    const cx = player.x + dir.x * S.offset, cy = player.y - 4 + dir.y * S.offset;
+    const dmg = baseDamage() * M.damage_mult * run.mods.melee;
+    clouds.push({ x: cx, y: cy, vx: dir.x * S.drift, vy: dir.y * S.drift, t: S.life, r: S.radius * 0.5, tick: S.tick, dmg: dmg * S.tick_mult, seed: Math.random() * 6 });
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0 || e.hidden) continue;
+      if (Math.hypot(e.x - cx, e.y - cy) > S.radius + enemyRadius(e)) continue;
+      const dx = e.x - player.x, dy = e.y - player.y, n = Math.hypot(dx, dy) || 1;
+      damageEnemy(e, dmg * S.burst_mult, player.form.attribute, dx / n * S.knockback, dy / n * S.knockback);
+    }
+    for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - cx, b.y - cy) < S.radius) b.active = false;
+    tryBreakSecretWall(dir, S.offset + S.radius);
+  }
+  function updateClouds(dt) {
+    const S = C.smoke;
+    for (let i = clouds.length - 1; i >= 0; i--) {
+      const c = clouds[i];
+      c.t -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.96; c.vy *= 0.96;
+      c.r = Math.min(S.radius, c.r + S.radius * 3 * dt);
+      c.tick -= dt;
+      if (c.tick <= 0) {
+        c.tick += S.tick;
+        for (const e of enemies) {
+          if (e.dead || e.spawnT > 0 || e.hidden) continue;
+          if (Math.hypot(e.x - c.x, e.y - c.y) <= c.r + enemyRadius(e)) damageEnemy(e, c.dmg, player.form.attribute, 0, 0);
+        }
+      }
+      if (c.t <= 0) clouds.splice(i, 1);
+    }
+  }
+  function drawClouds() {
+    for (const c of clouds) {
+      const a = Math.min(1, c.t / 0.6) * 0.7;
+      for (let k = 0; k < 7; k++) {
+        const ang = c.seed + k * 0.9 + time * 0.6, rr = k ? c.r * 0.55 : 0;
+        const x = Math.round(c.x + Math.cos(ang) * rr), y = Math.round(c.y + Math.sin(ang) * rr * 0.6);
+        const sz = Math.round(c.r * (k ? 0.5 : 0.65));
+        ctx.fillStyle = k % 2 ? `rgba(206,206,214,${a})` : `rgba(240,240,244,${a})`;
+        ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   }
 
   // 금 간 벽: 비밀 방 쪽 벽을 근접 공격으로 치면 문이 열린다
@@ -988,7 +1102,11 @@
     if (held('lob') && p.lobCd <= 0) fireLob(p.aim);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
-    if (held('melee') && p.meleeCd <= 0) { meleeSwing(p.aim); p.meleeCd = C.melee.cooldown; }
+    if (held('melee') && p.meleeCd <= 0 && !(p.inhaleT > 0)) {
+      p.inhaleT = C.smoke.inhale; p.inhaleDir = { x: p.aim.x, y: p.aim.y }; p.meleeCd = C.smoke.cooldown;
+      SFX.inhale(); floatText(p.x, p.y - 30, '습...', '#e5e7eb');
+    }
+    if (p.inhaleT > 0) { p.inhaleT -= dt; if (p.inhaleT <= 0) exhaleSmoke(p.inhaleDir); }
 
     if (run.cartT > 0) { run.cartT -= dt; if (run.cartT <= 0) { run.cartForm = null; showMsg('카트리지가 다 닳았습니다', 1); } }
     if (pressed('use_item') && run.cartridge && run.cartT <= 0) {
@@ -2043,7 +2161,7 @@
     }
   }
 
-  const BOSS_PANEL = { x: Math.round((W - 240) / 2), y: H - 27, w: 240, h: 17 }; // 맨 아래 조작 안내 줄 위
+  const BOSS_PANEL = { x: Math.round(VP.x + (VP.w - 240) / 2), y: VP.y + VP.h - 20, w: 240, h: 17 }; // 캔버스 아래쪽
   function drawBossBar() {
     const b = enemies.find(e => e.isBoss);
     if (!b || b.spawnT > 0) return;
@@ -2076,43 +2194,88 @@
     pixelText(key, x + 2, y + 2, HUDC.ink, 1);
   }
 
+  // 클립 스튜디오풍 색
+  const CSP = { bg: '#2b2b2b', panel: '#383838', row: '#414141', head: '#202020', line: '#141414', sel: '#3b6fb6', icon: '#e5e5e5', dim: '#7a7a7a' };
+  function cspBox(x, y, w, h) {
+    ctx.fillStyle = CSP.panel; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = CSP.head; ctx.fillRect(x, y, w, 10);
+    ctx.fillStyle = CSP.line; ctx.fillRect(x, y + 10, w, 1); ctx.strokeStyle = CSP.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  }
+  function drawToolIcon(kind, x, y, c) {
+    ctx.fillStyle = c;
+    const r = (a, b, w, h) => ctx.fillRect(x + a, y + b, w, h);
+    if (kind === 'smoke') { r(1, 5, 9, 3); r(2, 3, 3, 3); r(5, 2, 3, 4); r(8, 4, 2, 2); }
+    else if (kind === 'pen') { for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 1); r(0, 9, 1, 1); r(7, 0, 3, 2); }
+    else if (kind === 'bucket') { r(2, 3, 7, 6); r(3, 1, 5, 1); r(2, 1, 1, 2); r(8, 1, 1, 2); r(9, 5, 1, 3); }
+    else if (kind === 'hand') { r(2, 4, 7, 5); r(2, 1, 1, 3); r(4, 0, 1, 4); r(6, 0, 1, 4); r(8, 1, 1, 3); r(0, 5, 2, 1); }
+    else if (kind === 'star') { r(4, 0, 2, 10); r(0, 4, 10, 2); r(2, 2, 6, 6); }
+    else if (kind === 'bolt') { r(5, 0, 3, 2); r(4, 2, 3, 2); r(2, 4, 6, 2); r(4, 6, 2, 2); r(3, 8, 2, 2); }
+  }
+  function drawTool(x, y, t) {
+    const s = 20;
+    ctx.fillStyle = t.active ? CSP.sel : CSP.row; ctx.fillRect(x, y, s, s);
+    if (!t.ready) { ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(x, y, s, Math.round(s * Math.min(1, t.cd))); }
+    ctx.strokeStyle = t.ready && !t.active ? '#5b5b5b' : CSP.line; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+    drawToolIcon(t.icon, x + 5, y + 3, t.ready ? CSP.icon : CSP.dim);
+    pixelText(t.key, x + s - 2, y + s - 7, t.ready ? '#fde047' : CSP.dim, 1, 'right');
+  }
+
   function drawHud() {
     const p = player, mh = maxHp();
-    // 위쪽 띠
-    ctx.fillStyle = HUDC.bezel; ctx.fillRect(0, 0, W, HUD_H);
-    ctx.fillStyle = HUDC.bezel_hi; ctx.fillRect(0, 0, W, 1);
-    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(0, HUD_H, W, 1);
-    // 단계 숫자
-    ctx.fillStyle = ATTR[p.form.attribute].color; ctx.fillRect(2, 2, 14, 14);
-    pixelText(String(p.form.stage), 9, 5, '#ffffff', 2, 'center');
-    // HP 칸
-    for (let i = 0; i < Math.ceil(mh); i++) {
-      const x = 54 + i * 9, y = 3;
-      const cap = Math.min(1, mh - i), fill = Math.max(0, Math.min(cap, p.hp - i));
-      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, Math.round(7 * cap), 5);
-      ctx.fillStyle = '#f87171'; ctx.fillRect(x + 2, y + 2, Math.max(0, Math.round((7 * cap - 3) * (fill / cap || 0))), 2);
-    }
-    // 유대 게이지
-    const syncRatio = p.tempT > 0 ? p.tempT / C.bond.temp_duration : p.bond / C.bond.max;
-    const full = p.bond >= C.bond.max && p.tempT <= 0;
-    drawSegments(54, 11, 10, Math.round(syncRatio * 10), 5, 3, 1, full && Math.floor(time * 6) % 2 ? HUDC.accent : '#f9a8d4', HUDC.bezel_lo);
-    // 오른쪽: 비트 · 열쇠 · 기술 칸
-    pixelText(`BIT ${run.bits} KEY ${run.keys}`, W - 70, 7, HUDC.accent, 1, 'right');
+    // 캔버스 바깥 작업 화면
+    ctx.fillStyle = CSP.bg;
+    ctx.fillRect(0, 0, W, UI.top); ctx.fillRect(0, H - UI.bottom, W, UI.bottom);
+    ctx.fillRect(0, 0, UI.left, H); ctx.fillRect(W - UI.right, 0, UI.right, H);
+    ctx.fillStyle = CSP.line;
+    ctx.fillRect(0, UI.top - 1, W, 1); ctx.fillRect(0, H - UI.bottom, W, 1);
+    ctx.fillRect(UI.left - 1, UI.top, 1, VP.h); ctx.fillRect(W - UI.right, UI.top, 1, VP.h);
+    // 왼쪽 도구 팔레트
     const mvS = C.move_skills[p.form.move_skill];
-    const slots = [
-      { key: 'SPC', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 || p.flyT > 0 },
-      { key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
-      { key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
-      { key: 'Q', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
+    const full = p.bond >= C.bond.max && p.tempT <= 0;
+    const tools = [
+      { icon: 'smoke', key: 'SH', ready: p.meleeCd <= 0, cd: p.meleeCd / C.smoke.cooldown, active: p.inhaleT > 0 },
+      { icon: 'pen', key: '', ready: true, cd: 0, active: false },
+      { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
+      { icon: 'hand', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 || p.flyT > 0 },
+      { icon: 'star', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
+      { icon: 'bolt', key: 'Q', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
-    slots.forEach((sl, i) => drawSkillSlot(W - 64 + i * 16, 2, sl.key, sl.ready, sl.cd, sl.active, 14));
-    // 작은 지도: 오른쪽 위 구석에 반투명으로
-    const g = floor.map, cw = 5, ch = 3, gap = 1;
-    const mw = g.grid_w * (cw + gap) + 3, mhh = g.grid_h * (ch + gap) + 9;
-    const mx = W - mw - 2, my = HUD_H + 3;
-    ctx.fillStyle = 'rgba(10,12,18,0.55)'; ctx.fillRect(mx, my, mw, mhh);
-    drawMap(mx + 2, my + 7, cw, ch, gap, true);
-    pixelText(`${floor.index + 1}F`, mx + 2, my + 1, HUDC.accent, 1);
+    tools.forEach((t, i) => drawTool(3, UI.top + 4 + i * 23, t));
+    // 오른쪽: 내비게이터(지도)
+    const rx = W - UI.right + 3, rw = UI.right - 6;
+    cspBox(rx, UI.top + 3, rw, 70);
+    const g = floor.map, cell = Math.min(14, Math.floor((rw - 6) / g.grid_w), Math.floor(56 / g.grid_h / 0.65));
+    const cw = cell - 2, ch = Math.max(2, Math.round(cell * 0.65) - 2);
+    const mw = g.grid_w * (cw + 2), mhh = g.grid_h * (ch + 2);
+    ctx.fillStyle = '#262626'; ctx.fillRect(rx + 2, UI.top + 15, rw - 4, 56);
+    drawMap(rx + Math.round((rw - mw) / 2) + 1, UI.top + 15 + Math.max(0, Math.round((56 - mhh) / 2)), cw, ch, 2, true);
+    // 레이어 패널: 땍꾸 · 몰입 · 재료 · 아이템
+    const ly = UI.top + 77;
+    cspBox(rx, ly, rw, 70);
+    for (let i = 0; i < 4; i++) {
+      const y = ly + 11 + i * 14.5 | 0;
+      ctx.fillStyle = i === 0 ? CSP.sel : CSP.row; ctx.fillRect(rx + 1, y, rw - 2, 14);
+      ctx.fillStyle = CSP.line; ctx.fillRect(rx + 1, y + 14, rw - 2, 1);
+      ctx.fillStyle = CSP.icon; ctx.fillRect(rx + 3, y + 6, 3, 2); ctx.fillRect(rx + 4, y + 5, 1, 4); // 눈 아이콘
+      ctx.fillStyle = '#f5f5f5'; ctx.fillRect(rx + 9, y + 2, 11, 11); // 썸네일
+    }
+    const ava = sprite(PARTNER.avatar);
+    if (ava) ctx.drawImage(ava, 0, 0, 32, 32, rx + 9, ly + 13, 11, 11);
+    for (let i = 0; i < Math.ceil(mh); i++) { // HP 칸
+      const x = rx + 23 + i * 8, y = ly + 19;
+      const cap = Math.min(1, mh - i), fill = Math.max(0, Math.min(cap, p.hp - i));
+      ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, Math.round(6 * cap), 4);
+      ctx.fillStyle = '#f87171'; ctx.fillRect(x + 2, y + 2, Math.max(0, Math.round((6 * cap - 3) * (fill / cap || 0))), 1);
+    }
+    const syncRatio = p.tempT > 0 ? p.tempT / C.bond.temp_duration : p.bond / C.bond.max;
+    ctx.fillStyle = '#f9a8d4'; ctx.fillRect(rx + 11, ly + 34, 7, 7);
+    drawSegments(rx + 23, ly + 34, 10, Math.round(syncRatio * 10), 7, 3, 1, full && Math.floor(time * 6) % 2 ? '#fde047' : '#f9a8d4', '#262626');
+    ctx.fillStyle = '#facc15'; ctx.fillRect(rx + 12, ly + 48, 5, 5);
+    ctx.fillStyle = '#a78bfa'; ctx.fillRect(rx + 12, ly + 62, 5, 5);
+    // 강좌 패널
+    const ty = ly + 74;
+    cspBox(rx, ty, rw, H - UI.bottom - ty - 3);
+    if (lectureT > 0 && Math.floor(lectureT * 4) % 2) { ctx.fillStyle = CSP.sel; ctx.fillRect(rx + 1, ty + 1, rw - 2, 9); }
     drawBossBar();
   }
 
@@ -2152,15 +2315,24 @@
       : p.flyT > 0 ? '날기 중'
       : p.bond >= C.bond.max ? 'Q 가능' : f.name;
     const boss = enemies.find(e => e.isBoss && e.spawnT <= 0);
+    const rx = W - UI.right + 3, rw = UI.right - 6, ly = UI.top + 77, ty = ly + 74;
     const rows = [
-      { l: 19, t: 1.5, s: `<b>${PARTNER.child}</b>`, c: 'small' },
-      { l: 19, t: 10, s: state, c: 'tiny' },
-      { l: 120, t: 1.5, s: stageTitle(), c: 'small' },
-      { l: 120, t: 10, s: [deadlineText(), slotText().replace(/^ · /, '')].filter(Boolean).join(' · ') || `아이템 ${run.items.length} · Tab 자세히`, c: 'tiny' },
+      { l: 4, t: 2.5, s: '파일　편집　페이지 관리　레이어　선택 범위　필터　창　도움말', c: 'tiny menu' },
+      { l: 236, t: 2.5, s: `<b>${stageTitle()}.clip</b> <span class="ttl">(${VIEW.z * 100}%)</span>`, c: 'tiny' },
+      { r: 4, t: 2.5, s: deadlineText() || '', c: 'tiny' },
+      { l: 4, t: H - UI.bottom + 2.5, s: `${VIEW.z * 100}%`, c: 'tiny ttl' },
+      { l: rx + 3, t: UI.top + 4, s: '내비게이터', c: 'tiny ttl' },
+      { l: rx + 3, t: ly + 1, s: '레이어', c: 'tiny ttl' },
+      { l: rx + 23, t: ly + 11.5, s: `<b>${PARTNER.child}</b> <span class="ttl">${state}</span>`, c: 'tiny' },
+      { l: rx + 23, t: ly + 26, s: '몰입', c: 'tiny ttl' },
+      { l: rx + 23, t: ly + 41, s: `BIT ${run.bits} · KEY ${run.keys}`, c: 'tiny' },
+      { l: rx + 23, t: ly + 55.5, s: `아이템 ${run.items.length}${slotText()}`, c: 'tiny' },
+      { l: rx + 3, t: ty + 1, s: `땍꾸 강좌 · ${floor.theme.name}`, c: 'tiny ttl' },
+      { l: rx + 4, t: ty + 13, w: rw - 8, s: lectureText(), c: 'small wrap lec' },
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
     const html = rows.filter(r => r.s).map(r =>
-      `<div class="row ${r.c || ''}" style="left:${r.l * K}px;top:${r.t * K}px">${r.s}</div>`).join('');
+      `<div class="row ${r.c || ''}" style="${r.r != null ? `right:${r.r * K}px` : `left:${r.l * K}px`};top:${r.t * K}px${r.w ? `;width:${r.w * K}px` : ''}">${r.s}</div>`).join('');
     if (html !== infoEl._last) { infoEl.innerHTML = html; infoEl._last = html; }
   }
 
@@ -2168,7 +2340,7 @@
   function skillLines(f) {
     const next = PARTNER_OF[f.id] ? Core.Evolution.nextForm(PARTNER_OF[f.id], player && player.route || 'normal', f.id) : null;
     return `원거리 (방향키) <b>${f.attacks.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
-      근접 (Shift) <b>${f.attacks.melee}</b> <span class="dim">앞쪽 부채꼴</span><br>
+      근접 (Shift) <b>${f.attacks.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
       간접 (F) <b>${f.attacks.lob}</b> <span class="dim">곡사 · 범위 · 숨은 적을 끌어냄</span><br>
       이동 (Space) <b>${C.move_skills[f.move_skill].label}</b><br>
       궁극기 (E) <b>${C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +
@@ -2463,9 +2635,9 @@
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
     drawBg('hub', 0.35);
-    drawBody(Math.round(focusX), 236, 96, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
+    drawBody(Math.round(focusX), H - 34, 128, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
     D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
-      drawBody(Math.round(focusX) - 60 + i * 18, 236, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
+      drawBody(Math.round(focusX) - 80 + i * 18, H - 34, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
     });
     return;
     ctx.fillStyle = '#16324f'; ctx.fillRect(0, 0, W, H);
@@ -2525,8 +2697,8 @@
     panelEl.style.display = 'none';
     if (mode === 'title') {
       drawBg('title');
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 176, W, H - 176);
-      drawBody(70, 262 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 96, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, Math.round(H * 0.65), W, H - Math.round(H * 0.65));
+      drawBody(100, H - 6 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 128, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       screenShow('title', `<div class="logo">땍꾸의 여정</div><div class="dim">웹툰 작가 땍꾸의 마감 로그라이트</div>
         <div class="foot blink">Enter 또는 Space</div>`);
       if (menuKeys().ok) goHub();
@@ -2545,8 +2717,8 @@
       drawBg('title', 0.55);
       if (result && (result.how === 'dead' || result.late)) {
         const mug = sprite(UI_IMG.mug);
-        if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(22, 46, 124, 116); ctx.drawImage(mug, 24, 48); }
-      } else drawBody(84, 200, 96, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+        if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(30, 60, 124, 116); ctx.drawImage(mug, 32, 62); }
+      } else drawBody(110, H - 60, 128, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
       if (menuKeys().ok) goHub();
     }
   }
@@ -2564,14 +2736,16 @@
     if (pressed('debug_bond') && player.tempT <= 0) player.bond = C.bond.max;
     if (pressed('debug_codes')) { run.debugCodes = true; showMsg('(테스트) 이번 런만 소스 코드 해금', 1); }
     if (pressed('debug_clear') && !evoMenu) for (const e of enemies) if (!e.dead) killEnemy(e);
-    if (pressed('pause') && !player.dead && !evoMenu && !choiceMenu) {
+    if (pressed('pause') && !player.dead && !evoMenu && !choiceMenu && !talk) {
       paused = !paused;
       if (paused) SFX.uiSelect(); else SFX.uiBack();
       showMsg(paused ? `일시정지<br><span style="font-size:0.6em">시드 ${run.seed}</span>` : '', paused ? 9999 : 0);
     }
 
     const mapOpen = held('map') && !evoMenu && !choiceMenu;
-    if (evoMenu) {
+    if (talk) {
+      updateTalk();
+    } else if (evoMenu) {
       updateEvoMenu();
     } else if (choiceMenu) {
       updateChoiceMenu();
@@ -2585,6 +2759,8 @@
       updateEnemies(dt);
       updateBullets(dt);
       updateLobs(dt);
+      updateClouds(dt);
+      if (lectureT > 0) lectureT -= dt;
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }
@@ -2592,8 +2768,8 @@
       for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t -= dt; if (splashes[i].t <= 0) splashes.splice(i, 1); }
       if (msgT > 0 && msgT < 9000) { msgT -= dt; if (msgT <= 0) msgEl.textContent = ''; }
       if (flashT > 0) flashT -= dt;
-      if (fadeT > 0) fadeT -= dt;
     }
+    if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
 
     ctx.fillStyle = '#121218'; ctx.fillRect(0, 0, W, H);
     beginWorldView();
@@ -2602,6 +2778,7 @@
     drawHoles();
     drawWorld();
     drawLobs();
+    drawClouds();
     drawStorm();
     ctx.restore();
     drawHud();

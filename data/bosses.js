@@ -509,7 +509,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "blank_terror", "name": "정구리", "world": 0, "role": "mid",
-    "hp": 36, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 20,
+    "hp": 36, "size": 40, "speed": 26, "contact_damage": 1, "capacity": 20,
     "code_family": "noise", "sprite": "assets/sprites/blank_terror.png", "color": "#f1f5f9",
     "phases": [
       {
@@ -532,7 +532,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "tangle_lump", "name": "리곰", "world": 0, "role": "mid",
-    "hp": 44, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 28,
+    "hp": 44, "size": 40, "speed": 30, "contact_damage": 1, "capacity": 28,
     "code_family": "damaged", "sprite": "assets/sprites/tangle_lump.png", "color": "#6b7280",
     "phases": [
       {
@@ -555,7 +555,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "shaky_hand", "name": "민용기", "world": 0, "role": "mid",
-    "hp": 52, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 36,
+    "hp": 52, "size": 40, "speed": 28, "contact_damage": 1, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/shaky_hand.png", "color": "#1f2937",
     "phases": [
       {
@@ -578,7 +578,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "layer_knot", "name": "롤루랄라", "world": 0, "role": "mid",
-    "hp": 60, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 44,
+    "hp": 60, "size": 40, "speed": 26, "contact_damage": 1, "capacity": 44,
     "code_family": "noise", "sprite": "assets/sprites/layer_knot.png", "color": "#a78bfa",
     "phases": [
       {
@@ -601,7 +601,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "deadline_demon", "name": "지추노", "world": 0, "role": "world",
-    "hp": 110, "size": 64, "speed": 24, "contact_damage": 1, "capacity": 80,
+    "hp": 110, "size": 56, "speed": 24, "contact_damage": 1, "capacity": 80,
     "code_family": "noise", "sprite": "assets/sprites/deadline_demon.png", "color": "#dc2626",
     "phases": [
       {

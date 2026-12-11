@@ -1,7 +1,7 @@
 """땍꾸 8방향 도트 시트 (32×32 × 5칸: 앞 · 앞옆 · 옆 · 뒤옆 · 뒤). 왼쪽 3방향은 게임이 좌우 반전한다.
 
-참고한 특징: 여우 귀 머리띠, 짧은 까까머리, 검은 사각 안경, 볼터치, 콧수염,
-회색 후드티 위 갈색 퀼팅 조끼, 분홍 · 갈색 무늬 바지.
+참고한 특징: 통통한 중년 남성, 머리띠 없는 반삭, 검은 사각 안경, 콧수염,
+검은 후드티 위 열린 빨강 퀼팅 조끼, 짧은 다리.
 실행: python tools/make_ttaekku.py → assets/sprites/ttaekku.png, assets/sprites/ttaekku_preview.png
 """
 from PIL import Image
@@ -10,7 +10,7 @@ import os
 S = 32
 PAL = {
     'ear': (236, 112, 48), 'ear_d': (190, 78, 34), 'ear_in': (250, 224, 180),
-    'hair': (52, 50, 54), 'hair_l': (78, 76, 82),
+    'hair': (52, 50, 54), 'hair_l': (78, 76, 82), 'buzz': (84, 80, 86), 'buzz_l': (118, 112, 118),
     'skin': (236, 184, 150), 'skin_d': (206, 150, 118), 'blush': (232, 138, 130),
     'glass': (24, 20, 22), 'lens': (214, 228, 236), 'eye': (40, 30, 30),
     'stache': (92, 64, 50),
@@ -73,154 +73,135 @@ class Canvas:
 
 
 # 보는 방향: 0 앞, 1 앞옆, 2 옆, 3 뒤옆, 4 뒤 (모두 오른쪽을 본다)
-FACE_DX = [0, 2, 4, 2, 0]     # 얼굴 부품이 오른쪽으로 밀리는 정도
-BODY_W = [7, 6.5, 5, 6.5, 7]  # 몸통 반폭
+FACE_DX = [0, 2, 3.5, 2, 0]   # 얼굴 부품이 오른쪽으로 밀리는 정도
+BODY_W = [9, 8.5, 7.5, 8.5, 9]  # 배 반폭
 
 
-def ear(cv, base_x, tip_dx, front, k):
-    """여우 귀 하나. base_x: 귀 밑 가운데, front: 안쪽 색이 보이는지."""
-    bx, by = base_x, 6
-    tip = (bx + tip_dx, 0.5)
-    cv.tri([(bx - 3.2, by), (bx + 3.2, by), tip], 'ear')
-    cv.tri([(bx + 0.8, by), (bx + 3.2, by), tip], 'ear_d')
-    if front:
-        cv.tri([(bx - 1.6, by), (bx + 1.4, by), (tip[0] - 0.2 * tip_dx, 2.6)], 'ear_in')
+def paint_if(cv, x, y, want, c):
+    x, y = int(x), int(y)
+    if 0 <= x < S and 0 <= y < S and cv.px[x, y][:3] == PAL[want]:
+        cv.put(x, y, c)
 
 
 def draw(k):
     cv = Canvas()
     fdx = FACE_DX[k]
     back = k >= 3
-    hx, hy = 16 + (0.5 if k == 2 else 0), 10.5  # 머리 가운데
+    shade = -1 if k < 2 else 1
+    hx, hy = 16 + (0.5 if k == 2 else 0), 9.5
     bw = BODY_W[k]
+    bcx = 16 + (1.5 if k == 2 else 0.5 if k == 1 else -0.5 if k == 3 else 0)
 
-    # --- 다리 · 신발 ---
-    if k in (0, 4):
-        for lx in (12.5, 17.5):
-            cv.rect(lx - 2, 25, lx + 1, 28, 'pants')
-            cv.rect(lx - 2, 29, lx + 1, 30, 'shoe')
-    elif k == 2:
-        cv.rect(13, 25, 17, 28, 'pants'); cv.rect(13, 29, 19, 30, 'shoe')
-        cv.rect(15, 26, 15, 28, 'pants_b')
-    else:
-        cv.rect(11, 25, 14, 28, 'pants'); cv.rect(17, 25, 20, 28, 'pants')
-        cv.rect(11, 29, 14, 30, 'shoe'); cv.rect(17, 29, 21 if k == 1 else 20, 30, 'shoe')
-    # 바지 무늬
-    for (x, y, c) in [(12, 25, 'pants_a'), (18, 26, 'pants_b'), (13, 27, 'pants_b'), (19, 28, 'pants_a'), (16, 25, 'pants_a'), (14, 28, 'pants_a')]:
-        if cv.px[x, y][3]:
-            cv.put(x, y, c)
-
-    # --- 팔(후드 소매) : 몸 뒤쪽 팔 먼저 ---
+    # --- 짧은 다리 · 신발 ---
     if k == 2:
-        cv.rect(12, 17, 14, 23, 'hood_d')
-    # --- 몸통: 후드티 + 조끼 ---
-    cv.ellipse(16, 21, bw + 0.5, 5.2, 'hood', 'hood_d', -1 if k < 2 else 1)
-    cv.rect(16 - bw, 18, 16 + bw - 1, 25, 'hood')
-    if not back:
-        vx0, vx1 = (16 - bw + 2, 16 + bw - 3) if k == 0 else (16 - bw + 1, 16 + bw - 2)
-        cv.rect(vx0, 17, vx1, 25, 'vest')
-        cv.rect(vx1, 18, vx1, 25, 'vest_d')
-        # 퀼팅 점무늬
-        for y in range(18, 26, 2):
-            for x in range(int(vx0) + (y // 2) % 2, int(vx1), 2):
-                cv.put(x, y, 'vest_dot')
-        if k == 0:
-            cv.rect(16, 17, 16, 25, 'zip')
-            cv.rect(15, 17, 17, 17, 'hood')   # 후드 끈 자리
-        elif k == 1:
-            cv.rect(18, 17, 18, 25, 'zip')
+        cv.rect(13, 27, 18, 28, 'pants'); cv.rect(15, 27, 15, 28, 'pants_b')
+        cv.rect(13, 29, 20, 30, 'shoe')
     else:
-        cv.rect(16 - bw + 2, 18, 16 + bw - 3, 25, 'vest')
-        for y in range(19, 26, 2):
-            for x in range(int(16 - bw + 2) + (y // 2) % 2, int(16 + bw - 3), 2):
-                cv.put(x, y, 'vest_dot')
-        cv.ellipse(16, 18, 4.5, 2.6, 'hood')   # 등에 늘어진 후드
-        cv.ellipse(16, 18.4, 3, 1.4, 'hood_d')
+        for lx in (11, 18):
+            cv.rect(lx, 27, lx + 3, 28, 'pants')
+            cv.rect(lx, 29, lx + 3 + (1 if k == 1 and lx == 18 else 0), 30, 'shoe')
 
-    # --- 팔 · 손 ---
+    # --- 뒤쪽 팔(옆모습) ---
+    if k == 2:
+        cv.rect(11, 18, 13, 24, 'hood_d')
+
+    # --- 몸: 둥근 배 + 어깨 ---
+    cv.ellipse(bcx, 21.5, bw, 6.6, 'hood', 'hood_d', shade)
+    cv.rect(bcx - bw + 3, 17, bcx + bw - 4, 18, 'hood')
+    if k == 2:  # 옆에서 보면 배가 앞으로 나온다
+        cv.ellipse(bcx + 2, 22.5, 6, 5.2, 'hood')
+
+    # --- 빨강 조끼(앞은 열려 검은 후드 배가 보임) ---
+    if not back:
+        cv.ellipse(bcx + (1.5 if k == 2 else 0), 21.6 if k == 2 else 21.3, bw - (0 if k == 2 else 1), 6.2, 'vest', 'vest_d', shade)
+        cv.rect(bcx - bw + 3, 17, bcx + bw - 4, 17, 'vest')
+        if k == 0:
+            cv.ellipse(16, 23.5, 2.4, 4.6, 'hood'); cv.rect(15, 17, 16, 19, 'hood')
+        elif k == 1:
+            cv.ellipse(bcx + 2.5, 23.5, 2.2, 4.6, 'hood'); cv.rect(bcx + 2, 17, bcx + 3, 19, 'hood')
+        else:
+            cv.ellipse(bcx + 6.5, 23, 1.6, 4.2, 'hood')
+    else:
+        cv.ellipse(bcx, 21.6, bw - 1.2, 6, 'vest', 'vest_d', shade)
+        cv.ellipse(bcx, 17.2, 4.6, 2.2, 'hood'); cv.ellipse(bcx, 17.6, 3, 1.2, 'hood_d')  # 등에 늘어진 후드
+    # 퀼팅: 가로줄
+    for y in (20, 24):
+        for x in range(S):
+            paint_if(cv, x, y, 'vest', 'vest_d')
+
+    # --- 팔 · 손 (배 옆에 짧게) ---
     if k in (0, 4):
-        for ax in (16 - bw - 1.5, 16 + bw + 0.5):
+        for ax in (bcx - bw - 1, bcx + bw - 1):
             cv.rect(ax, 18, ax + 1, 23, 'hood')
             cv.rect(ax, 24, ax + 1, 24, 'skin')
     elif k == 2:
-        cv.rect(16, 18, 18, 23, 'hood'); cv.rect(16, 18, 16, 23, 'hood_d')
-        cv.rect(16, 24, 18, 24, 'skin')
+        cv.rect(bcx - 2, 18, bcx, 23, 'hood'); cv.rect(bcx - 2, 18, bcx - 2, 23, 'hood_d')
+        cv.rect(bcx - 2, 24, bcx, 24, 'skin')
     else:
-        cv.rect(16 - bw - 1, 18, 16 - bw, 23, 'hood_d')
-        cv.rect(16 + bw - 0.5, 18, 16 + bw + 0.5, 23, 'hood')
-        cv.rect(16 + bw - 0.5, 24, 16 + bw + 0.5, 24, 'skin')
+        cv.rect(bcx - bw - 1, 18, bcx - bw, 23, 'hood_d')
+        cv.rect(bcx + bw - 1, 18, bcx + bw, 23, 'hood')
+        cv.rect(bcx + bw - 1, 24, bcx + bw, 24, 'skin')
 
-    # --- 귀(머리띠) : 뒤쪽 귀 먼저 ---
-    if k == 2:
-        ear(cv, 12, -1, False, k)
-    # --- 머리 ---
-    cv.ellipse(hx, hy, 7.2, 6.6, 'skin', 'skin_d', -1 if not back else 1)
-    if not back:
-        # 까까머리: 정수리 + 관자놀이까지
-        for y in range(3, 17):
-            for x in range(S):
-                dx, dy = (x + 0.5 - hx) / 7.2, (y + 0.5 - hy) / 6.6
-                if dx * dx + dy * dy > 1:
-                    continue
-                rel = x + 0.5 - (hx + fdx)          # 얼굴 가운데 기준
-                hairline = 8 if abs(rel) < 4 else 9.5   # 이마는 높게, 관자놀이는 낮게
-                behind = x + 0.5 < hx - 7.2 + fdx * 1.6  # 옆을 볼수록 뒤통수가 보임
-                if y + 0.5 < hairline or (behind and y < 15):
-                    cv.put(x, y, 'hair')
-        # 머리 결
-        pass  # 머리 결 점은 32px에서 지저분해 보여 뺐다
-    else:
-        cv.ellipse(hx, hy, 7.2, 6.6, 'hair', 'hair_l', 1)
-        if k == 3:   # 뒤옆: 오른쪽 귀 · 볼이 살짝
-            cv.rect(hx + 5, 10, hx + 6, 13, 'skin')
-        cv.rect(14, 16, 17, 16, 'skin_d')    # 목덜미
+    # --- 머리: 넓은 얼굴 + 볼살 ---
+    cv.ellipse(hx, hy, 7.4, 6.8, 'skin')
+    cv.ellipse(hx + fdx * 0.3, hy + 2.6, 7.8, 4.6, 'skin')
+    # 반삭: 머리 위를 얇게 덮는 짧은 머리
+    for y in range(S):
+        for x in range(S):
+            if not cv.px[x, y][3] or y > 15:
+                continue
+            dx, dy = (x + 0.5 - hx) / 7.4, (y + 0.5 - hy) / 6.8
+            if dx * dx + dy * dy > 1:
+                continue
+            if back:
+                if y < 13: cv.put(x, y, 'buzz')
+                continue
+            rel = x + 0.5 - (hx + fdx)
+            hairline = 6 if abs(rel) < 4.5 else 7.5
+            behind = x + 0.5 < hx - 7.4 + fdx * 1.7
+            if y + 0.5 < hairline or (behind and y < 13):
+                cv.put(x, y, 'buzz')
+    # 정수리 윤기 두 칸
+    cv.rect(hx - 3 + (fdx if not back else 0), 4, hx - 2 + (fdx if not back else 0), 4, 'buzz_l')
 
     # --- 얼굴 ---
     if not back:
         fx = hx + fdx
         if k == 0:
-            # 안경: 양쪽 렌즈
             for lx in (fx - 5, fx + 1):
-                cv.rect(lx, 9, lx + 4, 12, 'glass'); cv.rect(lx + 1, 10, lx + 3, 11, 'lens')
-                cv.rect(lx + 1, 11, lx + 3, 11, 'eye')          # 가늘게 뜬 눈
-            cv.rect(fx - 1, 10, fx, 10, 'glass')                   # 코받침
-            cv.put(fx - 6, 10, 'glass'); cv.put(fx + 5, 10, 'glass')
-            cv.rect(fx - 1, 13, fx, 13, 'skin_d')                  # 코
-            cv.put(fx - 6, 13, 'blush'); cv.put(fx + 5, 13, 'blush')
-            cv.rect(fx - 2, 14, fx + 1, 14, 'stache')             # 콧수염
-            cv.put(fx - 3, 15, 'stache'); cv.put(fx + 2, 15, 'stache')
-            cv.rect(fx - 1, 15, fx, 15, 'skin_d')                  # 입
+                cv.rect(lx, 8, lx + 4, 11, 'glass'); cv.rect(lx + 1, 9, lx + 3, 10, 'lens')
+                cv.put(lx + 2, 10, 'eye')
+            cv.rect(fx - 1, 9, fx, 9, 'glass')
+            cv.put(fx - 7, 10, 'skin_d'); cv.put(fx + 6, 10, 'skin_d')       # 귀
+            cv.rect(fx - 1, 12, fx, 12, 'skin_d')                             # 코
+            cv.put(fx - 5, 12, 'blush'); cv.put(fx + 4, 12, 'blush')
+            cv.rect(fx - 2, 13, fx + 1, 13, 'stache')                         # 콧수염
+            cv.rect(fx - 1, 14, fx, 14, 'eye')                                # 입
+            cv.rect(fx - 3, 16, fx + 2, 16, 'skin_d')                         # 이중턱
         elif k == 1:
-            cv.rect(fx - 4, 9, fx - 1, 12, 'glass'); cv.rect(fx - 3, 10, fx - 2, 11, 'lens'); cv.rect(fx - 3, 11, fx - 2, 11, 'eye')
-            cv.rect(fx + 1, 9, fx + 4, 12, 'glass'); cv.rect(fx + 2, 10, fx + 3, 11, 'lens'); cv.rect(fx + 2, 11, fx + 3, 11, 'eye')
-            cv.put(fx, 10, 'glass')
-            cv.rect(hx - 6, 10, fx - 5, 10, 'glass')              # 안경다리
-            cv.put(hx - 5, 11, 'skin_d'); cv.put(hx - 5, 12, 'skin_d')  # 귀
-            cv.rect(fx + 1, 13, fx + 1, 13, 'skin_d')
-            cv.put(fx - 4, 13, 'blush'); cv.put(fx + 5, 13, 'blush')
-            cv.rect(fx - 1, 14, fx + 2, 14, 'stache'); cv.put(fx + 3, 15, 'stache')
-            cv.rect(fx, 15, fx + 1, 15, 'skin_d')
-        else:  # 옆
-            cv.rect(fx - 1, 9, fx + 2, 12, 'glass'); cv.rect(fx, 10, fx + 1, 11, 'lens'); cv.rect(fx, 11, fx + 1, 11, 'eye')
-            cv.rect(hx - 4, 10, fx - 2, 10, 'glass')              # 안경다리
-            cv.rect(hx - 4, 11, hx - 3, 13, 'skin_d')            # 귀
-            cv.put(fx + 3, 12, 'skin'); cv.put(fx + 3, 13, 'skin_d')   # 코끝
-            cv.put(fx - 1, 13, 'blush')
-            cv.rect(fx + 1, 14, fx + 2, 14, 'stache'); cv.put(fx + 2, 15, 'skin_d')
-
-    # --- 머리띠 · 여우 귀 ---
-    if k == 0 or k == 4:
-        ear(cv, hx - 5, -1.5, k == 0, k); ear(cv, hx + 5, 1.5, k == 0, k)
-        for x in range(int(hx - 6), int(hx + 7)):
-            cv.put(x, 5 if abs(x + 0.5 - hx) < 4 else 6, 'ear_d')
-    elif k in (1, 3):
-        ear(cv, hx - 4 + (1 if k == 1 else -1), -1.5, k == 1, k); ear(cv, hx + 4 + (1 if k == 1 else -1), 1.2, k == 1, k)
-        for x in range(int(hx - 6), int(hx + 6)):
-            cv.put(x, 5 if abs(x + 0.5 - hx) < 4 else 6, 'ear_d')
+            cv.rect(fx - 4, 8, fx - 1, 11, 'glass'); cv.rect(fx - 3, 9, fx - 2, 10, 'lens'); cv.put(fx - 2, 10, 'eye')
+            cv.rect(fx + 1, 8, fx + 4, 11, 'glass'); cv.rect(fx + 2, 9, fx + 3, 10, 'lens'); cv.put(fx + 3, 10, 'eye')
+            cv.put(fx, 9, 'glass')
+            cv.rect(hx - 6, 9, fx - 5, 9, 'glass')
+            cv.rect(hx - 6, 10, hx - 6, 11, 'skin_d')                         # 귀
+            cv.put(fx + 1, 12, 'skin_d')
+            cv.put(fx - 4, 12, 'blush'); cv.put(fx + 5, 12, 'blush')
+            cv.rect(fx - 1, 13, fx + 2, 13, 'stache'); cv.rect(fx, 14, fx + 1, 14, 'eye')
+            cv.rect(fx - 3, 16, fx + 3, 16, 'skin_d')
+        else:
+            cv.rect(fx - 1, 8, fx + 2, 11, 'glass'); cv.rect(fx, 9, fx + 1, 10, 'lens'); cv.put(fx + 1, 10, 'eye')
+            cv.rect(hx - 4, 9, fx - 2, 9, 'glass')
+            cv.rect(hx - 4, 10, hx - 3, 12, 'skin_d')                         # 귀
+            cv.put(fx + 3, 11, 'skin'); cv.put(fx + 3, 12, 'skin_d')          # 코끝
+            cv.put(fx - 1, 12, 'blush')
+            cv.rect(fx + 1, 13, fx + 2, 13, 'stache'); cv.put(fx + 2, 14, 'eye')
+            cv.rect(fx - 2, 16, fx + 2, 16, 'skin_d')
     else:
-        ear(cv, hx + 1, 1.5, True, k)
-        for y in range(4, 8):
-            cv.put(hx + 1 - (y - 4) * 0.3, y + 1, 'ear_d')
+        if k == 3:
+            cv.rect(hx + 6, 10, hx + 6, 12, 'skin_d')
+        else:
+            cv.put(hx - 8, 10, 'skin_d'); cv.put(hx + 7, 10, 'skin_d')
+        cv.rect(hx - 3, 15, hx + 2, 15, 'skin_d')                             # 목살 주름
 
     cleanup(cv)
     cv.outline()

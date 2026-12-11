@@ -48,6 +48,15 @@ test('8방향 스냅: 8방향 모두 단위 벡터', () => {
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const v = snap8(Math.cos(a), Math.sin(a)); near(Math.hypot(v.x, v.y), 1); }
 });
 
+console.log('근접 판정');
+const { inArc } = Core;
+test('앞쪽 가까운 적은 맞음', () => eq(inArc(0, 0, 1, 0, 110, 30, 20, 5, 0), true));
+test('뒤쪽 적은 안 맞음', () => eq(inArc(0, 0, 1, 0, 110, 30, -20, 0, 0), false));
+test('부채꼴 밖 옆쪽은 안 맞음', () => eq(inArc(0, 0, 1, 0, 110, 30, 0, 20, 0), false));
+test('사거리 밖은 안 맞음', () => eq(inArc(0, 0, 1, 0, 110, 30, 40, 0, 0), false));
+test('적 반지름만큼 사거리 여유', () => eq(inArc(0, 0, 1, 0, 110, 30, 38, 0, 10), true));
+test('대각선 방향 베기', () => eq(inArc(0, 0, Math.SQRT1_2, Math.SQRT1_2, 110, 30, 15, 15, 0), true));
+
 console.log('진화');
 const p = D.partners[0];
 test('정규 루트: 지크 → 플레어백', () => eq(Evolution.nextForm(p, 'normal', 'zik'), 'flareback'));
@@ -63,6 +72,14 @@ test('형태 크기: 1·2단계 32, 3·4단계 48', () => D.monsters.forEach(m =
 test('적 3종 행동: charge · shooter · flyer', () => {
   const b = D.enemies.map(e => e.behavior).sort().join(',');
   eq(b, 'charge,flyer,shooter');
+});
+test('공격 방식 원거리·근접, 이동 기술 돌진·날기가 모두 쓰임', () => {
+  const a = new Set(D.monsters.map(m => m.attack_type)), mv = new Set(D.monsters.map(m => m.move_skill));
+  eq([...a].sort().join(','), 'melee,ranged'); eq([...mv].sort().join(','), 'dash,fly');
+});
+test('잘못된 공격 방식을 잡음', () => {
+  const bad = JSON.parse(JSON.stringify(D)); bad.monsters[0].attack_type = 'magic';
+  if (validateData(bad).length === 0) throw new Error('오류를 못 잡음');
 });
 test('형태 점검이 잘못된 데이터를 잡음', () => {
   const bad = JSON.parse(JSON.stringify(D));

@@ -36,6 +36,15 @@
     return { x: table[idx][0], y: table[idx][1] };
   }
 
+  // 점(px, py)이 중심(cx, cy)에서 dir 방향 부채꼴(반지름 reach + pad, 각도 arcDeg) 안에 있는지.
+  function inArc(cx, cy, dirX, dirY, arcDeg, reach, px, py, pad) {
+    const dx = px - cx, dy = py - cy, d = Math.hypot(dx, dy);
+    if (d > reach + (pad || 0)) return false;
+    if (d === 0) return true;
+    const cos = (dx * dirX + dy * dirY) / (d * (Math.hypot(dirX, dirY) || 1));
+    return cos >= Math.cos(arcDeg / 2 * Math.PI / 180);
+  }
+
   const Evolution = {
     // 루트의 형태 순서: 시작 형태 + route.forms
     chain(partner, routeName) {
@@ -71,6 +80,8 @@
       need(m.special && data.config.specials[m.special.name], `${m.id}: 모르는 special`);
       need(m.special && m.special.cooldown > 0, `${m.id}: special.cooldown 없음`);
       need(m.size === 32 || m.size === 48, `${m.id}: size는 32 또는 48`);
+      need(['ranged', 'melee'].includes(m.attack_type), `${m.id}: attack_type은 ranged 또는 melee`);
+      need(data.config.move_skills[m.move_skill], `${m.id}: 모르는 move_skill ${m.move_skill}`);
       need(typeof m.sprite === 'string', `${m.id}: sprite 없음`);
     });
 
@@ -103,7 +114,7 @@
     return errors;
   }
 
-  const Core = { DamageCalc, normalizeMove, snap8, Evolution, validateData };
+  const Core = { DamageCalc, normalizeMove, snap8, inArc, Evolution, validateData };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
 })(this);

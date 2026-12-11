@@ -27,6 +27,20 @@ GAME_DATA.config = {
     "exhaust_speed_mult": 0.8
   },
 
+  "move_skills": {
+    "dash": { "label": "돌진", "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 },
+    "fly":  { "label": "날기", "duration": 1.2, "speed_mult": 1.25, "cooldown": 2.5, "height": 12 }
+  },
+
+  "melee": {
+    "arc_deg": 110,
+    "reach_base": 30,
+    "damage_mult": 1.8,
+    "rate_mult": 0.8,
+    "swing_time": 0.12,
+    "knockback": 90
+  },
+
   "enemy": {
     "hit_radius_ratio": 0.3,
     "spawn_telegraph": 0.6,
@@ -86,7 +100,7 @@ GAME_DATA.config = {
     "special":     ["Space"],
     "temp_evolve": ["KeyQ"],
     "use_item":    ["KeyE"],
-    "dash":        ["ShiftLeft", "ShiftRight"],
+    "move_skill":  ["ShiftLeft", "ShiftRight"],
     "map":         ["Tab"],
     "pause":       ["Escape", "KeyP"],
     "restart":     ["KeyR"],
@@ -97,7 +111,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "special": 5, "temp_evolve": 4, "use_item": 2, "dash": 1, "map": 8, "pause": 9 }
+    "buttons": { "special": 5, "temp_evolve": 4, "use_item": 2, "move_skill": 1, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

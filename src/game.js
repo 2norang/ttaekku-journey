@@ -178,7 +178,9 @@
       baseForm: start, form: start, route: 'normal',
       maxHp: start.stats.hp * C.player.hp_per_cell, hp: start.stats.hp * C.player.hp_per_cell,
       invuln: 0, fireCd: 0, specialCd: 0, bond: 0,
-      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, facing: 1, dead: false
+      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, facing: 1, dead: false,
+      moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
+      swing: null // 근접 공격 { t, dir, reach, hits }
     };
     enemies = [];
     for (const b of bullets) b.active = false;
@@ -193,7 +195,42 @@
     return 1;
   }
 
+  function meleeReach() {
+    return C.melee.reach_base * player.form.stats.range / 100 + player.form.size * 0.25;
+  }
+
+  function meleeSwing(dir) {
+    const f = player.form, P = C.player, M = C.melee;
+    const dmg = P.base_damage * f.stats.attack / 100 * M.damage_mult * attackMult();
+    const sw = player.swing = { t: M.swing_time, dir: { x: dir.x, y: dir.y }, reach: meleeReach(), hits: [] };
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0) continue;
+      if (Core.inArc(player.x, player.y, dir.x, dir.y, M.arc_deg, sw.reach, e.x, e.y, enemyRadius(e))) {
+        damageEnemy(e, dmg, f.attribute, dir.x * M.knockback, dir.y * M.knockback);
+        sw.hits.push(e);
+      }
+    }
+    beep(sw.hits.length ? 330 : 520, 0.07, 'sawtooth', 0.35, sw.hits.length ? 200 : 300);
+  }
+
+  function useMoveSkill(mv) {
+    const p = player, kind = p.form.move_skill, S = C.move_skills[kind];
+    if (p.moveCd > 0 || p.dashT > 0 || p.flyT > 0) return;
+    if (kind === 'dash') {
+      const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.aim;
+      p.dashDir = { x: d.x, y: d.y };
+      p.dashT = S.duration;
+      p.dashHits.length = 0;
+      beep(180, 0.15, 'sawtooth', 0.5, 420);
+    } else if (kind === 'fly') {
+      p.flyT = S.duration;
+      beep(500, 0.2, 'triangle', 0.5, 900);
+    }
+    p.moveCd = S.cooldown;
+  }
+
   function firePlayer(dir) {
+    if (player.form.attack_type === 'melee') { meleeSwing(dir); return; }
     const f = player.form, s = f.stats, P = C.player;
     const pat = C.shot_patterns[f.shot];
     const speed = P.base_bullet_speed;
@@ -244,7 +281,7 @@
   }
 
   function hurtPlayer(dmg) {
-    if (player.invuln > 0 || player.dead) return;
+    if (player.invuln > 0 || player.dead || player.dashT > 0) return;
     player.hp = Math.max(0, player.hp - dmg);
     player.invuln = C.player.invuln_time;
     hitThisWave = true;
@@ -270,8 +307,35 @@
     const mv = moveInput();
     let speed = P.base_move_speed * p.form.stats.speed / 100;
     if (p.exhaustT > 0) speed *= C.bond.exhaust_speed_mult;
-    p.x += mv.x * speed * dt;
-    p.y += mv.y * speed * dt;
+
+    // 이동 기술: 돌진 / 날기
+    p.moveCd = Math.max(0, p.moveCd - dt);
+    if (pressed('move_skill')) useMoveSkill(mv);
+    const FLY = C.move_skills.fly;
+    if (p.flyT > 0) {
+      p.flyT = Math.max(0, p.flyT - dt);
+      speed *= FLY.speed_mult;
+    }
+    const targetH = p.flyT > 0 ? FLY.height : 0;
+    p.h += (targetH - p.h) * Math.min(1, dt * 12);
+
+    if (p.dashT > 0) {
+      const S = C.move_skills.dash;
+      p.dashT = Math.max(0, p.dashT - dt);
+      p.x += p.dashDir.x * speed * S.speed_mult * dt;
+      p.y += p.dashDir.y * speed * S.speed_mult * dt;
+      const dmg = P.base_damage * p.form.stats.attack / 100 * S.damage_mult * attackMult();
+      for (const e of enemies) {
+        if (e.dead || e.spawnT > 0 || p.dashHits.includes(e)) continue;
+        if (Math.hypot(e.x - p.x, e.y - p.y) < enemyRadius(e) + P.hit_radius + 4) {
+          damageEnemy(e, dmg, p.form.attribute, p.dashDir.x * S.knockback, p.dashDir.y * S.knockback);
+          p.dashHits.push(e);
+        }
+      }
+    } else {
+      p.x += mv.x * speed * dt;
+      p.y += mv.y * speed * dt;
+    }
     const r = P.hit_radius;
     p.x = Math.min(FLOOR.x1 - r, Math.max(FLOOR.x0 + r, p.x));
     p.y = Math.min(FLOOR.y1 - r, Math.max(FLOOR.y0 + r, p.y));
@@ -284,7 +348,8 @@
       if (dir.x) p.facing = Math.sign(dir.x);
       if (p.fireCd <= 0) {
         firePlayer(dir);
-        p.fireCd = 1 / (P.base_fire_rate * p.form.stats.fire_rate / 100);
+        const rate = P.base_fire_rate * p.form.stats.fire_rate / 100 * (p.form.attack_type === 'melee' ? C.melee.rate_mult : 1);
+        p.fireCd = 1 / rate;
       }
     }
     if (p.fireCd < 0 && !dir) p.fireCd = 0;
@@ -293,6 +358,7 @@
     if (pressed('special') && p.specialCd <= 0) useSpecial();
     if (pressed('temp_evolve')) tryTempEvolve();
     if (p.invuln > 0) p.invuln -= dt;
+    if (p.swing) { p.swing.t -= dt; if (p.swing.t <= 0) p.swing = null; }
   }
 
   // ---------- 적 ----------
@@ -413,8 +479,9 @@
       const r = enemyRadius(e);
       e.x = Math.min(FLOOR.x1 - r, Math.max(FLOOR.x0 + r, e.x));
       e.y = Math.min(FLOOR.y1 - r, Math.max(FLOOR.y0 + r, e.y));
-      // 몸 닿기 (판정은 발밑 / 그림자)
-      if (!player.dead && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
+      // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
+      const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
+      if (!player.dead && !overGround && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
         hurtPlayer(e.def.contact_damage);
       }
     }
@@ -433,6 +500,17 @@
         }
       }
     }
+  }
+
+  function damageEnemy(e, base, attr, kx, ky) {
+    const mult = Core.DamageCalc.multiplier(attr, e.def.attribute, D.attribute_chart);
+    e.hp -= Core.DamageCalc.compute(attr, e.def.attribute, base, D.attribute_chart);
+    e.flash = C.enemy.hit_flash;
+    e.kx += kx; e.ky += ky;
+    if (mult > 1) { floatText(e.x, e.y - e.def.size, '×' + mult, '#facc15'); SFX.strong(); }
+    else if (mult < 1) { floatText(e.x, e.y - e.def.size, '×' + mult, '#9ca3af'); SFX.hit(); }
+    else SFX.hit();
+    if (e.hp <= 0 && !e.dead) killEnemy(e);
   }
 
   function killEnemy(e) {
@@ -454,20 +532,13 @@
         for (const e of enemies) {
           if (e.dead || e.spawnT > 0 || b.hits.includes(e)) continue;
           if (Math.hypot(e.x - b.x, e.y - b.y) < enemyRadius(e) + b.r) {
-            const mult = Core.DamageCalc.multiplier(b.attr, e.def.attribute, D.attribute_chart);
-            const dmg = Core.DamageCalc.compute(b.attr, e.def.attribute, b.dmg, D.attribute_chart);
-            e.hp -= dmg; e.flash = C.enemy.hit_flash;
             const sp = Math.hypot(b.vx, b.vy) || 1;
-            e.kx += b.vx / sp * C.enemy.knockback; e.ky += b.vy / sp * C.enemy.knockback;
-            if (mult > 1) { floatText(e.x, e.y - e.def.size, '×' + mult, '#facc15'); SFX.strong(); }
-            else if (mult < 1) { floatText(e.x, e.y - e.def.size, '×' + mult, '#9ca3af'); SFX.hit(); }
-            else SFX.hit();
-            if (e.hp <= 0) killEnemy(e);
+            damageEnemy(e, b.dmg, b.attr, b.vx / sp * C.enemy.knockback, b.vy / sp * C.enemy.knockback);
             b.hits.push(e);
             if (b.hits.length > b.pierce) { b.active = false; break; }
           }
         }
-      } else if (!player.dead && player.invuln <= 0) {
+      } else if (!player.dead && player.invuln <= 0 && player.flyT <= 0) { // 적 탄은 바닥 높이라 날면 넘어간다
         if (Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) {
           b.active = false;
           hurtPlayer(b.dmg);
@@ -552,13 +623,26 @@
     const p = player, f = p.form;
     if (p.dead) return;
     if (p.invuln > 0 && Math.floor(p.invuln * 15) % 2 === 0) return; // 깜빡임
-    drawShadow(p.x, p.y, f.size * 0.7);
+    drawShadow(p.x, p.y, f.size * (p.h > 2 ? 0.5 : 0.7));
     if (p.tempT > 0) {
       ctx.strokeStyle = `rgba(253,230,138,${0.5 + 0.5 * Math.sin(time * 12)})`;
       ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(p.x, p.y - f.size / 2, f.size * 0.55, 0, Math.PI * 2); ctx.stroke();
     }
-    drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: f.sprite, facing: p.facing });
+    if (p.dashT > 0) { // 돌진 잔상
+      ctx.globalAlpha = 0.35;
+      for (let i = 1; i <= 2; i++) {
+        drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, f.size, f.color, f.attribute, '', { facing: p.facing });
+      }
+      ctx.globalAlpha = 1;
+    }
+    drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: f.sprite, facing: p.facing, h: p.h });
+    if (p.swing) { // 근접 베기 부채꼴
+      const sw = p.swing, a = Math.atan2(sw.dir.y, sw.dir.x), half = C.melee.arc_deg / 2 * Math.PI / 180;
+      ctx.fillStyle = `rgba(255,237,180,${0.25 + sw.t / C.melee.swing_time * 0.45})`;
+      ctx.beginPath(); ctx.moveTo(p.x, p.y);
+      ctx.arc(p.x, p.y, sw.reach, a - half, a + half); ctx.closePath(); ctx.fill();
+    }
   }
 
   function drawEnemy(e) {
@@ -648,6 +732,12 @@
     ctx.fillStyle = cd <= 0 ? '#fde68a' : '#78716c';
     ctx.beginPath(); ctx.moveTo(cx, cy);
     ctx.arc(cx, cy, 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - cd)); ctx.closePath(); ctx.fill();
+    // 이동 기술 쿨타임 (필살기 왼쪽)
+    const mx = W - 36, my = H - 18, mcd = p.moveCd / C.move_skills[p.form.move_skill].cooldown;
+    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(mx, my, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = mcd <= 0 ? '#93c5fd' : '#78716c';
+    ctx.beginPath(); ctx.moveTo(mx, my);
+    ctx.arc(mx, my, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - mcd)); ctx.closePath(); ctx.fill();
     // 비트·열쇠 (왼쪽 아래, 1단계는 0)
     ctx.fillStyle = '#9ca3af'; ctx.font = '8px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText('B 0  K 0', 8, H - 8);
@@ -658,6 +748,8 @@
     const rows = [
       { l: 90, t: 3.2, s: `${f.name} · ${C.stage_labels[f.stage]} · <span style="color:${a.color}">${a.label}</span>` },
       { l: 90, t: 8.5, s: p.tempT > 0 ? `일시 진화 ${p.tempT.toFixed(1)}초` : (p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초` : (p.bond >= C.bond.max ? 'Q 일시 진화 가능' : `유대 ${Math.floor(p.bond)}%`)) },
+      { l: 90, t: 13.8, s: `${f.attack_type === 'melee' ? '근접' : '원거리'} · ${C.move_skills[f.move_skill].label}${p.flyT > 0 ? ' 중' : ''}` },
+      { l: W - 70, t: H - 32, s: `Shift ${C.move_skills[f.move_skill].label}` },
       { l: W - 70, t: H - 21, s: `${C.specials[f.special.name].label}` },
       { l: W - 70, t: 7, s: `웨이브 ${waveIndex}` }
     ];

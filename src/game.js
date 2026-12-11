@@ -64,6 +64,7 @@
   const VIEW = { z: Math.min((W - 4) / RW, (H - HUD_H) / RH), cx: W / 2, cy: HUD_H + (H - HUD_H) / 2 };
   function beginWorldView() {
     ctx.save();
+    ctx.imageSmoothingEnabled = false; // 확대할 때 도트가 번지지 않게(번지면 움직일 때 가장자리가 어른거림)
     ctx.translate(Math.round(VIEW.cx), Math.round(VIEW.cy));
     ctx.scale(VIEW.z, VIEW.z);
     ctx.translate(-(RX + RW / 2), -(RY + RH / 2));

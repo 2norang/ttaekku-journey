@@ -3,6 +3,7 @@
 // outcomes: w(가중치)로 하나를 뽑는다. give: bits / heal / keys / item(true) / fragments(기록 조각, 런이 끝나면 저장)
 //   / flag(파트너 해금 표시, 런이 끝나면 저장).
 // worlds: 이 월드에서만 나옴. once_flag: 그 표시를 얻기 전까지 그 월드의 첫 이벤트 방에 먼저 나옴.
+// always: 그 월드의 이벤트 방에는 늘 이것이 나옴(기록 융합로). give.fuse: 지금 형태와 지난 형태를 융합.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.events = [
   {
@@ -63,6 +64,15 @@ GAME_DATA.events = [
     "options": [
       { "label": "손을 내민다 (체력 1)", "cost": { "hp": 1 },
         "outcomes": [ { "w": 1, "text": "하루와 퍼프가 거울 밖으로 나왔습니다. 캐시 섬에서 다시 만나기로 합니다. (파트너 해금)", "give": { "flag": "mirror_lake" } } ] },
+      { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
+    ]
+  },
+  {
+    "id": "fusion_forge", "name": "기록 융합로", "color": "#f97316", "worlds": [6], "always": true,
+    "text": "녹은 기록이 흐르는 화로입니다. 지금 형태와 이번 런의 지난 형태를 하나로 녹여 붙일 수 있습니다.",
+    "options": [
+      { "label": "융합한다 (체력 1)", "cost": { "hp": 1 },
+        "outcomes": [ { "w": 1, "text": "두 기록이 하나로 굳었습니다. 능력치는 둘 중 높은 쪽, 기본 공격은 지난 형태의 것을 씁니다.", "give": { "fuse": true } } ] },
       { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
     ]
   }

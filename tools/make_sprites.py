@@ -422,6 +422,11 @@ SPECS = {
     # 미러클로 계열: 거울 집게 게
     'mirror_claw': dict(size=32, body='#cbd5e1', belly='#f1f5f9', claws='#e2e8f0', no_head=True, eyestalks=True, legs=6, no_tail=True, facets='#ffffff', body_w=0.95),
     'prism_claw':  dict(size=48, body='#c7d2fe', belly='#eef2ff', claws='#e0e7ff', no_head=True, eyestalks=True, legs=6, no_tail=True, facets='#a5b4fc'),
+    # 6단계 동기화 합체 형태
+    'solstice':    dict(size=48, body='#fde68a', belly='#fffbeb', wings='#7dd3fc', flame=['#f97316', '#fb923c', '#fde047'], crest='#fef3c7', tail_color='#f97316'),
+    'thunderwing': dict(size=48, body='#fde047', belly='#fef9c3', wings='#e5e7eb', spikes=7, spike_color='#facc15', crest='#a16207', no_tail=True),
+    'garden_shell':dict(size=48, body='#4ade80', belly='#bbf7d0', shell='#0e7490', shell_mark='#38bdf8', leaves='#16a34a', flower='#f9a8d4', legs=4, no_tail=True),
+    'halo_cloud':  dict(size=48, body='#fffbeb', belly='#ffffff', puffs='#fde68a', claws='#fef3c7', no_head=True, legless=True, lift=6, no_tail=True, crest='#fde047'),
     'halo_crab':   dict(size=48, body='#fde68a', belly='#fffbeb', claws='#fef3c7', no_head=True, eyestalks=True, legs=6, no_tail=True, crest='#fde047', facets='#ffffff', body_w=1.05),
 }
 

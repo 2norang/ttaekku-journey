@@ -4,6 +4,9 @@
 // unlock: null(처음부터) 또는 { "world_clear": 앞 월드 번호 }.
 // 월드 2 미러 성: 고유 장치 mirror(탄이 벽에 한 번 튕김). 월드 3 스택 탑: collapse(바닥이 꺼지고 아래층 적이 올라옴).
 // ending: 이 월드를 처음 깨면 그 엔딩을 보여 준다(5단계: 스택 탑 = 노멀 엔딩, 1부 끝).
+// 6단계: 월드 4~6은 스택 탑을 깨면 한꺼번에 열려 순서 자유. 월드 7은 { "world_clear_all": [4,5,6] }.
+//   월드 7 휴지통 바다는 층마다 gimmick(지난 월드 장치)을 따로 쓴다. ending final: 트루 엔딩 조건이면 true로 바뀐다.
+//   npc: 이 월드를 깨면 캐시 섬으로 이사 오는 주민.
 // bug_chip: 이 월드의 고유 장치. 버그 칩이 박힌 적은 체력이 늘고 붉은 테두리로 보인다.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.worlds = [
@@ -77,6 +80,78 @@ GAME_DATA.worlds = [
       { "name": "오버플로 정상",
         "tiles": { "floor": ["#a0605a", "#975852"], "wall": "#542a26", "wall_face": "#66342f", "door": "#1f0e0c" },
         "enemies": ["stack_block", "spawner_tower", "turret_shroom", "drill_mole"], "boss": "overflow" }
+    ]
+  },
+  {
+    "id": 4, "name": "펌웨어 공장", "main_attribute": "logic", "unlock": { "world_clear": 3 },
+    "mid_boss": "assembly_squad", "world_boss": "motherboard", "gimmick": "patch_module", "npc": "볼트",
+    "floors": [
+      { "name": "조립 라인",
+        "tiles": { "floor": ["#6b7280", "#636a77"], "wall": "#374151", "wall_face": "#454d5c", "door": "#111827" },
+        "enemies": ["assembly_bot", "press_turret", "weld_drone"], "boss": "assembly_squad" },
+      { "name": "도장 구역",
+        "tiles": { "floor": ["#7c6f64", "#74685d"], "wall": "#3f3832", "wall_face": "#4d453e", "door": "#17130f" },
+        "enemies": ["assembly_bot", "weld_drone", "bolt_spawner"], "boss": "assembly_squad" },
+      { "name": "검수실",
+        "tiles": { "floor": ["#8a9a9b", "#819192"], "wall": "#3e4a4b", "wall_face": "#4b5859", "door": "#141a1a" },
+        "enemies": ["press_turret", "bolt_spawner", "assembly_bot"], "boss": "assembly_squad" },
+      { "name": "중앙 기판",
+        "tiles": { "floor": ["#14532d", "#124b29"], "wall": "#052e16", "wall_face": "#0a3d1f", "door": "#021208" },
+        "enemies": ["assembly_bot", "weld_drone", "press_turret", "bolt_spawner"], "boss": "motherboard" }
+    ]
+  },
+  {
+    "id": 5, "name": "핫픽스 도시", "main_attribute": "mixed", "unlock": { "world_clear": 3 },
+    "mid_boss": "fixers", "world_boss": "rollback", "gimmick": "cartridge", "npc": "유나",
+    "floors": [
+      { "name": "네온 골목",
+        "tiles": { "floor": ["#3b2f4a", "#362b44"], "wall": "#1e1529", "wall_face": "#2a1f38", "door": "#0b0710" },
+        "enemies": ["neon_thug", "glitch_cat", "patch_sniper"], "boss": "fixers" },
+      { "name": "패치 시장",
+        "tiles": { "floor": ["#4a3b2f", "#44362b"], "wall": "#291e15", "wall_face": "#382a1f", "door": "#100b07" },
+        "enemies": ["neon_thug", "hotfix_slime", "patch_sniper"], "boss": "fixers" },
+      { "name": "지하 서버",
+        "tiles": { "floor": ["#2f3b4a", "#2b3644"], "wall": "#151e29", "wall_face": "#1f2a38", "door": "#070b10" },
+        "enemies": ["glitch_cat", "hotfix_slime", "patch_sniper"], "boss": "fixers" },
+      { "name": "시계탑",
+        "tiles": { "floor": ["#4a4a2f", "#44442b"], "wall": "#29291a", "wall_face": "#383824", "door": "#10100a" },
+        "enemies": ["neon_thug", "glitch_cat", "hotfix_slime", "patch_sniper"], "boss": "rollback" }
+    ]
+  },
+  {
+    "id": 6, "name": "아카이브 화산", "main_attribute": "corrupt", "unlock": { "world_clear": 3 },
+    "mid_boss": "fossil_guard", "world_boss": "legacy", "gimmick": "record_fusion", "npc": "화석지기 오닉스",
+    "floors": [
+      { "name": "잿빛 기슭",
+        "tiles": { "floor": ["#57534e", "#504c47"], "wall": "#292524", "wall_face": "#38332f", "door": "#0c0a09" },
+        "enemies": ["fossil_beast", "ash_crow", "magma_record"], "boss": "fossil_guard" },
+      { "name": "기록 갱도",
+        "tiles": { "floor": ["#6b4f3a", "#634935"], "wall": "#3a2a1f", "wall_face": "#4a3628", "door": "#140e0a" },
+        "enemies": ["magma_record", "ember_totem", "fossil_beast"], "boss": "fossil_guard" },
+      { "name": "용암 서고",
+        "tiles": { "floor": ["#7f2d1d", "#76291b"], "wall": "#3f160e", "wall_face": "#521d12", "door": "#170805" },
+        "enemies": ["ash_crow", "ember_totem", "magma_record"], "boss": "fossil_guard" },
+      { "name": "분화구",
+        "tiles": { "floor": ["#991b1b", "#8f1919"], "wall": "#450a0a", "wall_face": "#5c0f0f", "door": "#1a0404" },
+        "enemies": ["fossil_beast", "ash_crow", "magma_record", "ember_totem"], "boss": "legacy" }
+    ]
+  },
+  {
+    "id": 7, "name": "휴지통 바다", "main_attribute": "mixed", "unlock": { "world_clear_all": [4, 5, 6] }, "ending": "final",
+    "mid_boss": "echo_crash_crow", "world_boss": "defrag", "gimmick": "mixed",
+    "floors": [
+      { "name": "얕은 삭제층", "gimmick": "bug_chip",
+        "tiles": { "floor": ["#1e3a5f", "#1b3556"], "wall": "#0c1a2e", "wall_face": "#12243d", "door": "#050b14" },
+        "enemies": ["deleted_fish", "trash_crab", "noise_bat"], "boss": "echo_crash_crow" },
+      { "name": "가라앉은 섬", "gimmick": "sandstorm",
+        "tiles": { "floor": ["#1e293b", "#1b2535"], "wall": "#0b1120", "wall_face": "#111a2c", "door": "#04070d" },
+        "enemies": ["deleted_fish", "null_jelly", "sand_eel"], "boss": "echo_ping_serpent" },
+      { "name": "거울 해구", "gimmick": "mirror",
+        "tiles": { "floor": ["#312e81", "#2c2975"], "wall": "#16143f", "wall_face": "#1f1c55", "door": "#080716" },
+        "enemies": ["void_sentry", "null_jelly", "shade_moth"], "boss": "echo_reflex_queen" },
+      { "name": "디프래그의 심연", "gimmick": "collapse",
+        "tiles": { "floor": ["#0f0f1a", "#0d0d17"], "wall": "#05050a", "wall_face": "#0a0a12", "door": "#000000" },
+        "enemies": ["trash_crab", "void_sentry", "deleted_fish", "spawner_tower"], "boss": "defrag" }
     ]
   }
 ];

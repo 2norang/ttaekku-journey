@@ -30,8 +30,12 @@ GAME_DATA.config = {
     "room_clear_no_hit": 25,
     "temp_duration": 12,
     "exhaust_duration": 3,
-    "exhaust_speed_mult": 0.8
+    "exhaust_speed_mult": 0.8,
+    "sync_duration": 8
   },
+
+  "cartridge": { "duration": 10 },
+  "virtue": { "per_clear": 1, "final_bonus": 1, "awaken_cost": 3 },
 
   "move_skills": {
     "dash": { "label": "돌진", "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 },
@@ -86,6 +90,9 @@ GAME_DATA.config = {
     "thunder":      { "label": "번개", "color": "#facc15" },
     "light":        { "label": "빛", "color": "#fef3c7" },
     "dark":         { "label": "어둠", "color": "#a78bfa" },
+    "bond":         { "label": "유대", "color": "#f9a8d4" },
+    "module":       { "label": "모듈", "color": "#94a3b8" },
+    "cartridge":    { "label": "카트리지", "color": "#f472b6" },
     "water":        { "label": "물", "color": "#3b82f6" },
     "wind":         { "label": "바람", "color": "#86efac" }
   },
@@ -112,10 +119,13 @@ GAME_DATA.config = {
                      "honest_curse": "손상(저주) 아이템의 단점이 절반", "calm_invuln": "맞은 뒤 무적 시간 +0.5초",
                      "revive_once": "쓰러지면 한 번 체력 1칸으로 일어남", "boss_damage_up": "보스에게 주는 피해 +20%" },
   "gimmick_labels": { "bug_chip": "버그 칩: 붉은 적은 단단하고 코드 2개", "sandstorm": "모래 폭풍: 가끔 시야가 좁아짐",
-                      "mirror": "거울 방: 탄이 벽에 한 번 튕김(내 탄도, 적 탄도)", "collapse": "층 붕괴: 바닥이 꺼지고 아래층 적이 올라옴" },
+                      "mirror": "거울 방: 탄이 벽에 한 번 튕김(내 탄도, 적 탄도)", "collapse": "층 붕괴: 바닥이 꺼지고 아래층 적이 올라옴",
+                      "patch_module": "패치 모듈: 아머를 입어 공격 방식이 바뀜(이 월드에서만)", "cartridge": "카트리지: C로 10초 동안 다른 파트너의 기본 공격",
+                      "record_fusion": "기록 융합: 이벤트 방에서 지난 형태와 합쳐짐", "mixed": "역대 장치: 층마다 지난 월드의 장치 하나" },
   "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형", "summoner": "소환형" },
   "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "burrow": "모래 잠행",
-                      "stack": "탄 쌓기 → 터뜨리기", "bounce_ring": "튕기는 원형탄" },
+                      "stack": "탄 쌓기 → 터뜨리기", "bounce_ring": "튕기는 원형탄",
+                      "shock": "방 전체 감전(안전 지대만 피함)", "rewind": "되감기(탄을 되돌리고 체력 회복)", "mimic": "지난 런 빌드 흉내" },
   "shot_labels": { "single": "직선 1발", "double": "2발", "pierce": "1회 관통", "spread3": "3갈래", "spread5": "5갈래",
                    "pierce2": "2회 관통", "pierce_double": "2회 관통 2발", "pierce_spread3": "2회 관통 3갈래",
                    "homing": "약한 유도", "homing_double": "약한 유도 2발", "homing_spread3": "유도 3갈래",
@@ -270,7 +280,7 @@ GAME_DATA.config = {
     "temp_evolve": ["KeyQ"],
     "special":     ["KeyE"],
     "lob":         ["KeyF", "ControlRight"],
-    "use_item":    [],
+    "use_item":    ["KeyC"],
     "map":         ["Tab"],
     "pause":       ["Escape", "KeyP"],
     "restart":     ["KeyR"],
@@ -283,7 +293,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
+    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "use_item": 3, "special": 5, "temp_evolve": 4, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

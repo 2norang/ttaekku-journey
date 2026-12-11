@@ -1,13 +1,14 @@
 // 아이와 파트너 8명. 한결 · 지크(처음부터), 다온 · 프로스(캐시 섬 클리어), 나머지 6명은 5단계.
 // unlock: world_clear(그 월드를 깸) / world_enter(그 월드에 처음 들어감) / flag(이벤트로 얻는 표시).
 // 새 6계열은 기획서에 변이 · 폭주가 "미정"이라 정규 루트만 있다.
-// virtue_passive: 덕목 패시브(기획서 3장).
+// virtue_passive: 덕목 패시브(기획서 3장). sync: 동기화 합체 짝과 합체 형태(6단계).
 // routes: 루트마다 형태 순서(시작 형태 다음부터), 필요 태그, 소스 코드 해금 조건.
 // 정규 루트는 조건 없이 늘 열려 있다(사용자 결정). 변이·폭주의 태그 개수와 코드 개수는 기획서에 정해지지 않은 임시값이다(OPEN_QUESTIONS 참고).
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.partners = [
   {
     "id": "hangyeol",
+    "sync": { "with": "daon", "form": "solstice" },
     "child": "한결",
     "virtue": "끈기",
     "virtue_passive": { "id": "low_hp_attack_up", "hp_at_most": 1, "attack_mult": 1.3 },
@@ -21,6 +22,7 @@ GAME_DATA.partners = [
     },
   {
     "id": "daon",
+    "sync": { "with": "hangyeol", "form": "solstice" },
     "child": "다온",
     "virtue": "호기심",
     "virtue_passive": { "id": "reveal_secret" },
@@ -34,6 +36,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "seojin",
+    "sync": { "with": "ian", "form": "thunderwing" },
     "child": "서진",
     "virtue": "배려",
     "virtue_passive": {"id": "heal_on_clear", "chance": 0.15, "amount": 0.5},
@@ -45,6 +48,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "ian",
+    "sync": { "with": "seojin", "form": "thunderwing" },
     "child": "이안",
     "virtue": "분석",
     "virtue_passive": {"id": "analyze"},
@@ -56,6 +60,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "bora",
+    "sync": { "with": "taeo", "form": "garden_shell" },
     "child": "보라",
     "virtue": "정직",
     "virtue_passive": {"id": "honest_curse", "mult": 0.5},
@@ -67,6 +72,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "taeo",
+    "sync": { "with": "bora", "form": "garden_shell" },
     "child": "태오",
     "virtue": "침착",
     "virtue_passive": {"id": "calm_invuln", "add": 0.5},
@@ -78,6 +84,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "haru",
+    "sync": { "with": "ria", "form": "halo_cloud" },
     "child": "하루",
     "virtue": "믿음",
     "virtue_passive": {"id": "revive_once", "hp": 1},
@@ -89,6 +96,7 @@ GAME_DATA.partners = [
   },
   {
     "id": "ria",
+    "sync": { "with": "haru", "form": "halo_cloud" },
     "child": "리아",
     "virtue": "대담",
     "virtue_passive": {"id": "boss_damage_up", "mult": 1.2},

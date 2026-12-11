@@ -4,6 +4,8 @@
 //       burrow(모래 속으로 숨어 플레이어 쪽으로 간 뒤 튀어나오며 원형탄. 숨은 동안 무적)
 //       bounce_ring(벽에 bounces번 튕기는 원형탄) / stack(둘레에 멈춘 탄을 count개 쌓았다가 hold초 뒤 바깥으로 터뜨림)
 // 페이즈의 name: 있으면 그 페이즈 동안 보스 이름이 바뀐다(리플렉스 퀸·뒷면, 3인 관리자 · 푸시/팝/피크).
+// 6단계: shock(방 전체 감전 예고, safe개의 안전 지대 밖이면 피해) / rewind(예고 뒤 적 탄을 거꾸로 돌리고, back초 전 체력으로 최대 heal_max까지 회복)
+//        mimic(지난 런에서 쓴 형태의 궁극기 모양을 적 탄으로 흉내). 레거시 · 잔상은 지난 월드 보스의 페이즈를 그대로 빌린다.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.bosses = [
   {
@@ -208,6 +210,299 @@ GAME_DATA.bosses = [
           { "type": "stack", "count": 16, "radius": 62, "gap": 0.1, "hold": 0.5, "speed": 110, "wait": 0.9 },
           { "type": "summon", "enemy": "stack_block", "count": 1, "max_adds": 2, "wait": 0.8 },
           { "type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 1.0 }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "assembly_squad", "name": "조립 로봇 연대", "world": 4, "role": "mid",
+    "hp": 80, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 260,
+    "code_family": "machine", "sprite": "assets/sprites/assembly_squad.png", "color": "#64748b",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "logic", "element": "steel",
+        "patterns": [
+          {"type": "summon", "enemy": "assembly_bot", "count": 2, "max_adds": 3, "wait": 1.0},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 105, "wait": 1.2},
+          {"type": "charge", "telegraph": 0.45, "speed": 190, "time": 0.5, "wait": 0.8}
+        ]
+      },
+      {
+        "hp_from": 0.5, "attribute": "guard", "element": "steel", "size_mult": 1.15,
+        "patterns": [
+          {"type": "ring", "count": 12, "speed": 90, "repeat": 2, "gap": 0.3, "wait": 1.2},
+          {"type": "summon", "enemy": "assembly_bot", "count": 1, "max_adds": 3, "wait": 0.8},
+          {"type": "charge", "telegraph": 0.45, "speed": 210, "time": 0.5, "wait": 0.7}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "motherboard", "name": "마더보드", "world": 4, "role": "world",
+    "hp": 150, "size": 64, "speed": 20, "contact_damage": 1, "capacity": 480,
+    "code_family": "machine", "sprite": "assets/sprites/motherboard.png", "color": "#0f766e",
+    "phases": [
+      {
+        "hp_from": 1.0, "name": "마더보드 · 회로 A", "attribute": "logic", "element": "steel",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.2},
+          {"type": "summon", "enemy": "weld_drone", "count": 1, "max_adds": 2, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.66, "name": "마더보드 · 회로 B", "attribute": "logic", "element": "thunder",
+        "patterns": [
+          {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 20, "damage": 1, "wait": 1.2},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 115, "wait": 1.0},
+          {"type": "ring", "count": 16, "speed": 95, "repeat": 2, "gap": 0.3, "wait": 1.2}
+        ]
+      },
+      {
+        "hp_from": 0.33, "name": "마더보드 · 폭주", "attribute": "corrupt", "element": "thunder", "size_mult": 1.2,
+        "patterns": [
+          {"type": "shock", "telegraph": 1.4, "safe": 1, "safe_radius": 20, "damage": 1, "wait": 1.0},
+          {"type": "ring", "count": 18, "speed": 100, "repeat": 2, "gap": 0.3, "wait": 1.0},
+          {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 20, "damage": 1, "wait": 0.8},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 10, "speed": 125, "wait": 0.8}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fixers", "name": "해결사 4인", "world": 5, "role": "mid",
+    "hp": 100, "size": 48, "speed": 36, "contact_damage": 1, "capacity": 300,
+    "code_family": "noise", "sprite": "assets/sprites/fixers.png", "color": "#e879f9",
+    "phases": [
+      {
+        "hp_from": 1.0, "name": "해결사 · 돌격수", "attribute": "mixed", "element": "thunder",
+        "patterns": [
+          {"type": "charge", "telegraph": 0.45, "speed": 210, "time": 0.5, "wait": 0.6},
+          {"type": "aimed_spread", "count": 3, "spread_deg": 10, "speed": 140, "wait": 0.8}
+        ]
+      },
+      {
+        "hp_from": 0.75, "name": "해결사 · 저격수", "attribute": "logic", "element": "light",
+        "patterns": [
+          {"type": "aimed_spread", "count": 1, "spread_deg": 0, "speed": 190, "wait": 0.5},
+          {"type": "aimed_spread", "count": 3, "spread_deg": 6, "speed": 170, "wait": 0.8}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "해결사 · 방패수", "attribute": "guard", "element": "water",
+        "patterns": [
+          {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.2},
+          {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.25, "name": "해결사 · 해커", "attribute": "corrupt", "element": "dark",
+        "patterns": [
+          {"type": "summon", "enemy": "glitch_cat", "count": 2, "max_adds": 3, "wait": 1.0},
+          {"type": "stack", "count": 8, "radius": 46, "gap": 0.12, "hold": 0.6, "speed": 100, "wait": 1.0}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "rollback", "name": "롤백", "world": 5, "role": "world",
+    "hp": 160, "size": 64, "speed": 24, "contact_damage": 1, "capacity": 520,
+    "code_family": "noise", "sprite": "assets/sprites/rollback.png", "color": "#0891b2",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "mixed", "element": "light",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.08, "wait": 1.2},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.2}
+        ]
+      },
+      {
+        "hp_from": 0.66, "attribute": "logic", "element": "water",
+        "patterns": [
+          {"type": "ring", "count": 16, "speed": 95, "repeat": 2, "gap": 0.3, "wait": 1.0},
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.08, "wait": 1.0},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 0.9}
+        ]
+      },
+      {
+        "hp_from": 0.33, "name": "롤백 · 무한 되감기", "attribute": "corrupt", "element": "dark", "size_mult": 1.2,
+        "patterns": [
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.08, "wait": 0.8},
+          {"type": "bounce_ring", "count": 14, "speed": 100, "bounces": 1, "wait": 1.0},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 10, "speed": 130, "wait": 0.8},
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.08, "wait": 0.8}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "fossil_guard", "name": "화석 수호자", "world": 6, "role": "mid",
+    "hp": 110, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 340,
+    "code_family": "damaged", "sprite": "assets/sprites/fossil_guard.png", "color": "#a8a29e",
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "guard", "element": "earth",
+        "patterns": [
+          {"type": "slam", "telegraph": 0.8, "radius": 30, "damage": 1, "wait": 1.0},
+          {"type": "charge", "telegraph": 0.45, "speed": 180, "time": 0.5, "wait": 0.8},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 105, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.5, "attribute": "corrupt", "element": "fire", "size_mult": 1.15,
+        "patterns": [
+          {"type": "summon", "enemy": "ember_mite", "count": 2, "max_adds": 4, "wait": 0.8},
+          {"type": "slam", "telegraph": 0.8, "radius": 34, "damage": 1, "wait": 0.8},
+          {"type": "ring", "count": 14, "speed": 95, "repeat": 2, "gap": 0.3, "wait": 1.0}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "legacy", "name": "레거시", "world": 6, "role": "world",
+    "hp": 170, "size": 64, "speed": 24, "contact_damage": 1, "capacity": 560,
+    "code_family": "damaged", "sprite": "assets/sprites/legacy.png", "color": "#7c2d12",
+    "phases": [
+      {
+        "hp_from": 1.0, "name": "레거시 · 크래시 크로우의 기록", "attribute": "logic", "element": "dark", "size_mult": 1.0,
+        "patterns": [
+          {"type": "summon", "enemy": "noise_bat", "count": 2, "max_adds": 4, "wait": 1.2},
+          {"type": "ring", "count": 16, "speed": 90, "repeat": 2, "gap": 0.35, "wait": 1.2},
+          {"type": "slam", "telegraph": 0.8, "radius": 30, "damage": 1, "wait": 1.4}
+        ]
+      },
+      {
+        "hp_from": 0.66, "name": "레거시 · 핑 서펀트의 기록", "attribute": "guard", "element": "earth", "size_mult": 1.1,
+        "patterns": [
+          {"type": "burrow", "dive": 0.3, "travel": 0.9, "speed": 140, "telegraph": 0.55, "count": 18, "ring_speed": 95, "wait": 0.6},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 3, "gap": 0.35, "wait": 1},
+          {"type": "summon", "enemy": "sand_eel", "count": 2, "max_adds": 3, "wait": 0.8}
+        ]
+      },
+      {
+        "hp_from": 0.33, "name": "레거시 · 오버플로의 기록", "attribute": "corrupt", "element": "dark", "size_mult": 1.2,
+        "patterns": [
+          {"type": "stack", "count": 16, "radius": 62, "gap": 0.1, "hold": 0.5, "speed": 110, "wait": 0.9},
+          {"type": "summon", "enemy": "stack_block", "count": 1, "max_adds": 2, "wait": 0.8},
+          {"type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 1}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "echo_crash_crow", "name": "크래시 크로우 잔상", "world": 7, "role": "mid",
+    "hp": 90, "size": 64, "speed": 28, "contact_damage": 1, "capacity": 400,
+    "code_family": "noise", "sprite": "assets/sprites/echo_crash_crow.png", "color": "#6366f1",
+    "phases": [
+      {
+        "hp_from": 1, "attribute": "corrupt", "element": "wind",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 15, "speed": 100, "wait": 1.4},
+          {"type": "ring", "count": 12, "speed": 80, "repeat": 1, "gap": 0.3, "wait": 1.6},
+          {"type": "charge", "telegraph": 0.6, "speed": 160, "time": 0.6, "wait": 1}
+        ]
+      },
+      {
+        "hp_from": 0.5, "attribute": "logic", "element": "dark", "size_mult": 1.25,
+        "patterns": [
+          {"type": "summon", "enemy": "noise_bat", "count": 2, "max_adds": 4, "wait": 1.2},
+          {"type": "ring", "count": 16, "speed": 90, "repeat": 2, "gap": 0.35, "wait": 1.2},
+          {"type": "slam", "telegraph": 0.8, "radius": 30, "damage": 1, "wait": 1.4}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "echo_ping_serpent", "name": "핑 서펀트 잔상", "world": 7, "role": "mid",
+    "hp": 100, "size": 64, "speed": 26, "contact_damage": 1, "capacity": 400,
+    "code_family": "noise", "sprite": "assets/sprites/echo_ping_serpent.png", "color": "#6366f1",
+    "phases": [
+      {
+        "hp_from": 1, "attribute": "corrupt", "element": "thunder",
+        "patterns": [
+          {"type": "burrow", "dive": 0.4, "travel": 1.2, "speed": 110, "telegraph": 0.7, "count": 14, "ring_speed": 85, "wait": 1},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 16, "speed": 105, "wait": 1.2},
+          {"type": "ring", "count": 16, "speed": 75, "repeat": 1, "gap": 0.3, "wait": 1.2}
+        ]
+      },
+      {
+        "hp_from": 0.5, "attribute": "guard", "element": "earth", "size_mult": 1.2,
+        "patterns": [
+          {"type": "burrow", "dive": 0.3, "travel": 0.9, "speed": 140, "telegraph": 0.55, "count": 18, "ring_speed": 95, "wait": 0.6},
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 3, "gap": 0.35, "wait": 1},
+          {"type": "summon", "enemy": "sand_eel", "count": 2, "max_adds": 3, "wait": 0.8}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "echo_reflex_queen", "name": "리플렉스 퀸 잔상", "world": 7, "role": "mid",
+    "hp": 110, "size": 64, "speed": 26, "contact_damage": 1, "capacity": 400,
+    "code_family": "noise", "sprite": "assets/sprites/echo_reflex_queen.png", "color": "#6366f1",
+    "phases": [
+      {
+        "hp_from": 1, "attribute": "logic", "element": "light",
+        "patterns": [
+          {"type": "summon", "enemy": "queen_mirror", "count": 2, "max_adds": 2, "wait": 1.2},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 105, "wait": 1.2},
+          {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.4}
+        ]
+      },
+      {
+        "hp_from": 0.66, "attribute": "logic", "element": "light",
+        "patterns": [
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 2, "gap": 0.35, "wait": 1.2},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 110, "wait": 1},
+          {"type": "summon", "enemy": "queen_mirror", "count": 1, "max_adds": 2, "wait": 1}
+        ]
+      },
+      {
+        "hp_from": 0.33, "attribute": "corrupt", "element": "dark", "size_mult": 1.2,
+        "patterns": [
+          {"type": "bounce_ring", "count": 14, "speed": 95, "bounces": 2, "wait": 1.3},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 115, "wait": 1},
+          {"type": "bounce_ring", "count": 10, "speed": 110, "bounces": 2, "wait": 1.1}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "defrag", "name": "디프래그", "world": 7, "role": "world",
+    "hp": 240, "size": 64, "speed": 22, "contact_damage": 1, "capacity": 999,
+    "code_family": "noise", "sprite": "assets/sprites/defrag.png", "color": "#e2e8f0",
+    "phases": [
+      {
+        "hp_from": 1.0, "name": "디프래그 · 정리", "attribute": "mixed", "element": "steel",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
+          {"type": "ring", "count": 16, "speed": 90, "repeat": 2, "gap": 0.3, "wait": 1.1},
+          {"type": "summon", "enemy": "trash_crab", "count": 1, "max_adds": 2, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.75, "name": "디프래그 · 압축", "attribute": "logic", "element": "thunder",
+        "patterns": [
+          {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 20, "damage": 1, "wait": 1.1},
+          {"type": "bounce_ring", "count": 12, "speed": 95, "bounces": 1, "wait": 1.0},
+          {"type": "stack", "count": 10, "radius": 50, "gap": 0.12, "hold": 0.6, "speed": 100, "wait": 1.0}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "디프래그 · 재배치", "attribute": "corrupt", "element": "dark", "size_mult": 1.15,
+        "patterns": [
+          {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 90, "telegraph": 0.6, "count": 14, "ring_speed": 85, "wait": 0.8},
+          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.08, "wait": 1.0},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 10, "speed": 125, "wait": 0.8}
+        ]
+      },
+      {
+        "hp_from": 0.25, "name": "디프래그 · 흉내", "attribute": "mixed", "element": "light", "size_mult": 1.3,
+        "patterns": [
+          {"type": "mimic", "speed": 110, "wait": 0.9},
+          {"type": "ring", "count": 18, "speed": 100, "repeat": 2, "gap": 0.3, "wait": 1.0},
+          {"type": "mimic", "speed": 110, "wait": 0.9},
+          {"type": "shock", "telegraph": 1.4, "safe": 1, "safe_radius": 20, "damage": 1, "wait": 0.9}
         ]
       }
     ]

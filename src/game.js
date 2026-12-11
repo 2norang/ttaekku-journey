@@ -269,7 +269,9 @@
   }
   function clearBullets() { for (const b of bullets) b.active = false; }
   // 미러 성: 모든 탄이 벽에 한 번 튕긴다
-  function mirrorBounces() { return WORLD && WORLD.gimmick === 'mirror' && mode === 'run' ? C.mirror.bounces : 0; }
+  // 장치: 휴지통 바다는 층마다 다르다
+  function gimmick() { return (floor && floor.theme && floor.theme.gimmick) || (WORLD && WORLD.gimmick); }
+  function mirrorBounces() { return WORLD && gimmick() === 'mirror' && mode === 'run' ? C.mirror.bounces : 0; }
   function enemyBulletCount() { let n = 0; for (const b of bullets) if (b.active && !b.friendly) n++; return n; }
 
   // ---------- 효과 ----------
@@ -328,13 +330,14 @@
     run = {
       seed, floorIndex: 0, items: [], codes: {}, tags: {},
       mods: Core.itemMods([], ITEM, modOpts()),
-      pool: Core.shuffle(poolRng, D.items.map(i => i.id)),
+      pool: Core.shuffle(poolRng, D.items.filter(i => !i.worlds || i.worlds.includes(WORLD.id)).map(i => i.id)),
       clear: false, bonus,
       bits: bonus.start_bits, keys: 0,
       kills: {}, bossesKilled: 0, floorsCleared: 0, fragmentsBonus: 0, forms: [start.id],
       debugCodes: false, rng: Core.mulberry32(seed ^ 0x51ed27),
       difficulty: diffId, stormClock: 0, stormOn: false,
-      flags: ['enter:' + WORLD.id], revived: false, collapseT: 0
+      flags: ['enter:' + WORLD.id], revived: false, collapseT: 0,
+      cartridge: null, cartT: 0, cartForm: null, fusion: null
     };
     mode = 'run'; result = null; deathT = 0; choiceMenu = null;
     screenEl.style.display = 'none';
@@ -342,7 +345,7 @@
       x: FCX, y: FCY,
       baseForm: start, form: start, route: 'normal',
       hp: start.stats.hp * C.player.hp_per_cell + bonus.start_hp,
-      invuln: 0, fireCd: 0, specialCd: 0, bond: 0,
+      invuln: 0, fireCd: 0, specialCd: 0, bond: save.awakened[PARTNER.id] ? C.bond.max : 0,
       tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, look: { x: 0, y: 1 }, facing: 1, dead: false,
       vx: 0, vy: 0, meleeCd: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
       swing: null
@@ -364,6 +367,7 @@
     const out = [];
     for (const p of D.partners) if (Core.Meta.isUnlocked(save, p.unlock)) out.push(`파트너 ${p.child} · ${MON[p.start_monster].name}`);
     for (const w of D.worlds) if (Core.Meta.isUnlocked(save, w.unlock)) out.push(`월드 ${w.name}`);
+    for (const p of D.partners) if (save.awakened[p.id]) out.push(`덕목 ${p.virtue} 각성`);
     for (const [id, d] of Object.entries(C.difficulty)) if (Core.Meta.difficultyUnlocked(save, d)) out.push(`난이도 ${d.label}`);
     for (const key of Core.Meta.codeRoutes(D.partners, save.codes)) {
       const [pid, route] = key.split(':'), r = PARTNER_BY[pid].routes[route];
@@ -378,14 +382,19 @@
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
       codes: run.codes, kills: run.kills, forms: run.forms, fragmentsBonus: run.fragmentsBonus,
-      world: WORLD.id, difficulty: run.difficulty, fragmentMult: DIFF.fragments, flags: run.flags
+      world: WORLD.id, difficulty: run.difficulty, fragmentMult: DIFF.fragments, flags: run.flags,
+      partner: PARTNER.id, final: WORLD.ending === 'final', form: player.baseForm.id
     };
     // 이 월드를 처음 깨면 엔딩 (5단계: 스택 탑 = 노멀 엔딩)
-    const endingId = how === 'clear' && WORLD.ending && !save.flags['ending_' + WORLD.ending] ? WORLD.ending : null;
+    let endingId = how === 'clear' && WORLD.ending && !save.flags['ending_' + WORLD.ending] ? WORLD.ending : null;
     if (endingId) run.flags.push('ending_' + endingId);
     const before = unlockSnapshot();
-    const out = Core.Meta.commitRun(save, res, C.meta.fragments);
+    const out = Core.Meta.commitRun(save, res, Object.assign({}, C.meta.fragments, { virtue: C.virtue }));
     save = out.save;
+    // 트루 엔딩: 마지막 월드를 깼고, 8명 모두 깨고 각성까지 마쳤으면 (한 번)
+    if (how === 'clear' && WORLD.ending === 'final' && !save.flags.ending_true && Core.Meta.trueReady(save, D.partners)) {
+      endingId = 'true'; save.flags.ending_true = true;
+    }
     writeSave();
     const after = unlockSnapshot();
     const unlocked = after.filter(x => !before.includes(x));
@@ -397,7 +406,13 @@
     if (endingId) { mode = 'ending'; ending = { def: HUB.endings[endingId], page: 0 }; renderEnding(); }
     else { mode = 'result'; renderResult(); }
   }
-  function stat(k) { return player.form.stats[k] * (run.mods[k] || 1); }
+  function stat(k) {
+    const base = run.fusion && player.form === player.baseForm ? Math.max(player.form.stats[k], MON[run.fusion].stats[k]) : player.form.stats[k];
+    return base * (run.mods[k] || 1);
+  }
+  // 지금 쓰는 기본 공격 모양: 카트리지 > 패치 모듈 > 기록 융합 > 형태
+  function shotForm() { return run.cartT > 0 && run.cartForm ? MON[run.cartForm] : run.fusion && player.form === player.baseForm ? MON[run.fusion] : player.form; }
+  function shotId() { return run.cartT > 0 && run.cartForm ? MON[run.cartForm].shot : run.mods.shot || shotForm().shot; }
 
   function startFloor(i) {
     run.floorIndex = i;
@@ -455,7 +470,7 @@
       if (room.type === 'normal') {
         const [a, b] = C.dungeon.enemies_per_room;
         const n = Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra + DIFF.extra_enemies;
-        const B = C.bug_chip, bugChance = WORLD.gimmick === 'bug_chip' ? B.chance + B.per_floor * floor.index : 0;
+        const B = C.bug_chip, bugChance = gimmick() === 'bug_chip' ? B.chance + B.per_floor * floor.index : 0;
         for (let i = 0; i < n; i++) {
           const pool = floor.theme.enemies;
           const e = spawnEnemy(pool[Math.floor(rng() * pool.length)], null, rng);
@@ -468,7 +483,7 @@
       } else if (room.type === 'shop' && !DIFF.no_shop) {
         const S = C.shop, disc = run.bonus.shop_discount;
         roomState.shop = [
-          { x: FCX - 40, kind: 'item', item: drawItem(), price: Core.priceOf(S.item_price, disc), cur: 'bits' },
+          { x: FCX - 40, kind: 'item', item: drawItem(gimmick() === 'patch_module' ? 'module' : gimmick() === 'cartridge' ? 'cartridge' : null), price: Core.priceOf(S.item_price, disc), cur: 'bits' },
           { x: FCX, kind: 'heal', price: Core.priceOf(S.heal_price, disc), cur: 'bits' },
           { x: FCX + 40, kind: 'key', price: Core.priceOf(S.key_price, disc), cur: 'bits' }
         ];
@@ -480,7 +495,8 @@
         const special = EVENTS.find(ev => (ev.worlds || []).includes(WORLD.id) && ev.once_flag &&
           !save.flags[ev.once_flag] && !run.flags.includes(ev.once_flag) && !floor.state.some(st => st.event && st.event.def === ev));
         const common = EVENTS.filter(ev => !ev.worlds);
-        roomState.event = { def: special || common[Math.floor(rng() * common.length)], done: false };
+        const always = !run.fusion && EVENTS.find(ev => ev.always && (ev.worlds || []).includes(WORLD.id));
+        roomState.event = { def: special || always || common[Math.floor(rng() * common.length)], done: false };
       } else if (room.type === 'secret') {
         roomState.pedestal = { item: drawItem() };
         for (let i = 0; i < C.shop.secret_bits; i++) {
@@ -502,10 +518,11 @@
     if (tag) {
       const i = run.pool.findIndex(id => (ITEM[id].tags || []).includes(tag));
       if (i >= 0) return run.pool.splice(i, 1)[0];
-      const any = D.items.filter(it => (it.tags || []).includes(tag));
+      const any = D.items.filter(it => (it.tags || []).includes(tag) && (!it.worlds || it.worlds.includes(WORLD.id)));
       if (any.length) return any[Math.floor(run.rng() * any.length)].id;
     }
-    return run.pool.length ? run.pool.pop() : D.items[Math.floor(run.rng() * D.items.length)].id;
+    const any = D.items.filter(it => !it.worlds || it.worlds.includes(WORLD.id));
+    return run.pool.length ? run.pool.pop() : any[Math.floor(run.rng() * any.length)].id;
   }
 
   function tryLeaveRoom() {
@@ -640,7 +657,8 @@
     SFX.uiSelect();
     const c = o.cost || {};
     run.bits -= c.bits || 0; run.keys -= c.keys || 0; player.hp -= c.hp || 0;
-    const oc = Core.pickWeighted(run.rng, o.outcomes), g = oc.give || {};
+    let oc = Core.pickWeighted(run.rng, o.outcomes);
+    const g = oc.give || {};
     const leave = !oc.text && !Object.keys(g).length && !Object.keys(c).length;
     choiceMenu = null; evoEl.style.display = 'none';
     if (leave) return; // 그냥 간다: 다시 다가오면 또 열린다
@@ -650,6 +668,11 @@
     if (g.heal) player.hp = Math.min(maxHp(), player.hp + g.heal);
     if (g.fragments) run.fragmentsBonus += g.fragments;
     if (g.flag && !run.flags.includes(g.flag)) run.flags.push(g.flag);
+    if (g.fuse) {
+      const prev = run.forms.filter(id => id !== player.baseForm.id && !MON[id].sync);
+      if (prev.length) { run.fusion = prev[prev.length - 1]; flashT = 0.3; SFX.evolve(); }
+      else { oc = { text: '녹일 지난 형태가 없습니다. 보스를 잡고 진화한 뒤 다시 오세요.' }; }
+    }
     if (g.item) roomState.pedestal = { item: drawItem() };
     SFX.item();
     if (oc.text) showMsg(`<span style="font-size:0.7em">${oc.text}</span>`, 2);
@@ -659,6 +682,13 @@
   function pickUpItem(id) {
     const def = ITEM[id];
     const before = maxHp();
+    if (def.type === 'cartridge') { // 1회용: 슬롯에 넣어 두고 C로 쓴다 (하나만)
+      run.cartridge = id;
+      SFX.item();
+      showMsg(`${def.name}<br><span style="font-size:0.6em;color:#e5e7eb">C로 10초 동안 기본 공격 빌리기</span>`, 2);
+      return;
+    }
+    if (def.type === 'module') run.items = run.items.filter(x => ITEM[x].type !== 'module'); // 아머는 한 벌만
     run.items.push(id);
     run.mods = Core.itemMods(run.items, ITEM, modOpts());
     run.tags = Core.itemTags(run.items, ITEM);
@@ -700,7 +730,7 @@
         sw.hits.push(e);
       }
     }
-    if (player.form.reflect) { // 미러클로 계열: 부채꼴 안의 적 탄을 내 탄으로 되돌린다
+    if (player.form.reflect || shotForm().reflect) { // 미러클로 계열 (카트리지 · 융합 포함): 부채꼴 안의 적 탄을 내 탄으로 되돌린다
       let n = 0;
       for (const b of bullets) {
         if (!b.active || b.friendly) continue;
@@ -757,7 +787,7 @@
 
   function firePlayer(dir, chargeMult) {
     const P = C.player;
-    const pat = C.shot_patterns[player.form.shot];
+    const pat = C.shot_patterns[shotId()];
     const speed = P.base_bullet_speed * (pat.speed_mult || 1);
     const life = (P.base_range * stat('range') / 100 * (pat.range_mult || 1)) / speed;
     const cm = chargeMult || 1;
@@ -792,8 +822,22 @@
     floatText(player.x, player.y - f.size - 4, sp.label, '#fde68a');
   }
 
+  // 동기화 합체: 정점형 + 짝 두 사람의 유대 물건을 모두 가졌을 때
+  function syncReady() {
+    const sy = PARTNER.sync;
+    if (!sy || player.baseForm.stage < 4) return false;
+    return [PARTNER.id, sy.with].every(pid => run.items.some(id => ITEM[id].partner === pid));
+  }
   function tryTempEvolve() {
     if (player.tempT > 0 || player.bond < C.bond.max) return;
+    if (syncReady()) {
+      const m = MON[PARTNER.sync.form];
+      player.form = m; player.tempT = C.bond.sync_duration; player.bond = 0;
+      if (!run.forms.includes(m.id)) run.forms.push(m.id);
+      flashT = 0.4; SFX.evolve();
+      showMsg(`동기화 합체 — ${m.name}<br><span style="font-size:0.6em">${PARTNER.child} × ${PARTNER_BY[PARTNER.sync.with].child}</span>`, 1.8);
+      return;
+    }
     const nextId = Core.Evolution.nextForm(PARTNER, player.route, player.baseForm.id);
     if (!nextId) { showMsg('더 올라갈 형태가 없습니다', 1.2); return; }
     player.form = MON[nextId];
@@ -880,7 +924,7 @@
     if (mv.x || mv.y) p.look = { x: mv.x, y: mv.y };
 
     const manual = shootInput(), dir = manual || autoAim();
-    const shotPat = C.shot_patterns[p.form.shot];
+    const shotPat = C.shot_patterns[shotId()];
     p.fireCd -= dt;
     if (shotPat.charge_time && manual) { // 충전형: 누르는 동안 모으고, 떼면 쏜다
       p.aim = manual; p.look = manual;
@@ -910,6 +954,12 @@
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     if (held('melee') && p.meleeCd <= 0) { meleeSwing(p.aim); p.meleeCd = C.melee.cooldown; }
 
+    if (run.cartT > 0) { run.cartT -= dt; if (run.cartT <= 0) { run.cartForm = null; showMsg('카트리지가 다 닳았습니다', 1); } }
+    if (pressed('use_item') && run.cartridge && run.cartT <= 0) {
+      const cp = PARTNER_BY[ITEM[run.cartridge].effects[0].partner];
+      run.cartForm = cp.start_monster; run.cartT = C.cartridge.duration; run.cartridge = null;
+      SFX.special(); floatText(p.x, p.y - 30, MON[cp.start_monster].attacks.shot, '#f9a8d4');
+    }
     p.specialCd = Math.max(0, p.specialCd - dt);
     if (pressed('special') && p.specialCd <= 0) useSpecial();
     if (pressed('temp_evolve')) tryTempEvolve();
@@ -1113,6 +1163,8 @@
     },
     // 공용 보스 컨트롤러: 지금 페이즈의 패턴을 차례로 쓴다
     boss(e, dt) {
+      e.hpLog = e.hpLog || [];
+      if (!e.hpLog.length || time - e.hpLog[0].t > 0.5) { e.hpLog.unshift({ t: time, hp: e.hp }); e.hpLog.length = Math.min(e.hpLog.length, 12); }
       if (e.invulnT > 0) { e.invulnT -= dt; return; }
       const ph = e.def.phases[e.phase];
       if (!e.act) {
@@ -1150,10 +1202,46 @@
           SFX.enemyShot(); e.waitT = pat.wait;
         } else if (pat.type === 'stack') {
           e.act = { pat, t: 0, n: 0, list: [], stage: 'stack' };
+        } else if (pat.type === 'shock') { // 방 전체 감전: 안전 지대만 남긴다
+          const safe = [];
+          for (let i = 0; i < pat.safe; i++) safe.push({ x: FLOOR.x0 + 30 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 60), y: FLOOR.y0 + 24 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 48) });
+          e.act = { pat, t: pat.telegraph, safe };
+        } else if (pat.type === 'rewind') {
+          e.act = { pat, t: pat.telegraph };
+        } else if (pat.type === 'mimic') { // 지난 런의 형태 궁극기 모양을 흉내
+          const lf = MON[(save.lastBuild && save.lastBuild.form) || PARTNER.start_monster], sp = C.specials[lf.special.name];
+          const n = Math.min(sp.count, 20), speed = pat.speed * bulletMult();
+          for (let i = 0; i < n && enemyBulletCount() < C.boss.max_bullets_on_screen; i++) {
+            const a = sp.kind === 'ring' ? i / n * Math.PI * 2 : toP + (i - (n - 1) / 2) * Math.max(6, sp.spread_deg) * Math.PI / 180;
+            spawnBullet({ x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 5, r: Math.min(6, sp.radius), dmg: C.enemy_bullet.damage, attr: e.attr, friendly: false });
+          }
+          floatText(e.x, e.y - 40, lf.name + ' 흉내', '#e2e8f0'); SFX.enemyShot();
+          e.waitT = pat.wait;
         }
         return;
       }
       const A = e.act, pat = A.pat;
+      if (pat.type === 'shock') {
+        A.t -= dt;
+        if (A.t <= 0) {
+          const safe = A.safe.some(s => Math.hypot(player.x - s.x, player.y - s.y) < pat.safe_radius);
+          if (!safe && player.flyT <= 0) hurtPlayer(pat.damage);
+          flashT = 0.12; SFX.bossPhase();
+          e.act = null; e.waitT = pat.wait;
+        }
+        return;
+      }
+      if (pat.type === 'rewind') {
+        A.t -= dt;
+        if (A.t <= 0) {
+          for (const b of bullets) if (b.active && !b.friendly) { b.vx = -b.vx; b.vy = -b.vy; b.life = Math.max(b.life, 1.5); }
+          const old = (e.hpLog || []).find(h => time - h.t >= pat.back);
+          if (old && old.hp > e.hp) e.hp = Math.min(e.maxHp, e.hp + Math.min(old.hp - e.hp, e.maxHp * pat.heal_max));
+          floatText(e.x, e.y - 40, '되감기', '#67e8f9'); SFX.bossPhase();
+          e.act = null; e.waitT = pat.wait;
+        }
+        return;
+      }
       if (pat.type === 'stack') { // 둘레에 멈춘 탄을 쌓았다가 한꺼번에 바깥으로 터뜨린다
         A.t -= dt;
         if (A.stage === 'stack' && A.t <= 0) {
@@ -1600,7 +1688,12 @@
       ctx.globalAlpha = 1;
     }
     drawBody(p.x, p.y, f.size, f.color, f.attribute, String(f.stage), { sprite: f.sprite, facing: p.facing, dir: p.look, h: p.h });
-    const cp = C.shot_patterns[f.shot];
+    const cp = C.shot_patterns[shotId()];
+    const mod = run.items.find(id => ITEM[id].type === 'module');
+    if (mod) { // 패치 모듈: 아머 테
+      ctx.strokeStyle = ITEM[mod].color; ctx.lineWidth = 1;
+      ctx.strokeRect(Math.round(p.x - f.size * 0.4), Math.round(p.y - f.size * 0.85 - p.h), Math.round(f.size * 0.8), Math.round(f.size * 0.8));
+    }
     if (cp.charge_time && p.holdT > 0) { // 충전 고리
       const k = Math.min(1, p.holdT / cp.charge_time);
       ctx.strokeStyle = k >= 1 ? `rgba(254,243,199,${0.6 + 0.4 * Math.sin(time * 20)})` : 'rgba(186,230,253,0.8)'; ctx.lineWidth = 1;
@@ -1655,6 +1748,16 @@
     if (e.state === 'telegraph') {
       ctx.strokeStyle = 'rgba(239,68,68,0.8)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(e.tx, e.ty, 6, 0, Math.PI * 2); ctx.stroke();
+    }
+    if (A && A.pat.type === 'shock') {
+      ctx.fillStyle = `rgba(250,204,21,${0.08 + 0.08 * Math.sin(time * 30)})`;
+      ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0);
+      ctx.strokeStyle = '#86efac'; ctx.lineWidth = 1;
+      for (const s of A.safe) { ctx.beginPath(); ctx.ellipse(s.x, s.y, A.pat.safe_radius, A.pat.safe_radius * 0.6, 0, 0, Math.PI * 2); ctx.stroke(); }
+    }
+    if (A && A.pat.type === 'rewind') {
+      ctx.strokeStyle = `rgba(103,232,249,${0.5 + 0.5 * Math.sin(time * 20)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(e.x, e.y - size / 2, size * (0.7 + A.t), 0, Math.PI * 2); ctx.stroke();
     }
     if (A && A.pat.type === 'slam') {
       ctx.strokeStyle = `rgba(239,68,68,${0.5 + 0.5 * Math.sin(time * 25)})`; ctx.lineWidth = 1;
@@ -1736,7 +1839,7 @@
       } else if (!h.warn && h.t <= 0) holes.splice(i, 1);
       else if (!h.warn && player.flyT <= 0 && player.dashT <= 0 && Math.hypot(player.x - h.x, (player.y - h.y) * 1.6) < C.collapse.hole_radius) hurtPlayer(C.collapse.damage);
     }
-    if (WORLD.gimmick !== 'collapse' || room.type !== 'normal' || roomState.cleared || !enemies.length) return;
+    if (gimmick() !== 'collapse' || room.type !== 'normal' || roomState.cleared || !enemies.length) return;
     run.collapseT += dt;
     if (run.collapseT < C.collapse.period) return;
     run.collapseT = 0;
@@ -1756,13 +1859,13 @@
   }
 
   function stormLevel() {
-    if (WORLD.gimmick !== 'sandstorm') return 0;
+    if (gimmick() !== 'sandstorm') return 0;
     const S = C.sandstorm, ph = run.stormClock % S.period, start = S.period - S.duration;
     if (ph < start) return 0;
     return Math.min(1, (ph - start) / S.ramp, (S.period - ph) / S.ramp);
   }
   function updateStorm(dt) {
-    if (WORLD.gimmick !== 'sandstorm') return;
+    if (gimmick() !== 'sandstorm') return;
     run.stormClock += dt;
     const on = stormLevel() > 0;
     if (on && !run.stormOn) showMsg('모래 폭풍!', 1.0);
@@ -1964,6 +2067,16 @@
     return `<span class="badge" style="background:${a.color}">${a.label}</span>`;
   }
 
+  function slotText() {
+    const parts = [];
+    const mod = run.items.find(id => ITEM[id].type === 'module');
+    if (mod) parts.push(ITEM[mod].name);
+    if (run.cartT > 0) parts.push(`${MON[run.cartForm].name} ${run.cartT.toFixed(0)}초`);
+    else if (run.cartridge) parts.push(`C ${ITEM[run.cartridge].name}`);
+    if (run.fusion) parts.push(`융합 ${MON[run.fusion].name}`);
+    if (syncReady()) parts.push('합체 가능');
+    return parts.length ? ' · ' + parts.join(' · ') : '';
+  }
   function updateInfo() {
     const p = player, f = p.form;
     const L = lcdRect(PANELS.link), Dp = lcdRect(PANELS.data), S = lcdRect(PANELS.skill);
@@ -1980,7 +2093,7 @@
       { l: L.x + 3, t: L.y + 39, s: `용량 <b>${playerCapacity()}${C.capacity.unit}</b>`, c: 'lcd small' },
       { l: L.x + 3, t: L.y + 47, s: state, c: 'lcd small' },
       { l: Dp.x + 3, t: Dp.y + 1, s: tagText, c: 'lcd small' },
-      { l: Dp.x + 3, t: Dp.y + 10, s: `아이템 ${run.items.length} · 코드 ${codeTotal}`, c: 'lcd small' },
+      { l: Dp.x + 3, t: Dp.y + 10, s: `아이템 ${run.items.length} · 코드 ${codeTotal}` + slotText(), c: 'lcd small' },
       { l: Dp.x + 3, t: Dp.y + 19, s: `${WORLD.name} ${floor.index + 1}층 ${floor.theme.name}`, c: 'lcd small' },
       { l: S.x + 3, t: S.y + 27, s: C.move_skills[f.move_skill].label, c: 'lcd tiny' },
       { l: S.x + 28, t: S.y + 27, s: '간접', c: 'lcd tiny' },
@@ -2037,6 +2150,7 @@
     { id: 'upgrade', label: '영구 강화', sub: () => `기록 조각 ${save.fragments}` },
     { id: 'dex', label: '도감', sub: () => `소스 코드 · 형태 · 적` },
     { id: 'talk', label: '아카이브 할멈', sub: () => '이야기 듣기' },
+    { id: 'virtue', label: '덕목 각성', sub: () => `각성 ${Object.keys(save.awakened).length}/8 · 마지막 월드 클리어 ${Object.keys(save.finalClears).length}/8` },
     { id: 'options', label: '설정', sub: () => '적 탄 속도 · 피격 판정 · 자동 사격' },
     { id: 'wipe', label: '기록 지우기', sub: () => '저장을 처음으로' }
   ];
@@ -2110,9 +2224,9 @@
     let line;
     if (save.talk < L.first.length) line = L.first[save.talk];
     else {
-      const ok = k => k === 'after_ending' ? !!save.flags.ending_normal : Core.Meta.worldCleared(save, Number(k.slice(-1)));
+      const ok = k => k === 'after_ending' ? !!save.flags.ending_normal : k === 'after_true' ? !!save.flags.ending_true : Core.Meta.worldCleared(save, Number(k.slice(-1)));
       const pool = L.default.concat(save.clears > 0 ? L.after_clear : [],
-        ...['after_world1', 'after_world2', 'after_ending'].filter(k => L[k] && ok(k)).map(k => L[k]));
+        ...['after_world1', 'after_world2', 'after_ending', 'after_world4', 'after_world5', 'after_world6', 'after_world7', 'after_true'].filter(k => L[k] && ok(k)).map(k => L[k]));
       line = pool[(save.talk - L.first.length) % pool.length];
     }
     save.talk++;
@@ -2128,6 +2242,7 @@
       const ids = [p.start_monster].concat(...Object.values(p.routes).map(r => r.forms)).filter((id, i, a) => a.indexOf(id) === i);
       for (const id of ids) out.push({ kind: 'form', id, partner: p });
     }
+    for (const m of D.monsters) if (m.sync) out.push({ kind: 'form', id: m.id, partner: D.partners.find(p => p.sync && p.sync.form === m.id) });
     for (const e of D.enemies) if (!/_small$/.test(e.id)) out.push({ kind: 'enemy', id: e.id });
     for (const b of D.bosses) out.push({ kind: 'boss', id: b.id });
     return out;
@@ -2164,7 +2279,7 @@
         <div class="ptitle">기술</div>${skillLines(m)}
         <div class="ptitle">진화</div>${routeTxt}`
         : `<div class="big">？？？</div><div>${C.stage_labels[m.stage]} · ${en.partner.child}의 파트너</div>
-        <div class="ptitle">여는 법</div>${Core.Meta.isUnlocked(save, en.partner.unlock) ? routeTxt + '에서 진화하면 기록됩니다' : `${D.worlds[en.partner.unlock.world_clear].name}를 깨면 파트너가 열립니다`}`;
+        <div class="ptitle">여는 법</div>${Core.Meta.isUnlocked(save, en.partner.unlock) ? routeTxt + '에서 진화하면 기록됩니다' : `${unlockText(en.partner.unlock)}에 파트너가 열립니다`}`;
     } else {
       const def = en.kind === 'enemy' ? ENEMY[en.id] : BOSS[en.id], n = save.dex.enemies[en.id] || 0;
       const where = D.worlds.filter(w => w.floors.some(f => (f.enemies || []).includes(en.id) || f.boss === en.id)).map(w => w.name).join(' · ');
@@ -2203,10 +2318,18 @@
         <div class="dim foot">Enter 사기 · Esc 돌아가기</div>`;
     } else if (h.page === 'dex') {
       renderDex(); return;
+    } else if (h.page === 'virtue') {
+      body = D.partners.map((p, i) => {
+        const have = save.virtue[p.id] || 0, aw = save.awakened[p.id], fin = save.finalClears[p.id];
+        return `<div class="opt ${i === h.sel ? 'sel' : ''}">${p.child} · ${p.virtue} <b>${aw ? '각성' : `조각 ${have}/${C.virtue.awaken_cost}`}</b>
+          <span class="dim">${fin ? '휴지통 바다 클리어' : '휴지통 바다 아직'}${aw ? ' · 유대 게이지를 가득 채우고 출발' : ''}</span></div>`;
+      }).join('');
+      body = `<div class="ptitle">덕목 각성 · 클리어할 때마다 그 아이의 덕목 조각 +${C.virtue.per_clear} (휴지통 바다 +${C.virtue.per_clear + C.virtue.final_bonus})</div>${body}
+        <div class="dim foot">트루 엔딩: 8명 모두 휴지통 바다 클리어 + 8개 덕목 각성 · Enter 각성 · Esc 돌아가기</div>`;
     } else if (h.page === 'setup') {
       const sp = setupPick(), L = setupLists();
       const lockedP = D.partners.filter(p => !L.partners.includes(p)).map(p => `${p.child}(${unlockText(p.unlock)})`);
-      const lockedW = D.worlds.filter(w => !L.worlds.includes(w)).map(w => `${w.name}(${D.worlds[w.unlock.world_clear].name} 클리어)`);
+      const lockedW = D.worlds.filter(w => !L.worlds.includes(w)).map(w => `${w.name}(${w.unlock.world_clear_all ? w.unlock.world_clear_all.map(n => D.worlds[n].name).join(' · ') : D.worlds[w.unlock.world_clear].name} 클리어)`);
       const lockedD = Object.entries(C.difficulty).filter(([id]) => !L.diffs.includes(id)).map(([, d]) => `${d.label}(${C.difficulty[d.unlock.clear_on].label}로 클리어)`);
       const sm = MON[sp.partner.start_monster];
       const rows = [
@@ -2232,7 +2355,7 @@
   function updateHub() {
     const h = hub, k = menuKeys();
     const n = h.page === 'main' ? HUB_MAIN.length : h.page === 'upgrade' ? HUB.upgrades.length
-      : h.page === 'setup' ? 4 : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
+      : h.page === 'setup' ? 4 : h.page === 'virtue' ? D.partners.length : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
     if (k.up) { h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
     if (k.down) { h.sel = (h.sel + 1) % n; h.wipeArm = false; }
     if (h.page === 'setup' && h.sel < 3 && (k.left || k.right)) cycleSetup(h.sel, k.left ? -1 : 1);
@@ -2245,6 +2368,7 @@
         if (id === 'upgrade') { h.page = 'upgrade'; h.sel = 0; }
         if (id === 'dex') { h.page = 'dex'; h.sel = 0; }
         if (id === 'talk') { h.page = 'talk'; h.line = nextTalkLine(); }
+        if (id === 'virtue') { h.page = 'virtue'; h.sel = 0; }
         if (id === 'wipe') {
           if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; beep(200, 0.3, 'sawtooth', 0.5, 60); }
           else h.wipeArm = true;
@@ -2252,6 +2376,9 @@
       } else if (h.page === 'upgrade') {
         const out = Core.Meta.buy(save, HUB.upgrades[h.sel]);
         if (out.ok) { save = out.save; writeSave(); SFX.item(); } else SFX.uiError();
+      } else if (h.page === 'virtue') {
+        const out = Core.Meta.awaken(save, D.partners[h.sel].id, C.virtue.awaken_cost);
+        if (out.ok) { save = out.save; writeSave(); SFX.evolve(); } else SFX.uiError();
       } else if (h.page === 'talk') h.line = nextTalkLine();
       else if (h.page === 'setup') { newRun(randomSeed()); return; }
       else if (h.page === 'options') { const id = OPTION_IDS[h.sel]; save.options[id] = !save.options[id]; writeSave(); }
@@ -2296,6 +2423,12 @@
     drawBody(cx - 20, cy - 10, 20, '#a78bfa', 'mixed', '', { facing: 1 });
     drawBody(cx + 24, cy + 6, 24, MON[PARTNER.start_monster].color, MON[PARTNER.start_monster].attribute, '1',
       { sprite: MON[PARTNER.start_monster].sprite, facing: -1, h: Math.abs(Math.sin(time * 3)) * 2 });
+    // 클리어한 월드의 주민이 섬으로 이사 온다
+    D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
+      const x = cx + 50 + i * 18, y = cy - 22 + (i % 2) * 8;
+      drawBody(x, y, 16, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: -1, h: Math.abs(Math.sin(time * 2 + i)) });
+    });
+    if (save.flags.ending_true) drawBody(cx - 70, cy - 6, 22, '#e2e8f0', 'mixed', '', { facing: 1 }); // 새 섬지기
     // 링커 섬광 (되감기 지점)
     ctx.strokeStyle = `rgba(242,193,78,${0.4 + 0.3 * Math.sin(time * 4)})`; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.ellipse(cx + 40, cy + 30, 16, 6, 0, 0, Math.PI * 2); ctx.stroke();
@@ -2393,7 +2526,7 @@
     }
 
     drawRoom();
-    if (WORLD.gimmick === 'mirror') { ctx.fillStyle = C.mirror.tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
+    if (gimmick() === 'mirror') { ctx.fillStyle = C.mirror.tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();
     drawWorld();
     drawLobs();
@@ -2420,6 +2553,6 @@
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), get holes() { return holes; }, get ending() { return ending; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }
   };
 })();

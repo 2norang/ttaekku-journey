@@ -139,7 +139,7 @@ test('정직: 손상 아이템 단점이 절반 (글리치 눈 체력 -0.5 → -
   near(Core.itemMods(['glitch_eye'], I).max_hp, -0.5);
 });
 test('월드 0~3, 스택 탑을 깨면 노멀 엔딩', () => {
-  eq(D.worlds.map(w => w.name).join(','), '캐시 섬,패킷 사막,미러 성,스택 탑');
+  eq(D.worlds.slice(0, 4).map(w => w.name).join(','), '캐시 섬,패킷 사막,미러 성,스택 탑');
   eq(D.worlds[3].ending, 'normal'); ok(D.hub.endings.normal.pages.length > 0);
   D.worlds.forEach(w => eq(w.floors.length, 4, w.name));
 });
@@ -251,7 +251,7 @@ test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(part
 
 console.log('아이템');
 const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
-test('아이템 45종', () => eq(D.items.length, 45));
+test('아이템 65종 (모듈 4 · 카트리지 8 · 유대 8 포함)', () => eq(D.items.length, 65));
 test('원소 10종: 설정 · 상성표가 같은 목록', () => {
   const a = Object.keys(D.config.elements).sort().join(), b = Object.keys(D.element_chart.strong).sort().join();
   eq(Object.keys(D.config.elements).length, 10); eq(a, b);
@@ -374,6 +374,66 @@ console.log('보스');
 test('크래시 크로우: 페이즈마다 속성이 다름', () => {
   const b = D.bosses[0]; eq(b.phases.length, 2);
   if (b.phases[0].attribute === b.phases[1].attribute) throw new Error('같은 속성');
+});
+
+// ---------- 6단계 ----------
+test('월드 4~6은 스택 탑 클리어로, 휴지통 바다는 4·5·6 모두 클리어로 열림', () => {
+  const M = Core.Meta;
+  let s = M.newSave();
+  for (const w of [0, 1, 2, 3]) s = M.commitRun(s, { clear: true, world: w, difficulty: 'normal' }, D.config.meta.fragments).save;
+  for (const n of [4, 5, 6]) ok(M.isUnlocked(s, D.worlds[n].unlock), `${n} 열림`);
+  ok(!M.isUnlocked(s, D.worlds[7].unlock), '7 아직');
+  for (const w of [4, 5]) s = M.commitRun(s, { clear: true, world: w, difficulty: 'normal' }, D.config.meta.fragments).save;
+  ok(!M.isUnlocked(s, D.worlds[7].unlock), '6 빠지면 닫힘');
+  s = M.commitRun(s, { clear: true, world: 6, difficulty: 'normal' }, D.config.meta.fragments).save;
+  ok(M.isUnlocked(s, D.worlds[7].unlock), '7 열림');
+});
+test('월드 4~7: 층마다 보스가 있고 휴지통 바다는 층마다 장치', () => {
+  const B = new Set(D.bosses.map(b => b.id));
+  for (const w of D.worlds.slice(4)) for (const f of w.floors) ok(B.has(f.boss), `${w.name} ${f.name}`);
+  eq(D.worlds[7].floors.map(f => f.gimmick).join(','), 'bug_chip,sandstorm,mirror,collapse');
+  eq(D.worlds[7].ending, 'final');
+});
+test('덕목 조각: 클리어마다 +1, 휴지통 바다는 +2, 3개로 각성', () => {
+  const M = Core.Meta, cfg = Object.assign({}, D.config.meta.fragments, { virtue: D.config.virtue });
+  let s = M.newSave();
+  s = M.commitRun(s, { clear: true, world: 1, difficulty: 'normal', partner: 'daon' }, cfg).save;
+  eq(s.virtue.daon, 1);
+  s = M.commitRun(s, { clear: true, world: 7, difficulty: 'normal', partner: 'daon', final: true }, cfg).save;
+  eq(s.virtue.daon, 3); ok(s.finalClears.daon);
+  ok(!M.awaken(s, 'ian', 3).ok, '조각 없음');
+  const r = M.awaken(s, 'daon', 3); ok(r.ok); ok(r.save.awakened.daon); eq(r.save.virtue.daon, 0);
+  ok(!M.awaken(r.save, 'daon', 3).ok, '두 번은 안 됨');
+  ok(M.normalize(JSON.parse(JSON.stringify(r.save))).awakened.daon, '저장 유지');
+});
+test('트루 엔딩 조건: 8명 모두 휴지통 바다 클리어 + 각성', () => {
+  const M = Core.Meta; const s = M.newSave();
+  ok(!M.trueReady(s, D.partners));
+  for (const p of D.partners) { s.finalClears[p.id] = true; s.awakened[p.id] = true; }
+  ok(M.trueReady(s, D.partners));
+  delete s.awakened.ria; ok(!M.trueReady(s, D.partners));
+  ok(D.hub.endings.true && D.hub.endings.final, '엔딩 글');
+});
+test('동기화 합체: 짝이 서로 맞고 합체 형태는 정점형 sync', () => {
+  const P = Object.fromEntries(D.partners.map(p => [p.id, p]));
+  for (const p of D.partners) {
+    eq(P[p.sync.with].sync.with, p.id); eq(P[p.sync.with].sync.form, p.sync.form);
+    const m = D.monsters.find(x => x.id === p.sync.form); ok(m.sync && m.stage === 4, p.sync.form);
+    ok(D.items.some(it => it.partner === p.id && it.tags.includes('bond')), p.id + ' 유대 물건');
+  }
+});
+test('패치 모듈은 탄 모양을 바꾸고, 모듈 · 카트리지는 그 월드 전용', () => {
+  const m = itemMods(['mod_rail'], IT); eq(m.shot, 'pierce2');
+  ok(D.config.shot_patterns[m.shot], '탄 모양 있음');
+  for (const it of D.items.filter(i => i.type === 'module')) eq(it.worlds.join(), '4');
+  for (const it of D.items.filter(i => i.type === 'cartridge')) { eq(it.worlds.join(), '5'); ok(D.partners.some(p => p.id === it.effects[0].partner)); }
+});
+test('새 보스 패턴: 마더보드 감전 · 롤백 되감기 · 디프래그 흉내, 레거시는 지난 보스 페이즈', () => {
+  const B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
+  const types = id => B[id].phases.flatMap(p => p.patterns.map(x => x.type));
+  ok(types('motherboard').includes('shock')); ok(types('rollback').includes('rewind')); ok(types('defrag').includes('mimic'));
+  eq(B.defrag.phases.length, 4);
+  eq(JSON.stringify(B.legacy.phases[2].patterns), JSON.stringify(B.overflow.phases[2].patterns));
 });
 
 console.log(`\n${pass} 통과, ${fail} 실패`);

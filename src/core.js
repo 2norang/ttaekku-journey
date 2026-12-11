@@ -263,7 +263,7 @@
   function itemMods(itemIds, itemDefs, opts) {
     const honest = opts && opts.honest;
     const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0,
-      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null };
+      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null, shot: null };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
@@ -275,6 +275,7 @@
         else if (ef.type === 'invuln') mods.invuln_add += a(ef.add);
         else if (ef.type === 'pierce') mods.pierce += ef.add;
         else if (ef.type === 'element') mods.element = ef.element; // 나중에 주운 칩이 이긴다
+        else if (ef.type === 'shot') mods.shot = ef.shot;          // 패치 모듈의 탄 모양
         else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
       }
     }
@@ -314,7 +315,7 @@
   const Meta = {
     newSave() {
       return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, talk: 0,
-        clearsBy: {}, options: {}, flags: {}, last: { partner: null, world: 0, difficulty: 'normal' } };
+        clearsBy: {}, options: {}, flags: {}, virtue: {}, awakened: {}, finalClears: {}, lastBuild: null, last: { partner: null, world: 0, difficulty: 'normal' } };
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -332,6 +333,10 @@
       if (s.clears > 0 && !Object.keys(s.clearsBy).length) s.clearsBy['0:normal'] = s.clears; // 3단계 저장
       for (const [k, v] of Object.entries(raw.options || {})) s.options[k] = !!v;
       for (const [k, v] of Object.entries(raw.flags || {})) if (v) s.flags[k] = true;
+      for (const [k, v] of Object.entries(raw.virtue || {})) s.virtue[k] = num(v);
+      for (const [k, v] of Object.entries(raw.awakened || {})) if (v) s.awakened[k] = true;
+      for (const [k, v] of Object.entries(raw.finalClears || {})) if (v) s.finalClears[k] = true;
+      if (raw.lastBuild && typeof raw.lastBuild.form === 'string') s.lastBuild = { form: raw.lastBuild.form };
       const last = raw.last || {};
       if (typeof last.partner === 'string') s.last.partner = last.partner;
       if (typeof last.world === 'number') s.last.world = last.world;
@@ -355,8 +360,15 @@
       const got = Meta.fragmentsFor(result, cfg);
       s.fragments += got;
       s.runs += 1;
+      if (result.form) s.lastBuild = { form: result.form };
       if (result.clear) {
         s.clears += 1;
+        // 덕목 조각: 클리어마다 그 파트너에게 (마지막 월드는 더)
+        const V = (cfg && cfg.virtue) || { per_clear: 1, final_bonus: 1 };
+        if (result.partner) {
+          s.virtue[result.partner] = (s.virtue[result.partner] || 0) + V.per_clear + (result.final ? V.final_bonus : 0);
+          if (result.final) s.finalClears[result.partner] = true;
+        }
         const key = `${result.world || 0}:${result.difficulty || 'normal'}`;
         s.clearsBy[key] = (s.clearsBy[key] || 0) + 1;
       }
@@ -386,8 +398,18 @@
       if (unlock.world_clear != null) return Meta.worldCleared(save, unlock.world_clear);
       if (unlock.world_enter != null) return !!(save.flags || {})['enter:' + unlock.world_enter];
       if (unlock.flag) return !!(save.flags || {})[unlock.flag];
+      if (unlock.world_clear_all) return unlock.world_clear_all.every(n => Meta.worldCleared(save, n));
       return false;
     },
+    // 덕목 각성: 그 파트너의 덕목 조각 cost개
+    awaken(save, pid, cost) {
+      if (save.awakened[pid] || (save.virtue[pid] || 0) < cost) return { ok: false, save };
+      const s = Meta.normalize(JSON.parse(JSON.stringify(save)));
+      s.virtue[pid] -= cost; s.awakened[pid] = true;
+      return { ok: true, save: s };
+    },
+    // 트루 엔딩: 모든 파트너로 마지막 월드를 깨고, 모든 덕목을 각성
+    trueReady(save, partners) { return partners.every(p => save.finalClears[p.id] && save.awakened[p.id]); },
     // 난이도 해금: { clear_on: 'normal' }은 어느 월드든 그 난이도로 깨면
     difficultyUnlocked(save, diff) {
       const u = diff.unlock;
@@ -445,6 +467,7 @@
     (data.partners || []).forEach(p => {
       need(monsterIds.has(p.start_monster), `${p.id}: start_monster ${p.start_monster} 없음`);
       need(p.unlock === null || (p.unlock && (typeof p.unlock.world_clear === 'number' || typeof p.unlock.world_enter === 'number' || typeof p.unlock.flag === 'string')), `${p.id}: unlock 형식`);
+      if (p.sync) need(monsterIds.has(p.sync.form) && (data.partners || []).some(q => q.id === p.sync.with), `${p.id}: sync 형식`);
       Object.entries(p.routes || {}).forEach(([name, r]) => {
         let prevStage = (data.monsters.find(m => m.id === p.start_monster) || {}).stage;
         r.forms.forEach(f => {
@@ -473,11 +496,11 @@
     (data.items || []).forEach(it => {
       need(!itemIds.has(it.id), `item id 중복: ${it.id}`);
       itemIds.add(it.id);
-      need(['passive', 'active', 'card'].includes(it.type), `${it.id}: 모르는 type ${it.type}`);
+      need(['passive', 'active', 'card', 'module', 'cartridge'].includes(it.type), `${it.id}: 모르는 type ${it.type}`);
       (it.tags || []).forEach(t => need(tagIds.includes(t), `${it.id}: 모르는 tag ${t}`));
       need(Array.isArray(it.effects) && it.effects.length > 0, `${it.id}: effects 없음`);
       (it.effects || []).forEach(ef => need(['stat', 'max_hp', 'heal', 'invuln', 'pierce', 'bond', 'melee', 'move_cd',
-        'special_cd', 'boss', 'bits', 'keys', 'element'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
+        'special_cd', 'boss', 'bits', 'keys', 'element', 'shot', 'cartridge'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
     });
     (data.partners || []).forEach(p => Object.values(p.routes).forEach(r =>
       Object.keys(r.tags || {}).forEach(t => need(tagIds.includes(t), `${p.id}: 루트 태그 ${t} 없음`))));
@@ -492,7 +515,7 @@
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
-          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'burrow', 'bounce_ring', 'stack'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'burrow', 'bounce_ring', 'stack', 'shock', 'rewind', 'mimic'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
           if (pt.type === 'summon') need(enemyIds.has(pt.enemy), `${b.id}: 소환 적 ${pt.enemy} 없음`);
         });
       });
@@ -508,7 +531,7 @@
         need(o.outcomes && o.outcomes.length > 0, `이벤트 ${ev.id} 선택 ${i}: outcomes 없음`);
         Object.keys(o.cost || {}).forEach(k => need(['bits', 'keys', 'hp'].includes(k), `이벤트 ${ev.id}: 모르는 cost ${k}`));
         (o.outcomes || []).forEach(oc => Object.keys(oc.give || {}).forEach(k =>
-          need(['bits', 'heal', 'keys', 'item', 'fragments', 'flag'].includes(k), `이벤트 ${ev.id}: 모르는 give ${k}`)));
+          need(['bits', 'heal', 'keys', 'item', 'fragments', 'flag', 'fuse'].includes(k), `이벤트 ${ev.id}: 모르는 give ${k}`)));
       });
     });
     if (data.hub) (data.hub.upgrades || []).forEach(up => {

@@ -1,5 +1,6 @@
 // 파트너 몬스터의 형태(진화형). 5단계: 8계열 35형태 (지크 · 프로스 6형태씩, 나머지 6계열은 정규 루트만).
 // reflect: 근접 공격이 부채꼴 안의 적 탄을 되돌려 보낸다(미러클로 계열).
+// sync: 동기화 합체 형태(6단계). 루트에 없고, 정점형에서 짝 파트너의 유대 아이템 2개를 모두 가지고 Q를 쓰면 8초 동안 된다.
 // 모든 형태가 원거리(방향키) · 근접(Shift) · 간접(F, 곡사)을 함께 쓴다. attacks: 세 공격의 기술 이름(도감 · HUD에 보임). move_skill(Space): dash(돌진, 닿은 적에게 피해) / fly(날기, 지상 적과 탄을 넘어감).
 // sprite 파일이 없으면 플레이스홀더(속성 색 테두리 원 + 단계 숫자)를 그린다.
 var GAME_DATA = GAME_DATA || {};
@@ -321,5 +322,42 @@ GAME_DATA.monsters = [
     "special": {"name": "halo_nova", "cooldown": 13},
     "reflect": true,
     "sprite": "assets/sprites/halo_crab.png", "size": 48, "color": "#fef3c7"
+  },
+  {
+    "id": "solstice", "name": "솔스티스", "stage": 4, "sync": true, "attribute": "guard", "element": "light",
+    "attacks": {"shot": "하지 광선", "melee": "서리불꽃 베기", "lob": "해빙 구슬"},
+    "move_skill": "fly",
+    "stats": {"hp": 4, "speed": 130, "attack": 240, "fire_rate": 140, "range": 130},
+    "shot": "pierce_spread3",
+    "special": {"name": "solar_burst", "cooldown": 6},
+    "sprite": "assets/sprites/solstice.png", "size": 48, "color": "#fef3c7"
+  },
+  {
+    "id": "thunderwing", "name": "썬더윙", "stage": 4, "sync": true, "attribute": "logic", "element": "thunder",
+    "attacks": {"shot": "뇌운 날개탄", "melee": "번개 깃 베기", "lob": "뇌운 폭탄"},
+    "move_skill": "fly",
+    "stats": {"hp": 4, "speed": 145, "attack": 230, "fire_rate": 145, "range": 140},
+    "shot": "homing_spread3",
+    "special": {"name": "thunder_crown", "cooldown": 6},
+    "sprite": "assets/sprites/thunderwing.png", "size": 48, "color": "#fde047"
+  },
+  {
+    "id": "garden_shell", "name": "가든셸", "stage": 4, "sync": true, "attribute": "guard", "element": "wood",
+    "attacks": {"shot": "정원 물결", "melee": "등딱지 정원 밀기", "lob": "꽃씨 해일"},
+    "move_skill": "dash",
+    "stats": {"hp": 6, "speed": 100, "attack": 250, "fire_rate": 110, "range": 110},
+    "shot": "wave_double",
+    "special": {"name": "grove_quake", "cooldown": 6},
+    "sprite": "assets/sprites/garden_shell.png", "size": 48, "color": "#4ade80"
+  },
+  {
+    "id": "halo_cloud", "name": "헤일로클라우드", "stage": 4, "sync": true, "attribute": "guard", "element": "light",
+    "attacks": {"shot": "후광 충전탄", "melee": "구름 집게", "lob": "빛구름"},
+    "move_skill": "fly",
+    "stats": {"hp": 4, "speed": 130, "attack": 235, "fire_rate": 125, "range": 120},
+    "shot": "charge_double",
+    "special": {"name": "halo_nova", "cooldown": 6},
+    "reflect": true,
+    "sprite": "assets/sprites/halo_cloud.png", "size": 48, "color": "#fffbeb"
   }
 ];

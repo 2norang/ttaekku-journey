@@ -1,4 +1,4 @@
-# 디지털 월드 — 브라우저 프로토타입 (1단계)
+# 디지털 월드 — 브라우저 프로토타입 (2단계: 던전)
 
 기획서: `C:\Users\whehd\OneDrive\Documents\Obsidian Vault\개발\패치워크\DESIGN.md`
 계획과 남은 질문: 같은 폴더의 `PLAN.md`, `OPEN_QUESTIONS.md`
@@ -8,6 +8,18 @@
 - 바탕화면의 `디지털 월드` 바로가기를 누릅니다.
 - 또는 `index.html`을 브라우저로 엽니다. 설치할 것은 없습니다.
 - 데이터 파일은 파일로 바로 열려야 해서 `data/*.js`에 JSON 모양 그대로 담았습니다.
+- 같은 지도를 다시 하려면 주소 뒤에 `?seed=12345`처럼 시드를 붙입니다. 지금 시드는 일시정지(P)나 지도(Tab)에서 보입니다.
+
+## 던전
+
+- 한 판 = 캐시 섬 4층(해변 → 초원 → 숲 → 옛 서버실). 층마다 시드로 지도를 만듭니다.
+- 방에 들어가면 문이 잠기고, 적을 모두 쓰러뜨리면 열립니다.
+- 미니맵(오른쪽 위): 지금 방 흰색, 들어간 방 회색, 옆에 있다고 아는 방 어두운 색. 노란 점 보물, 빨간 점 보스, 파란 점 상점, 보라 점 이벤트.
+- 보물 방: 받침대 위 아이템을 밟으면 줍습니다.
+- 보스 방: 크래시 크로우. 체력이 절반이 되면 1.5초 무적 뒤 속성이 침식 → 연산으로 바뀝니다.
+- 보스를 쓰러뜨리면 진화 선택 창이 뜹니다. 가진 아이템 태그와 소스 코드로 고를 수 있는 형태가 정해집니다.
+- 진화를 고르면 보상 아이템과 다음 층 구멍이 생깁니다.
+- 상점 · 이벤트 · 저주 방은 자리만 있습니다(3단계).
 
 ## 조작
 
@@ -19,11 +31,15 @@
 | 일시 진화 (유대 100%) | Q | LB |
 | 궁극기 | E | RB |
 | 원거리 공격 (4방향, 누르고 있으면 연사, 두 키면 나중에 누른 쪽) | 방향키 | 오른쪽 스틱 |
+| 지도 · 소지품 (누르고 있는 동안) | Tab | Select |
+| 진화 선택 창: 고르기 / 진화 | ← → / Enter · Space | 십자키 / A |
 | 일시정지 | P / Esc | Start |
-| 다시 시작 | R | |
+| 새 판 시작 | R | |
 | 소리 켜고 끄기 | M | |
 | 피격 판정 표시 | V | |
 | (테스트) 유대 게이지 채우기 | B | |
+| (테스트) 이 방 적 모두 처치 | K | |
+| (테스트) 소스 코드 해금 (변이·폭주 루트 시험) | U | |
 
 ## 조작감 (아이작 기준)
 
@@ -61,9 +77,9 @@ node tests/run.js
 
 ```
 index.html
-data/        config · attribute_chart · monsters · partners · enemies (수치는 모두 여기)
-src/core.js  순수 함수: DamageCalc, normalizeMove, snap8, Evolution, validateData
-src/game.js  화면 · 입력 · 플레이어 · 적 AI · 탄 오브젝트 풀
+data/        config · attribute_chart · monsters · partners · enemies · items · bosses · worlds (수치는 모두 여기)
+src/core.js  순수 함수: DamageCalc, 입력 보정, DungeonGenerator, EvolutionResolver, itemMods, validateData
+src/game.js  화면 · 입력 · 방 이동 · 플레이어 · 적 AI · 공용 보스 컨트롤러 · 진화 선택 창 · 탄 오브젝트 풀
 assets/sprites/  직접 그린 도트를 넣는 자리. 데이터의 sprite 경로에 파일이 있으면 그 그림을 씁니다.
 tests/run.js
 ```

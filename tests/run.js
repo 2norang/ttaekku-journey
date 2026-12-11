@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'attribute_chart', 'monsters', 'partners', 'enemies']) {
+for (const f of ['config', 'attribute_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -103,6 +103,93 @@ test('형태 점검이 잘못된 데이터를 잡음', () => {
   const bad = JSON.parse(JSON.stringify(D));
   bad.monsters[0].attribute = 'fire';
   if (validateData(bad).length === 0) throw new Error('오류를 못 잡음');
+});
+
+console.log('던전 생성');
+const { DungeonGenerator, EvolutionResolver, itemMods, itemTags } = Core;
+const DG = D.config.dungeon;
+function reachable(map) {
+  const seen = new Set([map.start]), q = [map.start];
+  while (q.length) for (const to of Object.values(map.rooms[q.shift()].doors)) if (!seen.has(to)) { seen.add(to); q.push(to); }
+  return seen;
+}
+const SEEDS = Array.from({ length: 300 }, (_, i) => i * 7919 + 13);
+const maps = SEEDS.map(s => DungeonGenerator.generate(s, DG));
+test('같은 시드면 같은 지도', () => {
+  const a = JSON.stringify(DungeonGenerator.generate(12345, DG)), b = JSON.stringify(DungeonGenerator.generate(12345, DG));
+  eq(a, b);
+});
+test('다른 시드면 다른 지도', () => {
+  if (JSON.stringify(DungeonGenerator.generate(1, DG)) === JSON.stringify(DungeonGenerator.generate(2, DG))) throw new Error('같음');
+});
+test('300개 시드: 모든 방이 연결됨', () => maps.forEach(m => eq(reachable(m).size, m.rooms.length, 'seed ' + m.seed)));
+test('300개 시드: 보스 방은 1개', () => maps.forEach(m => eq(m.rooms.filter(r => r.type === 'boss').length, 1, 'seed ' + m.seed)));
+test('300개 시드: 보스 방은 가장 먼 막다른 방', () => maps.forEach(m => {
+  const boss = m.rooms.find(r => r.type === 'boss');
+  eq(Object.keys(boss.doors).length, 1, 'boss 막다른 방');
+  const maxDist = Math.max(...m.rooms.filter(r => r.type !== 'secret').map(r => r.dist));
+  eq(boss.dist, maxDist, 'seed ' + m.seed);
+}));
+test('300개 시드: 일반 방 8~12개', () => maps.forEach(m => {
+  const n = m.rooms.filter(r => r.type === 'normal').length;
+  if (n < DG.normal_min || n > DG.normal_max) throw new Error(`seed ${m.seed}: ${n}개`);
+}));
+test('300개 시드: 특수 방 개수 (보물 1, 상점 1, 이벤트 1~2, 저주 0~1, 비밀 0~1)', () => maps.forEach(m => {
+  const c = t => m.rooms.filter(r => r.type === t).length;
+  eq(c('treasure'), 1); eq(c('shop'), 1); eq(c('start'), 1);
+  if (c('event') < 1 || c('event') > 2) throw new Error('event ' + c('event'));
+  if (c('curse') > 1 || c('secret') > 1) throw new Error('curse/secret');
+}));
+test('300개 시드: 문은 양쪽이 서로 이어짐', () => maps.forEach(m => m.rooms.forEach(r =>
+  Object.entries(r.doors).forEach(([d, to]) => eq(m.rooms[to].doors[Core.OPPOSITE[d]], r.id, 'seed ' + m.seed)))));
+test('300개 시드: 방이 격자 안에서 겹치지 않음', () => maps.forEach(m => {
+  const s = new Set(m.rooms.map(r => r.x + ',' + r.y)); eq(s.size, m.rooms.length);
+  m.rooms.forEach(r => { if (r.x < 0 || r.y < 0 || r.x >= DG.grid_w || r.y >= DG.grid_h) throw new Error('격자 밖'); });
+}));
+test('비밀 방은 보스 방과 붙지 않음', () => maps.forEach(m => {
+  const s = m.rooms.find(r => r.type === 'secret'); if (!s) return;
+  Object.values(s.doors).forEach(to => { if (m.rooms[to].type === 'boss') throw new Error('seed ' + m.seed); });
+}));
+
+console.log('런 진화 판정');
+const partner = D.partners[0];
+test('지크, 태그 없음: 플레어백이 기본 진화로 열림', () => {
+  const c = EvolutionResolver.resolve(partner, 'zik', {}, {});
+  eq(c.length, 1); eq(c[0].formId, 'flareback'); eq(c[0].available, true); eq(c[0].fallback, true);
+});
+test('지크, 끈기 1: 정규 루트 조건 충족', () => {
+  const c = EvolutionResolver.resolve(partner, 'zik', { perseverance: 1 }, {});
+  eq(c[0].available, true); eq(c[0].fallback, false); eq(c[0].route, 'normal');
+});
+test('플레어백: 후보 3개 (볼카노 · 블루퓨즈 · 써멀런)', () => {
+  const c = EvolutionResolver.resolve(partner, 'flareback', {}, {});
+  eq(c.map(x => x.formId).sort().join(','), 'bluefuse,thermal_run,volcano');
+});
+test('플레어백: 코드가 없으면 변이·폭주는 잠김', () => {
+  const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3, damaged: 3 }, {});
+  eq(c.find(x => x.formId === 'bluefuse').available, false);
+  eq(c.find(x => x.formId === 'thermal_run').available, false);
+  eq(c.find(x => x.formId === 'volcano').available, true); // 기본 진화
+});
+test('플레어백: 기계 태그 3 + 기계 코드 40이면 블루퓨즈 열림', () => {
+  const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3 }, { machine: 40 });
+  const b = c.find(x => x.formId === 'bluefuse');
+  eq(b.available, true); eq(b.route, 'variant');
+  eq(c.find(x => x.formId === 'volcano').available, false); // 다른 루트가 열렸으니 기본 진화는 없음
+});
+test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(partner, 'corona_drake', {}, {}).length, 0));
+
+console.log('아이템');
+const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
+test('아이템 10종', () => eq(D.items.length, 10));
+test('공격력 배율은 곱해짐', () => near(itemMods(['sharp_claw', 'grit_band'], IT).attack, 1.25 * 1.1));
+test('최대 체력 합산', () => near(itemMods(['roast_meat', 'cracked_core'], IT).max_hp, 0.5));
+test('태그 개수', () => { const t = itemTags(['roast_meat', 'sharp_claw', 'scope_lens'], IT); eq(t.wild, 2); eq(t.machine, 1); });
+
+console.log('보스');
+test('크래시 크로우: 페이즈마다 속성이 다름', () => {
+  const b = D.bosses[0]; eq(b.phases.length, 2);
+  if (b.phases[0].attribute === b.phases[1].attribute) throw new Error('같은 속성');
 });
 
 console.log(`\n${pass} 통과, ${fail} 실패`);

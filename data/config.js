@@ -57,15 +57,42 @@ GAME_DATA.config = {
 
   "enemy_bullet": { "speed": 90, "radius": 3, "damage": 0.5 },
 
-  "waves": {
-    "next_delay": 1.5,
-    "list": [
-      { "rusty_guard": 2 },
-      { "rusty_guard": 2, "lag_lizard": 1 },
-      { "noise_bat": 2, "lag_lizard": 1 },
-      { "rusty_guard": 2, "noise_bat": 2, "lag_lizard": 2 }
-    ],
-    "loop_extra": 1
+  "dungeon": {
+    "grid_w": 9,
+    "grid_h": 8,
+    "normal_min": 8,
+    "normal_max": 12,
+    "specials": { "treasure": 1, "shop": 1, "event": [1, 2], "curse": [0, 1], "secret": [0, 1] },
+    "min_boss_dist": 3,
+    "max_tries": 300,
+    "enemies_per_room": [2, 4],
+    "per_floor_extra": 1,
+    "boss_hp_per_floor": 0.25,
+    "door_width": 24,
+    "floors_per_world": 4
+  },
+
+  "boss": { "phase_invuln": 1.5, "max_bullets_on_screen": 60 },
+
+  "tags": {
+    "perseverance": { "label": "끈기", "color": "#f59e0b" },
+    "wild":         { "label": "야성", "color": "#84cc16" },
+    "machine":      { "label": "기계", "color": "#38bdf8" },
+    "damaged":      { "label": "손상", "color": "#ef4444" },
+    "purify":       { "label": "정화", "color": "#f0abfc" }
+  },
+
+  "code_families": { "machine": "기계", "damaged": "손상", "noise": "잡음" },
+
+  "route_labels": { "normal": "정규", "variant": "변이", "overload": "폭주" },
+
+  "room_labels": {
+    "start": "시작 방", "normal": "", "boss": "보스 방", "treasure": "보물 방",
+    "shop": "상점 — 3단계에서 만듭니다", "event": "이벤트 방 — 3단계에서 만듭니다",
+    "curse": "저주 방 — 3단계에서 만듭니다", "secret": "비밀 방"
+  },
+  "room_colors": {
+    "boss": "#ef4444", "treasure": "#facc15", "shop": "#60a5fa", "event": "#a78bfa", "curse": "#991b1b", "secret": "#9ca3af"
   },
 
   "attributes": {
@@ -113,7 +140,9 @@ GAME_DATA.config = {
     "restart":     ["KeyR"],
     "mute":        ["KeyM"],
     "debug_bond":  ["KeyB"],
-    "debug_hitbox":["KeyV"]
+    "debug_hitbox":["KeyV"],
+    "debug_codes": ["KeyU"],
+    "debug_clear": ["KeyK"]
   },
 
   "pad": {

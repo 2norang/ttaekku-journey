@@ -1,0 +1,35 @@
+// 아이템. type: passive / active / card. tags는 진화 루트 조건에 쓰인다(config.tags).
+// effects: stat(attack · fire_rate · speed · range 배율) / max_hp / heal(amount 또는 "full") / invuln(무적 시간 +초)
+var GAME_DATA = GAME_DATA || {};
+GAME_DATA.items = [
+  { "id": "roast_meat", "name": "구운 고기", "type": "passive", "tags": ["wild"],
+    "desc": "최대 체력 +1", "color": "#b45309",
+    "effects": [{ "type": "max_hp", "amount": 1 }, { "type": "heal", "amount": 1 }] },
+  { "id": "overclock_chip", "name": "오버클록 칩", "type": "passive", "tags": ["machine"],
+    "desc": "연사 +20%", "color": "#0ea5e9",
+    "effects": [{ "type": "stat", "stat": "fire_rate", "mult": 1.2 }] },
+  { "id": "sharp_claw", "name": "날 선 발톱", "type": "passive", "tags": ["wild"],
+    "desc": "공격력 +25%", "color": "#a3a3a3",
+    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.25 }] },
+  { "id": "booster_feather", "name": "부스터 깃털", "type": "passive", "tags": ["wild"],
+    "desc": "이동 속도 +15%", "color": "#fef3c7",
+    "effects": [{ "type": "stat", "stat": "speed", "mult": 1.15 }] },
+  { "id": "scope_lens", "name": "망원 렌즈", "type": "passive", "tags": ["machine"],
+    "desc": "사거리 +30%", "color": "#67e8f9",
+    "effects": [{ "type": "stat", "stat": "range", "mult": 1.3 }] },
+  { "id": "cracked_core", "name": "금 간 코어", "type": "passive", "tags": ["damaged"],
+    "desc": "공격력 +40%, 최대 체력 -0.5", "color": "#7f1d1d",
+    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.4 }, { "type": "max_hp", "amount": -0.5 }] },
+  { "id": "grit_band", "name": "끈기 머리띠", "type": "passive", "tags": ["perseverance"],
+    "desc": "공격력 +10%, 연사 +10%", "color": "#f59e0b",
+    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.1 }, { "type": "stat", "stat": "fire_rate", "mult": 1.1 }] },
+  { "id": "clean_dew", "name": "정화 이슬", "type": "passive", "tags": ["purify"],
+    "desc": "체력을 모두 회복", "color": "#f0abfc",
+    "effects": [{ "type": "heal", "amount": "full" }] },
+  { "id": "noise_filter", "name": "잡음 필터", "type": "passive", "tags": ["machine"],
+    "desc": "맞은 뒤 무적 시간 +0.3초", "color": "#94a3b8",
+    "effects": [{ "type": "invuln", "add": 0.3 }] },
+  { "id": "black_bug", "name": "검은 버그 조각", "type": "passive", "tags": ["damaged"],
+    "desc": "공격력 +15%, 연사 +15%", "color": "#18181b",
+    "effects": [{ "type": "stat", "stat": "attack", "mult": 1.15 }, { "type": "stat", "stat": "fire_rate", "mult": 1.15 }] }
+];

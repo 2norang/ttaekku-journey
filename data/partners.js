@@ -1,5 +1,7 @@
-// 아이와 파트너. 4단계: 한결 · 지크(처음부터), 다온 · 프로스(캐시 섬 클리어로 해금).
-// unlock: null(처음부터) 또는 { "world_clear": 월드 번호 }. virtue_passive: 덕목 패시브(기획서 3장).
+// 아이와 파트너 8명. 한결 · 지크(처음부터), 다온 · 프로스(캐시 섬 클리어), 나머지 6명은 5단계.
+// unlock: world_clear(그 월드를 깸) / world_enter(그 월드에 처음 들어감) / flag(이벤트로 얻는 표시).
+// 새 6계열은 기획서에 변이 · 폭주가 "미정"이라 정규 루트만 있다.
+// virtue_passive: 덕목 패시브(기획서 3장).
 // routes: 루트마다 형태 순서(시작 형태 다음부터), 필요 태그, 소스 코드 해금 조건.
 // 정규 루트는 조건 없이 늘 열려 있다(사용자 결정). 변이·폭주의 태그 개수와 코드 개수는 기획서에 정해지지 않은 임시값이다(OPEN_QUESTIONS 참고).
 var GAME_DATA = GAME_DATA || {};
@@ -28,6 +30,72 @@ GAME_DATA.partners = [
       "normal":   { "forms": ["crispine", "glacia", "aurora_spine"], "tags": {},                  "code_unlock": null },
       "variant":  { "forms": ["crispine", "prismatic"],              "tags": { "purify": 1, "light": 1 }, "code_unlock": { "family": "noise", "count": 40 } },
       "overload": { "forms": ["crispine", "black_ice"],              "tags": { "damaged": 3 },    "code_unlock": { "family": "damaged", "count": 30 } }
+    }
+  },
+  {
+    "id": "seojin",
+    "child": "서진",
+    "virtue": "배려",
+    "virtue_passive": {"id": "heal_on_clear", "chance": 0.15, "amount": 0.5},
+    "start_monster": "poldi",
+    "unlock": {"world_enter": 1},
+    "routes": {
+      "normal": { "forms": ["wingscroll", "tempesta", "sky_arc"], "tags": {}, "code_unlock": null }
+    }
+  },
+  {
+    "id": "ian",
+    "child": "이안",
+    "virtue": "분석",
+    "virtue_passive": {"id": "analyze"},
+    "start_monster": "jit",
+    "unlock": {"world_clear": 1},
+    "routes": {
+      "normal": { "forms": ["boltjel", "teslabell", "storm_queen"], "tags": {}, "code_unlock": null }
+    }
+  },
+  {
+    "id": "bora",
+    "child": "보라",
+    "virtue": "정직",
+    "virtue_passive": {"id": "honest_curse", "mult": 0.5},
+    "start_monster": "moss",
+    "unlock": {"flag": "oasis"},
+    "routes": {
+      "normal": { "forms": ["vinekeeper", "bloomguard", "grovheart"], "tags": {}, "code_unlock": null }
+    }
+  },
+  {
+    "id": "taeo",
+    "child": "태오",
+    "virtue": "침착",
+    "virtue_passive": {"id": "calm_invuln", "add": 0.5},
+    "start_monster": "drop",
+    "unlock": {"world_enter": 2},
+    "routes": {
+      "normal": { "forms": ["tideshell", "coralfort", "leviashell"], "tags": {}, "code_unlock": null }
+    }
+  },
+  {
+    "id": "haru",
+    "child": "하루",
+    "virtue": "믿음",
+    "virtue_passive": {"id": "revive_once", "hp": 1},
+    "start_monster": "puff",
+    "unlock": {"flag": "mirror_lake"},
+    "routes": {
+      "normal": { "forms": ["airbell", "cloudwing", "zephyrus"], "tags": {}, "code_unlock": null }
+    }
+  },
+  {
+    "id": "ria",
+    "child": "리아",
+    "virtue": "대담",
+    "virtue_passive": {"id": "boss_damage_up", "mult": 1.2},
+    "start_monster": "mirror_claw",
+    "unlock": {"world_clear": 2},
+    "routes": {
+      "normal": { "forms": ["prism_claw", "halo_crab"], "tags": {}, "code_unlock": null }
     }
   }
 ];

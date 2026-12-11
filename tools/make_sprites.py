@@ -115,9 +115,9 @@ def draw_tail(cv, v, k, cx, gy, spec, front_layer):
     """꼬리: 몸 뒤쪽(왼쪽)으로 뻗어 끝에 장식(불꽃 · 결정). 뒤모습에서는 몸 앞(가운데)에 온다."""
     fb, sx = FB[v], SX[v]
     behind = fb > 0
-    if behind == front_layer:
+    if behind == front_layer or spec.get('no_tail'):
         return
-    pal = pal3(spec['body'])
+    pal = pal3(spec.get('tail_color', spec['body']))
     if fb >= 0.6:      # 앞: 오른쪽 어깨 너머로 끝만 보임
         pts = [(cx + 6 * k, gy - 10 * k), (cx + 9 * k, gy - 15 * k), (cx + 10 * k, gy - 20 * k)]
     elif fb > 0:       # 앞옆: 왼쪽 뒤로
@@ -210,25 +210,96 @@ def draw_creature(v, spec, s):
     draw_wings(cv, v, k, cx, gy, spec, front_layer=False)
     draw_tail(cv, v, k, cx, gy, spec, front_layer=False)
 
+    lift = spec.get('lift', 0) * k   # 떠 있는 몸(다리 없음)은 위로
+    gy -= lift
+
+    # 촉수 (해파리)
+    if spec.get('tentacles'):
+        tc = hexc(spec['tentacles'])
+        n = 5 if sx < 0.9 else 4
+        for i in range(n):
+            tx = cx - 6 * k + i * (12 * k / (n - 1)) - sx * 1.5 * k
+            for j in range(int(6 * k + lift)):
+                cv.put(tx + math.sin(j * 0.6 + i) * k * 0.8, gy - 6 * k + j, tc if j % 3 else mix(tc, (255, 255, 255), 0.4))
+
     # 다리
     leg = body[1]
-    spread = (4.5 - sx * 2.0) * k
-    for side in (-1, 1):
-        lx = cx + side * spread + sx * 1.5 * k
-        cv.rect(lx - 1.5 * k, gy - 4 * k, 3 * k, 4 * k, leg)
+    if not spec.get('legless'):
+        spread = (4.5 - sx * 2.0) * k
+        nleg = spec.get('legs', 2)
+        for side in (-1, 1):
+            for j in range(nleg // 2 if nleg > 2 else 1):
+                lx = cx + side * (spread + j * 2.5 * k) + sx * 1.5 * k
+                cv.rect(lx - 1.5 * k, gy - 4 * k, 3 * k if nleg <= 2 else 1.6 * k, 4 * k, leg)
+
+    # 등딱지 (뒤에서 보면 몸을 덮음)
+    def shell(front):
+        if not spec.get('shell'):
+            return
+        if front != (fb <= 0):
+            return
+        sp = pal3(spec['shell'])
+        srx, sry = (8.5 + 2 * sx) * k * bw, 7.5 * k * bw
+        sxx, syy = cx - sx * 3 * k, gy - 10 * k
+        cv.ellipse(sxx, syy, srx, sry, sp)
+        pc = hexc(spec.get('shell_mark', '#ffffff'))
+        for (ox, oy) in ((-3, -2), (2, -3), (0, 2), (4, 1), (-4, 2)):
+            cv.ellipse(sxx + ox * k * (1 - sx * 0.3), syy + oy * k, 1.3 * k, 1.0 * k, (pc, pc, pc), shade=False)
+    shell(False)
 
     # 몸
     brx, bry = (7.5 + 1.5 * sx) * k * bw, 7.0 * k * bw
     bx, by = cx - sx * 1.5 * k, gy - 8.5 * k
     draw_spikes(cv, v, k, bx, by - 3 * k, brx + 1 * k, bry + 4 * k, spec, front_layer=False)
+    if spec.get('puffs'):  # 구름: 몸 둘레에 솜뭉치
+        pc = pal3(spec['puffs'])
+        for (ox, oy, r) in ((-7, -2, 4.5), (7, -2, 4.5), (-4, 3, 4), (4, 3, 4), (0, -6, 4)):
+            cv.ellipse(bx + ox * k * (1 - sx * 0.25), by + oy * k, r * k, r * 0.85 * k, pc)
     cv.ellipse(bx, by, brx, bry, body)
     if fb > 0:  # 배
         cv.ellipse(bx + sx * 3 * k, by + 1.5 * k, brx * 0.55 * (1 - sx * 0.35), bry * 0.65, belly)
+    if spec.get('pot'):  # 화분: 몸 아래쪽이 화분
+        pc = pal3(spec['pot'])
+        top = by - 0.5 * k
+        for yy in range(int(top), int(gy - 3 * k)):
+            t = (yy - top) / max(1, (gy - 3 * k - top))
+            half = brx * (1.05 - 0.25 * t)
+            cv.rect(bx - half, yy, half * 2, 1, pc[1] if t > 0.75 else pc[0])
+        cv.rect(bx - brx * 1.12, top - 1 * k, brx * 2.24, 2 * k, pc[2])
+    shell(True)
+    # 집게 (게)
+    if spec.get('claws'):
+        cc = pal3(spec['claws'])
+        sides = (-1, 1) if sx < 0.9 else (1,)
+        for side in sides:
+            far = v in (1, 3) and side == -1
+            ox = bx + side * (brx + 2 * k) * (0.6 if far else 1.0) + sx * 3 * k
+            oy = by - 2 * k + (1 * k if fb < 0 else 0)
+            r = (3.2 if far else 4.2) * k
+            cv.ellipse(ox, oy, r, r * 0.8, cc)
+            cv.tri((ox + side * r * 0.2, oy - r * 0.2), (ox + side * r * 1.3, oy - r * 1.2), (ox + side * r * 0.9, oy), cc[2])
 
     # 머리
     hx, hy = cx + sx * 5.5 * k, gy - 17.5 * k
     hr = spec.get('head_r', 6.2) * k
-    cv.ellipse(hx, hy, hr, hr * 0.92, body)
+    if not spec.get('no_head'):
+        cv.ellipse(hx, hy, hr, hr * 0.92, body)
+    else:
+        hx, hy = bx + sx * 3 * k, by - 1 * k   # 머리 없는 몸(해파리 · 구름 · 게): 눈을 몸에
+    if spec.get('beak') and fb >= 0:
+        bc = hexc(spec['beak'])
+        if sx > 0:
+            cv.tri((hx + hr * 0.6, hy - 1 * k), (hx + hr * 0.6, hy + 2 * k), (hx + hr + 4 * k * sx, hy + 0.5 * k), bc)
+        else:
+            cv.tri((hx - 1.5 * k, hy + 1.5 * k), (hx + 1.5 * k, hy + 1.5 * k), (hx, hy + 4 * k), bc)
+    if spec.get('leaves'):  # 머리 위 잎
+        lc = pal3(spec['leaves'])
+        for (ox, oy, a) in ((-3, -1, -1), (3, -1, 1), (0, -2.5, 0)):
+            lx, ly = hx + ox * k - sx * 1.5 * k, hy - hr + oy * k
+            cv.ellipse(lx + a * 2 * k, ly - 2 * k, 2.2 * k, 3.4 * k, lc)
+        if spec.get('flower'):
+            fc = hexc(spec['flower'])
+            cv.ellipse(hx - sx * 1.5 * k, hy - hr - 4 * k, 2 * k, 2 * k, (fc, fc, mix(fc, (255, 255, 255), 0.5)))
     if spec.get('snout') and sx > 0:
         cv.ellipse(hx + hr * 0.75 * sx, hy + 1.5 * k, hr * 0.55, hr * 0.42, body)
     if spec.get('nose') and fb > 0.3:
@@ -259,6 +330,10 @@ def draw_creature(v, spec, s):
             eyes = [(hx + 0.2 * k, 0.75), (hx + 3.6 * k, 1.0)]
         else:
             eyes = [(hx + 3.2 * k, 1.0)]
+        if spec.get('eyestalks'):  # 게: 눈자루 위의 눈
+            for ex, sc in eyes:
+                cv.rect(ex - 0.4 * k, hy - 5 * k, max(1, 0.8 * k), 4 * k, body[1])
+            hy -= 5 * k
         for ex, sc in eyes:
             ey = hy - 0.5 * k
             cv.rect(ex - 1 * k * sc, ey - 1.5 * k, max(1, 2 * k * sc), 3 * k, eye)
@@ -294,6 +369,7 @@ def draw_creature(v, spec, s):
 # ---------- 형태별 모양 (data/monsters.js의 id와 같게) ----------
 FLAME = ['#f97316', '#facc15', '#fff7cc']
 BLUE_FLAME = ['#2563eb', '#38bdf8', '#e0f2fe']
+TAIL_NONE = dict(no_tail=True)
 SPECS = {
     # 지크 계열: 불꽃 꼬리 도마뱀
     'zik':          dict(size=32, body='#4a3f45', belly='#8a6f5e', snout=True, flame=FLAME, tail_w=2.0, stripes='#f97316'),
@@ -318,6 +394,35 @@ SPECS = {
                          spike_len=6.5, facets='#a5b4fc', wings='#e0e7ff', wing_span=0.9),
     'black_ice':    dict(size=48, body='#334155', belly='#64748b', nose='#0b1220', spikes=14, spike_color='#1e293b',
                          spike_len=6.5, eye='#ef4444', drips='#0f172a'),
+    # 폴디 계열: 종이비행기 새
+    'poldi':       dict(size=32, body='#f1f5f9', belly='#e2e8f0', beak='#f59e0b', wings='#e2e8f0', wing_span=0.8, tail_color='#cbd5e1', tail_w=1.5, stripes='#94a3b8'),
+    'wingscroll':  dict(size=32, body='#fef3c7', belly='#fffbeb', beak='#d97706', wings='#fde68a', tail_color='#b45309', tail_w=1.8, stripes='#92400e'),
+    'tempesta':    dict(size=48, body='#c7d2fe', belly='#eef2ff', beak='#facc15', wings='#818cf8', wing_span=1.2, crest='#facc15', tail_color='#6366f1', legless=True, lift=3),
+    'sky_arc':     dict(size=48, body='#e0f2fe', belly='#ffffff', beak='#0ea5e9', wings='#7dd3fc', wing_span=1.35, crest='#38bdf8', tail_color='#0284c7', facets='#bae6fd'),
+    # 지트 계열: 전기 해파리
+    'jit':         dict(size=32, body='#fde68a', belly='#fef9c3', no_head=True, legless=True, lift=4, tentacles='#facc15', no_tail=True, body_w=1.05),
+    'boltjel':     dict(size=32, body='#facc15', belly='#fef08a', no_head=True, legless=True, lift=4, tentacles='#eab308', no_tail=True, body_w=1.1, horns='#fef08a'),
+    'teslabell':   dict(size=48, body='#eab308', belly='#fde047', no_head=True, legless=True, lift=5, tentacles='#ca8a04', no_tail=True, body_w=1.15, crest='#fef9c3', stripes='#a16207'),
+    'storm_queen': dict(size=48, body='#a16207', belly='#fde047', no_head=True, legless=True, lift=5, tentacles='#713f12', no_tail=True, body_w=1.2, crest='#facc15', horns='#fde68a', eye='#fef08a'),
+    # 모스 계열: 걸어 다니는 화분
+    'moss':        dict(size=32, body='#84cc16', belly='#bef264', pot='#c2410c', leaves='#65a30d', no_tail=True, legs=2),
+    'vinekeeper':  dict(size=32, body='#65a30d', belly='#a3e635', pot='#9a3412', leaves='#4d7c0f', no_tail=True, tail_color='#4d7c0f'),
+    'bloomguard':  dict(size=48, body='#4d7c0f', belly='#a3e635', pot='#be185d', leaves='#15803d', flower='#f472b6', no_tail=True, body_w=1.05),
+    'grovheart':   dict(size=48, body='#166534', belly='#4ade80', pot='#78350f', leaves='#14532d', flower='#fde047', horns='#78350f', no_tail=True, body_w=1.1),
+    # 드롭 계열: 물방울 등딱지 거북
+    'drop':        dict(size=32, body='#7dd3fc', belly='#e0f2fe', shell='#0ea5e9', shell_mark='#bae6fd', head_r=5.2, tail_w=1.4),
+    'tideshell':   dict(size=32, body='#38bdf8', belly='#e0f2fe', shell='#0369a1', shell_mark='#7dd3fc', head_r=5.4, tail_w=1.5),
+    'coralfort':   dict(size=48, body='#fda4af', belly='#ffe4e6', shell='#e11d48', shell_mark='#fecdd3', head_r=5.6, horns='#fb7185', body_w=1.1),
+    'leviashell':  dict(size=48, body='#1e40af', belly='#93c5fd', shell='#1e3a8a', shell_mark='#60a5fa', head_r=5.8, crest='#38bdf8', body_w=1.15, snout=True),
+    # 퍼프 계열: 구름 풍선
+    'puff':        dict(size=32, body='#f8fafc', belly='#ffffff', puffs='#e2e8f0', no_head=True, legless=True, lift=5, no_tail=True, tentacles='#cbd5e1'),
+    'airbell':     dict(size=32, body='#fef9c3', belly='#ffffff', puffs='#fef3c7', no_head=True, legless=True, lift=5, no_tail=True, crest='#facc15'),
+    'cloudwing':   dict(size=48, body='#e0f2fe', belly='#ffffff', puffs='#bae6fd', no_head=True, legless=True, lift=5, no_tail=True, wings='#f0f9ff', wing_span=1.1),
+    'zephyrus':    dict(size=48, body='#bae6fd', belly='#f0f9ff', puffs='#7dd3fc', no_head=True, legless=True, lift=6, no_tail=True, wings='#e0f2fe', wing_span=1.3, crest='#38bdf8'),
+    # 미러클로 계열: 거울 집게 게
+    'mirror_claw': dict(size=32, body='#cbd5e1', belly='#f1f5f9', claws='#e2e8f0', no_head=True, eyestalks=True, legs=6, no_tail=True, facets='#ffffff', body_w=0.95),
+    'prism_claw':  dict(size=48, body='#c7d2fe', belly='#eef2ff', claws='#e0e7ff', no_head=True, eyestalks=True, legs=6, no_tail=True, facets='#a5b4fc'),
+    'halo_crab':   dict(size=48, body='#fde68a', belly='#fffbeb', claws='#fef3c7', no_head=True, eyestalks=True, legs=6, no_tail=True, crest='#fde047', facets='#ffffff', body_w=1.05),
 }
 
 

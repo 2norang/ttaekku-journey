@@ -111,9 +111,42 @@ test('루트에 없는 형태는 null', () => eq(Evolution.nextForm(p, 'variant'
 console.log('데이터');
 test('데이터 형식 점검 통과', () => { const errs = validateData(D); if (errs.length) throw new Error(errs.join('\n       ')); });
 test('형태 크기: 1·2단계 32, 3·4단계 48', () => D.monsters.forEach(m => eq(m.size, m.stage <= 2 ? 32 : 48, m.id)));
-test('적 행동 5종: charge · shooter · flyer · splitter · burrower', () => {
+test('적 행동 6종: charge · shooter · flyer · splitter · burrower · summoner', () => {
   const b = [...new Set(D.enemies.map(e => e.behavior))].sort().join(',');
-  eq(b, 'burrower,charge,flyer,shooter,splitter');
+  eq(b, 'burrower,charge,flyer,shooter,splitter,summoner');
+});
+test('파트너 8명, 정규 루트는 모두 정점형(4단계)에서 끝남', () => {
+  eq(D.partners.length, 8);
+  const M = Object.fromEntries(D.monsters.map(m => [m.id, m]));
+  D.partners.forEach(p => { const f = p.routes.normal.forms; eq(M[f[f.length - 1]].stage, 4, p.id); });
+});
+test('덕목 8가지가 모두 다름', () => eq(new Set(D.partners.map(p => p.virtue_passive.id)).size, 8));
+test('파트너 해금: 월드 진입 · 이벤트 표시', () => {
+  const Meta = Core.Meta, s = Meta.newSave();
+  ok(!Meta.isUnlocked(s, { world_enter: 1 })); ok(!Meta.isUnlocked(s, { flag: 'oasis' }));
+  const r = Meta.commitRun(s, { codes: {}, kills: {}, forms: [], flags: ['enter:1', 'oasis'] }, D.config.meta.fragments).save;
+  ok(Meta.isUnlocked(r, { world_enter: 1 })); ok(Meta.isUnlocked(r, { flag: 'oasis' })); ok(!Meta.isUnlocked(r, { world_enter: 2 }));
+  ok(Meta.normalize(JSON.parse(JSON.stringify(r))).flags.oasis);
+});
+test('이벤트 해금 표시를 쓰는 파트너마다 그 표시를 주는 이벤트가 있음', () => {
+  D.partners.filter(p => p.unlock && p.unlock.flag).forEach(p =>
+    ok(D.events.some(ev => ev.once_flag === p.unlock.flag && ev.options.some(o => o.outcomes.some(oc => oc.give.flag === p.unlock.flag))), p.id));
+});
+test('정직: 손상 아이템 단점이 절반 (글리치 눈 체력 -0.5 → -0.25, 멈춘 시계 사거리 ×0.85 → ×0.925)', () => {
+  const I = Object.fromEntries(D.items.map(i => [i.id, i]));
+  const m = Core.itemMods(['glitch_eye', 'broken_clock'], I, { honest: 0.5 });
+  near(m.max_hp, -0.25); near(m.range, 0.925); near(m.attack, 1.4); near(m.fire_rate, 1.35);
+  near(Core.itemMods(['glitch_eye'], I).max_hp, -0.5);
+});
+test('월드 0~3, 스택 탑을 깨면 노멀 엔딩', () => {
+  eq(D.worlds.map(w => w.name).join(','), '캐시 섬,패킷 사막,미러 성,스택 탑');
+  eq(D.worlds[3].ending, 'normal'); ok(D.hub.endings.normal.pages.length > 0);
+  D.worlds.forEach(w => eq(w.floors.length, 4, w.name));
+});
+test('미러 성 · 스택 탑 보스는 3페이즈', () => {
+  const B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
+  ['reflex_queen', 'stack_admins', 'overflow'].forEach(id => eq(B[id].phases.length, 3, id));
+  eq(B.reflex_queen.phases[2].name, '리플렉스 퀸·뒷면');
 });
 test('분열 적의 child가 있는 적', () => D.enemies.filter(e => e.behavior === 'splitter' && e.params.child)
   .forEach(e => { if (!D.enemies.find(x => x.id === e.params.child)) throw new Error(e.id); }));

@@ -1,6 +1,8 @@
 // 이벤트 방. 방 가운데 물건에 닿으면 선택지 창이 열린다.
 // cost: 고를 때 내는 것 (bits / keys / hp). 모자라면 고를 수 없다.
-// outcomes: w(가중치)로 하나를 뽑는다. give: bits / heal / keys / item(true) / fragments(기록 조각, 런이 끝나면 저장).
+// outcomes: w(가중치)로 하나를 뽑는다. give: bits / heal / keys / item(true) / fragments(기록 조각, 런이 끝나면 저장)
+//   / flag(파트너 해금 표시, 런이 끝나면 저장).
+// worlds: 이 월드에서만 나옴. once_flag: 그 표시를 얻기 전까지 그 월드의 첫 이벤트 방에 먼저 나옴.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.events = [
   {
@@ -44,6 +46,24 @@ GAME_DATA.events = [
         "outcomes": [ { "w": 1, "text": "\"고마워요! 섬에서 기록을 정리해 둘게요.\" (기록 조각 +4)", "give": { "fragments": 4 } } ] },
       { "label": "길만 알려 준다", "cost": {},
         "outcomes": [ { "w": 1, "text": "\"고마워요!\" 열쇠 하나를 건넵니다.", "give": { "keys": 1 } } ] }
+    ]
+  },
+  {
+    "id": "oasis", "name": "모래 속 오아시스", "color": "#22c55e", "worlds": [1], "once_flag": "oasis",
+    "text": "모래 한가운데 작은 샘이 있습니다. 옆에서 화분 하나가 시든 잎을 늘어뜨리고, 아이 하나가 물통을 흔들고 있습니다.",
+    "options": [
+      { "label": "물을 나눠 준다", "cost": {},
+        "outcomes": [ { "w": 1, "text": "화분이 일어나 걷기 시작합니다. 보라와 모스가 캐시 섬으로 가겠다고 합니다. (파트너 해금)", "give": { "flag": "oasis", "heal": 1 } } ] },
+      { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
+    ]
+  },
+  {
+    "id": "mirror_lake", "name": "거울 호수", "color": "#c7d2fe", "worlds": [2], "once_flag": "mirror_lake",
+    "text": "물에 비친 그림자 속에 구름 풍선을 안은 아이가 갇혀 있습니다. 손을 넣으면 차가운 물이 손목을 물어뜯습니다.",
+    "options": [
+      { "label": "손을 내민다 (체력 1)", "cost": { "hp": 1 },
+        "outcomes": [ { "w": 1, "text": "하루와 퍼프가 거울 밖으로 나왔습니다. 캐시 섬에서 다시 만나기로 합니다. (파트너 해금)", "give": { "flag": "mirror_lake" } } ] },
+      { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
     ]
   }
 ];

@@ -107,12 +107,20 @@ GAME_DATA.config = {
     "secret_bits": 10
   },
 
-  "virtue_labels": { "low_hp_attack_up": "체력 1칸 이하일 때 공격력 +30%", "reveal_secret": "비밀 방 자리를 미니맵에 흐리게 보여 줌" },
-  "gimmick_labels": { "bug_chip": "버그 칩: 붉은 적은 단단하고 코드 2개", "sandstorm": "모래 폭풍: 가끔 시야가 좁아짐" },
-  "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형" },
-  "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "burrow": "모래 잠행" },
+  "virtue_labels": { "low_hp_attack_up": "체력 1칸 이하일 때 공격력 +30%", "reveal_secret": "비밀 방 자리를 미니맵에 흐리게 보여 줌",
+                     "heal_on_clear": "방을 깰 때마다 15% 확률로 체력 반 칸 회복", "analyze": "아이템 이름 · 설명과 적 체력이 미리 보임",
+                     "honest_curse": "손상(저주) 아이템의 단점이 절반", "calm_invuln": "맞은 뒤 무적 시간 +0.5초",
+                     "revive_once": "쓰러지면 한 번 체력 1칸으로 일어남", "boss_damage_up": "보스에게 주는 피해 +20%" },
+  "gimmick_labels": { "bug_chip": "버그 칩: 붉은 적은 단단하고 코드 2개", "sandstorm": "모래 폭풍: 가끔 시야가 좁아짐",
+                      "mirror": "거울 방: 탄이 벽에 한 번 튕김(내 탄도, 적 탄도)", "collapse": "층 붕괴: 바닥이 꺼지고 아래층 적이 올라옴" },
+  "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형", "summoner": "소환형" },
+  "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "burrow": "모래 잠행",
+                      "stack": "탄 쌓기 → 터뜨리기", "bounce_ring": "튕기는 원형탄" },
   "shot_labels": { "single": "직선 1발", "double": "2발", "pierce": "1회 관통", "spread3": "3갈래", "spread5": "5갈래",
-                   "pierce2": "2회 관통", "pierce_double": "2회 관통 2발", "pierce_spread3": "2회 관통 3갈래" },
+                   "pierce2": "2회 관통", "pierce_double": "2회 관통 2발", "pierce_spread3": "2회 관통 3갈래",
+                   "homing": "약한 유도", "homing_double": "약한 유도 2발", "homing_spread3": "유도 3갈래",
+                   "vine": "짧은 3갈래 휩쓸기", "vine_wide": "짧은 5갈래 휩쓸기", "wave": "밀어내는 물결", "wave_double": "밀어내는 물결 2발",
+                   "charge": "누르고 있으면 충전", "charge_double": "충전 2발", "claw": "짧은 집게 2발", "claw_wide": "짧은 집게 3발" },
 
   "sandstorm": { "period": 10, "duration": 4, "ramp": 1.0, "radius_min": 52, "color": "rgba(150,112,52,0.92)" },
 
@@ -170,6 +178,9 @@ GAME_DATA.config = {
     "mixed":   { "label": "섞임", "color": "#9ca3af" }
   },
 
+  "mirror": { "bounces": 1, "tint": "rgba(199,210,254,0.10)" },
+  "collapse": { "period": 9, "warn": 1.2, "hole_time": 5, "holes": 3, "hole_radius": 12, "damage": 0.5, "rise_enemy": 1 },
+
   "elements": {
     "fire":    { "label": "불",   "color": "#f97316" },
     "water":   { "label": "물",   "color": "#3b82f6" },
@@ -193,7 +204,18 @@ GAME_DATA.config = {
     "spread5": { "count": 5, "spread_deg": 12, "pierce": 0 },
     "pierce2": { "count": 1, "spread_deg": 0,  "pierce": 2 },
     "pierce_double":  { "count": 2, "spread_deg": 6,  "pierce": 2 },
-    "pierce_spread3": { "count": 3, "spread_deg": 12, "pierce": 2 }
+    "pierce_spread3": { "count": 3, "spread_deg": 12, "pierce": 2 },
+    "homing":         { "count": 1, "spread_deg": 0,  "pierce": 0, "homing": 3.0 },
+    "homing_double":  { "count": 2, "spread_deg": 16, "pierce": 0, "homing": 3.0 },
+    "homing_spread3": { "count": 3, "spread_deg": 20, "pierce": 1, "homing": 3.5 },
+    "vine":           { "count": 3, "spread_deg": 22, "pierce": 1, "range_mult": 0.5, "speed_mult": 1.2 },
+    "vine_wide":      { "count": 5, "spread_deg": 18, "pierce": 1, "range_mult": 0.55, "speed_mult": 1.2 },
+    "wave":           { "count": 1, "spread_deg": 0,  "pierce": 0, "knockback_mult": 3.0, "radius": 5, "speed_mult": 0.85 },
+    "wave_double":    { "count": 2, "spread_deg": 12, "pierce": 1, "knockback_mult": 3.0, "radius": 5, "speed_mult": 0.85 },
+    "charge":         { "count": 1, "spread_deg": 0,  "pierce": 0, "charge_time": 1.0, "charge_mult": 2.2 },
+    "charge_double":  { "count": 2, "spread_deg": 10, "pierce": 0, "charge_time": 1.0, "charge_mult": 2.2 },
+    "claw":           { "count": 2, "spread_deg": 30, "pierce": 1, "range_mult": 0.4, "speed_mult": 1.3 },
+    "claw_wide":      { "count": 3, "spread_deg": 30, "pierce": 1, "range_mult": 0.45, "speed_mult": 1.3 }
   },
 
   "specials": {
@@ -208,7 +230,30 @@ GAME_DATA.config = {
     "frost_lance":   { "label": "서리 창",     "kind": "shot", "count": 1,  "spread_deg": 0,  "speed_mult": 1.6, "radius": 6, "damage_mult": 6, "pierce": 99 },
     "aurora_storm":  { "label": "오로라 폭풍", "kind": "ring", "count": 20, "spread_deg": 0,  "speed_mult": 1.2, "radius": 4, "damage_mult": 3, "pierce": 99 },
     "prism_beam":    { "label": "프리즘 광선", "kind": "shot", "count": 5,  "spread_deg": 6,  "speed_mult": 1.5, "radius": 4, "damage_mult": 3, "pierce": 99 },
-    "black_shatter": { "label": "검은 파쇄",   "kind": "ring", "count": 14, "spread_deg": 0,  "speed_mult": 0.8, "radius": 6, "damage_mult": 3, "pierce": 99 }
+    "black_shatter": { "label": "검은 파쇄",   "kind": "ring", "count": 14, "spread_deg": 0,  "speed_mult": 0.8, "radius": 6, "damage_mult": 3, "pierce": 99 },
+    "paper_storm":   { "label": "종이 폭풍",   "kind": "shot", "count": 7,  "spread_deg": 12, "speed_mult": 1.2, "radius": 3, "damage_mult": 2, "pierce": 1 },
+    "scroll_gale":   { "label": "두루마리 돌풍", "kind": "ring", "count": 12, "spread_deg": 0, "speed_mult": 1.2, "radius": 4, "damage_mult": 2, "pierce": 2 },
+    "tempest":       { "label": "템페스트",    "kind": "ring", "count": 16, "spread_deg": 0,  "speed_mult": 1.1, "radius": 5, "damage_mult": 3, "pierce": 99 },
+    "sky_arc_rain":  { "label": "창공 화살비", "kind": "shot", "count": 9,  "spread_deg": 8,  "speed_mult": 1.5, "radius": 4, "damage_mult": 3, "pierce": 99 },
+    "static_field":  { "label": "정전기장",    "kind": "ring", "count": 8,  "spread_deg": 0,  "speed_mult": 0.8, "radius": 5, "damage_mult": 2, "pierce": 2 },
+    "bolt_web":      { "label": "볼트 그물",   "kind": "ring", "count": 12, "spread_deg": 0,  "speed_mult": 0.9, "radius": 5, "damage_mult": 2, "pierce": 3 },
+    "tesla_ring":    { "label": "테슬라 고리", "kind": "ring", "count": 16, "spread_deg": 0,  "speed_mult": 1.0, "radius": 5, "damage_mult": 3, "pierce": 99 },
+    "thunder_crown": { "label": "천둥 왕관",   "kind": "ring", "count": 20, "spread_deg": 0,  "speed_mult": 1.2, "radius": 5, "damage_mult": 3, "pierce": 99 },
+    "seed_burst":    { "label": "씨앗 터뜨리기", "kind": "ring", "count": 8, "spread_deg": 0, "speed_mult": 0.9, "radius": 4, "damage_mult": 2, "pierce": 1 },
+    "thorn_ring":    { "label": "가시 고리",   "kind": "ring", "count": 12, "spread_deg": 0,  "speed_mult": 0.9, "radius": 4, "damage_mult": 2, "pierce": 2 },
+    "petal_storm":   { "label": "꽃잎 폭풍",   "kind": "ring", "count": 16, "spread_deg": 0,  "speed_mult": 1.0, "radius": 4, "damage_mult": 3, "pierce": 99 },
+    "grove_quake":   { "label": "숲의 진동",   "kind": "ring", "count": 18, "spread_deg": 0,  "speed_mult": 0.8, "radius": 7, "damage_mult": 3, "pierce": 99 },
+    "tide_burst":    { "label": "물결 터뜨리기", "kind": "shot", "count": 1, "spread_deg": 0, "speed_mult": 0.8, "radius": 8, "damage_mult": 4, "pierce": 99 },
+    "tide_ring":     { "label": "조수 고리",   "kind": "ring", "count": 10, "spread_deg": 0,  "speed_mult": 0.9, "radius": 6, "damage_mult": 2, "pierce": 2 },
+    "coral_barrage": { "label": "산호 포격",   "kind": "shot", "count": 5,  "spread_deg": 14, "speed_mult": 0.9, "radius": 7, "damage_mult": 3, "pierce": 99 },
+    "maelstrom":     { "label": "대소용돌이",  "kind": "ring", "count": 16, "spread_deg": 0,  "speed_mult": 0.8, "radius": 8, "damage_mult": 3, "pierce": 99 },
+    "sun_puff":      { "label": "햇살 솜뭉치", "kind": "shot", "count": 1,  "spread_deg": 0,  "speed_mult": 0.7, "radius": 9, "damage_mult": 4, "pierce": 99 },
+    "bell_ring":     { "label": "울림 종",     "kind": "ring", "count": 10, "spread_deg": 0,  "speed_mult": 1.0, "radius": 5, "damage_mult": 2, "pierce": 2 },
+    "cloud_burst":   { "label": "구름 폭발",   "kind": "ring", "count": 14, "spread_deg": 0,  "speed_mult": 1.0, "radius": 6, "damage_mult": 3, "pierce": 99 },
+    "zephyr_storm":  { "label": "서풍 폭풍",   "kind": "ring", "count": 20, "spread_deg": 0,  "speed_mult": 1.2, "radius": 5, "damage_mult": 3, "pierce": 99 },
+    "mirror_snap":   { "label": "거울 가위",   "kind": "shot", "count": 4,  "spread_deg": 25, "speed_mult": 1.4, "radius": 4, "damage_mult": 3, "pierce": 2 },
+    "prism_snap":    { "label": "프리즘 가위", "kind": "ring", "count": 12, "spread_deg": 0,  "speed_mult": 1.2, "radius": 4, "damage_mult": 3, "pierce": 99 },
+    "halo_nova":     { "label": "후광 폭발",   "kind": "ring", "count": 20, "spread_deg": 0,  "speed_mult": 1.1, "radius": 5, "damage_mult": 3, "pierce": 99 }
   },
 
   "input": {

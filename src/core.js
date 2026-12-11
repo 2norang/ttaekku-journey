@@ -259,16 +259,20 @@
   };
 
   // ---------- 아이템 ----------
-  function itemMods(itemIds, itemDefs) {
+  // opts.honest: 손상 태그 아이템의 단점(1보다 작은 배율, 음수 체력 · 무적)을 그 비율만큼만 받는다(정직 덕목, 0.5).
+  function itemMods(itemIds, itemDefs, opts) {
+    const honest = opts && opts.honest;
     const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0,
       pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
+      const soft = honest && (def.tags || []).includes('damaged');
+      const m = v => (soft && v < 1 ? 1 - (1 - v) * honest : v), a = v => (soft && v < 0 ? v * honest : v);
       for (const ef of def.effects) {
-        if (ef.type === 'stat') mods[ef.stat] *= ef.mult;
-        else if (ef.type === 'max_hp') mods.max_hp += ef.amount;
-        else if (ef.type === 'invuln') mods.invuln_add += ef.add;
+        if (ef.type === 'stat') mods[ef.stat] *= m(ef.mult);
+        else if (ef.type === 'max_hp') mods.max_hp += a(ef.amount);
+        else if (ef.type === 'invuln') mods.invuln_add += a(ef.add);
         else if (ef.type === 'pierce') mods.pierce += ef.add;
         else if (ef.type === 'element') mods.element = ef.element; // 나중에 주운 칩이 이긴다
         else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
@@ -310,7 +314,7 @@
   const Meta = {
     newSave() {
       return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, talk: 0,
-        clearsBy: {}, options: {}, last: { partner: null, world: 0, difficulty: 'normal' } };
+        clearsBy: {}, options: {}, flags: {}, last: { partner: null, world: 0, difficulty: 'normal' } };
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -327,6 +331,7 @@
       for (const [k, v] of Object.entries(raw.clearsBy || {})) s.clearsBy[k] = num(v);
       if (s.clears > 0 && !Object.keys(s.clearsBy).length) s.clearsBy['0:normal'] = s.clears; // 3단계 저장
       for (const [k, v] of Object.entries(raw.options || {})) s.options[k] = !!v;
+      for (const [k, v] of Object.entries(raw.flags || {})) if (v) s.flags[k] = true;
       const last = raw.last || {};
       if (typeof last.partner === 'string') s.last.partner = last.partner;
       if (typeof last.world === 'number') s.last.world = last.world;
@@ -346,6 +351,7 @@
       for (const [k, n] of Object.entries(result.codes || {})) s.codes[k] = (s.codes[k] || 0) + n;
       for (const [k, n] of Object.entries(result.kills || {})) s.dex.enemies[k] = (s.dex.enemies[k] || 0) + n;
       for (const f of result.forms || []) s.dex.forms[f] = true;
+      for (const f of result.flags || []) s.flags[f] = true;
       const got = Meta.fragmentsFor(result, cfg);
       s.fragments += got;
       s.runs += 1;
@@ -374,7 +380,14 @@
     },
     // 해금: unlock이 null이면 처음부터. { world_clear: n }은 그 월드를 아무 난이도로 한 번 깨면.
     worldCleared(save, n) { return Object.keys(save.clearsBy).some(k => k.split(':')[0] === String(n) && save.clearsBy[k] > 0); },
-    isUnlocked(save, unlock) { return !unlock || (unlock.world_clear != null && Meta.worldCleared(save, unlock.world_clear)); },
+    // unlock: null(처음부터) / { world_clear: n } / { world_enter: n } / { flag: 'oasis' }
+    isUnlocked(save, unlock) {
+      if (!unlock) return true;
+      if (unlock.world_clear != null) return Meta.worldCleared(save, unlock.world_clear);
+      if (unlock.world_enter != null) return !!(save.flags || {})['enter:' + unlock.world_enter];
+      if (unlock.flag) return !!(save.flags || {})[unlock.flag];
+      return false;
+    },
     // 난이도 해금: { clear_on: 'normal' }은 어느 월드든 그 난이도로 깨면
     difficultyUnlocked(save, diff) {
       const u = diff.unlock;
@@ -431,7 +444,7 @@
 
     (data.partners || []).forEach(p => {
       need(monsterIds.has(p.start_monster), `${p.id}: start_monster ${p.start_monster} 없음`);
-      need(p.unlock === null || (p.unlock && typeof p.unlock.world_clear === 'number'), `${p.id}: unlock 형식`);
+      need(p.unlock === null || (p.unlock && (typeof p.unlock.world_clear === 'number' || typeof p.unlock.world_enter === 'number' || typeof p.unlock.flag === 'string')), `${p.id}: unlock 형식`);
       Object.entries(p.routes || {}).forEach(([name, r]) => {
         let prevStage = (data.monsters.find(m => m.id === p.start_monster) || {}).stage;
         r.forms.forEach(f => {
@@ -451,6 +464,7 @@
       elOk(e.element, `${e.id}: 모르는 element ${e.element}`);
       need(e.hp > 0, `${e.id}: hp 없음`);
       need(typeof e.code_family === 'string', `${e.id}: code_family 없음`);
+      if (e.behavior === 'summoner') need((data.enemies || []).some(x => x.id === e.params.child), `${e.id}: 소환할 적 ${e.params.child} 없음`);
     });
 
     const enemyIds = new Set((data.enemies || []).map(e => e.id));
@@ -478,6 +492,7 @@
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
+          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'burrow', 'bounce_ring', 'stack'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
           if (pt.type === 'summon') need(enemyIds.has(pt.enemy), `${b.id}: 소환 적 ${pt.enemy} 없음`);
         });
       });
@@ -493,7 +508,7 @@
         need(o.outcomes && o.outcomes.length > 0, `이벤트 ${ev.id} 선택 ${i}: outcomes 없음`);
         Object.keys(o.cost || {}).forEach(k => need(['bits', 'keys', 'hp'].includes(k), `이벤트 ${ev.id}: 모르는 cost ${k}`));
         (o.outcomes || []).forEach(oc => Object.keys(oc.give || {}).forEach(k =>
-          need(['bits', 'heal', 'keys', 'item', 'fragments'].includes(k), `이벤트 ${ev.id}: 모르는 give ${k}`)));
+          need(['bits', 'heal', 'keys', 'item', 'fragments', 'flag'].includes(k), `이벤트 ${ev.id}: 모르는 give ${k}`)));
       });
     });
     if (data.hub) (data.hub.upgrades || []).forEach(up => {

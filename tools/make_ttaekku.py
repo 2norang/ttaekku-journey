@@ -128,7 +128,7 @@ def base_frames():
     lum = pal @ np.array([0.3, 0.6, 0.1])
     BOOST = np.where(lum < 45, DARK_BOOST, 1.0)
     hmax = max(f.height for f in figs)
-    k = (S - 3) / hmax  # 키를 모두 같게, 외곽선 자리 남김
+    k = (S - 4) / hmax  # 키를 모두 같게, 외곽선 · 몸이 뜨는 1줄 자리 남김
     frames = []
     for f in figs:
         q = f.convert('RGB').quantize(palette=pal_img, dither=Image.Dither.NONE)
@@ -186,132 +186,21 @@ def to_img(cell, pal):
     return Image.fromarray(rgba)
 
 
-# 얼굴 덧그림 (x0, y0, 줄들). '.'은 그대로, 나머지는 색 이름
-FACES = {
- 0: (30, 12, {
-  'normal': [
-   "....................",
-   "...WWWW......WWWW...",
-   ".KKKKKKKK..KKKKKKKK.",
-   "KKLLLLLLKKKKLLLLLLKK",
-   ".KLLLELLK..KLLELLLK.",
-   ".KLLLLLLK..KLLLLLLK.",
-   "..KKKKKK....KKKKKK..",
-   "..........D.........",
-   "......BBBBBBBB......",
-   "......MTTTTTTM......",
-   ".......MMMMMM.......",
-   "......B.BBBB.B......"],
-  'smile': [
-   "...WWWW......WWWW...",
-   "..W....W....W....W..",
-   ".KKKKKKKK..KKKKKKKK.",
-   "KKLLLLLLKKKKLLLLLLKK",
-   ".KLLLELLK..KLLELLLK.",
-   ".KLLELELK..KLELELLK.",
-   "..KKKKKK....KKKKKK..",
-   "..RR......D.....RR..",
-   "....M.BBBBBBBB.M....",
-   ".....MTTTTTTTTM.....",
-   "......MMMMMMMM......",
-   ".......BBBBBB......."],
-  'angry': [
-   "..KK............KK..",
-   "....KKKK....KKKK....",
-   ".KKKKKKKK..KKKKKKKK.",
-   "KKLLLLLLKKKKLLLLLLKK",
-   ".KLLEELLK..KLLEELLK.",
-   ".KLLLLLLK..KLLLLLLK.",
-   "..KKKKKK....KKKKKK..",
-   "..........D.........",
-   "......KKKKKKKK......",
-   "......KTTTTTTK......",
-   "......KMMMMMMK......",
-   "......KMMMMMMK......",
-   ".......KKKKKK......."]}),
- 1: (31, 12, {
-  'normal': [
-   "....................",
-   "...WWWW...WWWW......",
-   "..KKKKKKK.KKKKKK....",
-   "KKKLLLLLKKKLLLLK....",
-   "..KLLELLK.KLELLK....",
-   "..KLLLLLK.KLLLLK....",
-   "...KKKKK...KKKK.....",
-   ".............DD.....",
-   ".........BBBBBBB....",
-   "..........MTTTTM....",
-   "...........MMMM.....",
-   "..........B.BB.B...."],
-  'smile': [
-   "...WWWW...WWWW......",
-   "..W....W.W....W.....",
-   "..KKKKKKK.KKKKKK....",
-   "KKKLLLLLKKKLLLLK....",
-   "..KLLELLK.KLELLK....",
-   "..KLELELK.KELELK....",
-   "...KKKKK...KKKK.....",
-   "......RR.....DD..RR.",
-   "........M.BBBBB.M...",
-   ".........MTTTTTTM...",
-   "..........MMMMMM....",
-   "...........BBBB....."],
-  'angry': [
-   "..KK..........KK....",
-   "....KKKK..KKKK......",
-   "..KKKKKKK.KKKKKK....",
-   "KKKLLLLLKKKLLLLK....",
-   "..KLEELLK.KLEELK....",
-   "..KLLLLLK.KLLLLK....",
-   "...KKKKK...KKKK.....",
-   ".............DD.....",
-   "..........KKKKKKK...",
-   "..........KTTTTTK...",
-   "..........KMMMMMK...",
-   "..........KMMMMMK...",
-   "...........KKKKK...."]}),
- 2: (36, 12, {
-  'normal': [
-   ".................",
-   "...........WWWW..",
-   ".KKKKKKKKKKKKKKK.",
-   "..........KLLLLK.",
-   "..........KLLELK.",
-   "...........KKKK..",
-   ".................",
-   ".................",
-   "...........BBBB..",
-   "............MTM..",
-   "............BB..."],
-  'smile': [
-   "...........WWWW..",
-   "..........W......",
-   ".KKKKKKKKKKKKKKK.",
-   "..........KLLLLK.",
-   "..........KLELEK.",
-   "...........KKKK..",
-   "............RR...",
-   "..............M..",
-   "...........BBM...",
-   "...........MTTT..",
-   "............MMM.."],
-  'angry': [
-   "..........KK.....",
-   "............KKKK.",
-   ".KKKKKKKKKKKKKKK.",
-   "..........KLLLLK.",
-   "..........KLEELK.",
-   "...........KKKK..",
-   ".................",
-   ".................",
-   "...........KKKKK.",
-   "...........KTTTK.",
-   "...........KMMMK.",
-   "............KKK.."]}),
+# 얼굴: 원래 얼굴 안쪽을 피부로 지우고, 안경 · 눈 · 눈썹 · 수염 · 입을 좌표대로 새로 그린다(삐뚤어짐 없음).
+# 방향마다 지울 네모, 렌즈 둘(왼 · 오른 x 범위), 안경다리, 눈 x, 눈썹, 코, 입 가운데.
+FACE = {
+    0: dict(clear=(31, 11, 48, 23), lens=[(31, 38), (41, 48)], ly=(14, 18), bridge=[(39, 15), (40, 15)],
+            temple=[(30, 15), (49, 15)], eyes=[36, 43], brows=[(32, 36, 1), (43, 47, -1)], nose=[(39, 20), (40, 20)], mouth=39.5),
+    1: dict(clear=(37, 11, 50, 23), lens=[(36, 42), (44, 49)], ly=(14, 18), bridge=[(43, 15)],
+            temple=[(33, 15), (34, 15), (35, 15)], eyes=[40, 46], brows=[(37, 40, 1), (45, 47, -1)], nose=[(46, 19), (47, 18)], mouth=45),
+    2: dict(clear=(37, 11, 50, 24), lens=[(46, 50)], ly=(14, 17), bridge=[],
+            temple=[(42, 15), (43, 15), (44, 15), (45, 15)], eyes=[48], brows=[(46, 49, 1)], nose=[], mouth=48, side=True,
+            ear=[(40, 14, 'D'), (41, 14, 'D'), (39, 15, 'D'), (40, 15, 'V'), (41, 15, 'D'), (39, 16, 'D'), (40, 16, 'V'), (41, 16, 'D'), (40, 17, 'D'), (41, 17, 'D')]),
 }
 
-FACE_COL = {'K': (18, 16, 20), 'L': (255, 224, 192), 'E': (24, 18, 18), 'W': (56, 46, 44), 'D': (214, 148, 108),
-            'B': (214, 150, 118), 'M': (150, 38, 44), 'T': (255, 252, 246), 'R': (246, 142, 126)}
+
+FACE_COL = {'K': (18, 16, 20), 'L': (255, 226, 196), 'E': (24, 18, 18), 'W': (176, 132, 108), 'V': (138, 98, 80),
+            'D': (226, 160, 118), 'B': (230, 172, 138), 'M': (150, 38, 44), 'T': (255, 252, 246), 'R': (246, 150, 132)}
 EXPRS = ['normal', 'smile', 'angry']
 POSES = [('idle', 0)] + [('walk', i) for i in range(4)] + [('run', i) for i in range(4)] + [('crouch', 0)]
 
@@ -324,21 +213,114 @@ def add_colors(pal):
 
 
 def paint_face(cell, d, expr, cmap):
-    if d not in FACES:
+    if d not in FACE:
         return cell
-    x0, y0, table = FACES[d]
+    F = FACE[d]
     out = cell.copy()
-    # 원래 입(빨강 · 갈색)을 피부로 지우고 새로 그린다
-    w = max(len(r) for r in table[expr])
-    for y in range(y0 + 7, y0 + 13):
-        for x in range(x0, min(S, x0 + w + 3)):
-            v = out[y, x]
-            if v >= 0 and v < PAL_N and PAL_REF[v][0] > 110 and PAL_REF[v][1] < 105 and PAL_REF[v][0] - PAL_REF[v][2] > 40:
+
+    def put(x, y, ch):
+        if 0 <= x < S and 0 <= y < S and out[y, x] >= 0:
+            out[y, x] = cmap[ch] if ch in cmap else ch
+
+    # 1) 얼굴 안쪽(여덟 이웃이 모두 그림인 칸)을 피부로
+    x0, y0, x1, y1 = F['clear']
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            nb = cell[y - 1:y + 2, x - 1:x + 2]
+            if (nb >= 0).all():
                 out[y, x] = SKIN
-    for j, row in enumerate(table[expr]):
-        for i, ch in enumerate(row):
-            if ch != '.' and out[y0 + j, x0 + i] >= 0:
-                out[y0 + j, x0 + i] = cmap[ch]
+    side = F.get('side')
+    ty, by = F['ly']
+    for (x, y, ch) in F.get('ear', []):
+        put(x, y, ch)
+    # 2) 안경: 네모 테 + 밝은 렌즈 + 다리
+    for (a, b) in F['lens']:
+        for x in range(a, b + 1):
+            put(x, ty, 'K'); put(x, by, 'K')
+        for y in range(ty, by + 1):
+            put(a, y, 'K'); put(b, y, 'K')
+        for y in range(ty + 1, by):
+            for x in range(a + 1, b):
+                put(x, y, 'L')
+    for (x, y) in F['bridge'] + F['temple']:
+        put(x, y, 'K')
+    # 3) 눈: 렌즈 안쪽, 가운데로 모인 자리. 웃음은 ^ 모양, 화남은 가로로 두 칸
+    ey = ty + 2 if by - ty > 3 else ty + 1
+    for x in F['eyes']:
+        inward = 1 if x == min(F['eyes']) and len(F['eyes']) > 1 else -1
+        if expr == 'smile':  # ^ 모양
+            put(x, ey - (0 if by - ty > 3 else 0), 'E'); put(x - 1, ey + 1, 'E') if by - ty > 3 else None; put(x + 1, ey + 1, 'E') if by - ty > 3 else put(x + 1, ey, 'E')
+            if by - ty <= 3:
+                put(x - 1, ey, 'E')
+        elif expr == 'angry':  # 가로로 째려보는 눈(바깥쪽으로 한 칸, 안경테에 붙지 않게)
+            put(x, ey, 'E'); put(x - inward if len(F['eyes']) > 1 else x - 1, ey, 'E')
+        else:  # 점 하나
+            put(x, ey, 'E')
+    # 4) 눈썹: 옅은 갈색 1줄. 바깥 끝이 살짝 내려간 보통 모양, 웃음은 한 줄 위, 화남은 안쪽이 내려감
+    for (a, b, inner) in F['brows']:
+        xs = list(range(a, b + 1))
+        for x in xs:
+            in_side = (x >= b - 1) if inner == 1 else (x <= a + 1)
+            out_end = (x == a) if inner == 1 else (x == b)
+            y = ty - 2
+            if expr == 'smile':
+                y = ty - 3 if not out_end else ty - 2
+            elif expr == 'angry':
+                y = ty - 1 if in_side else ty - 2
+            elif out_end:
+                y = ty - 1
+            put(x, y, 'V' if expr == 'angry' else 'W')
+    for (x, y) in F['nose']:
+        put(x, y, 'D')
+    # 5) 입 · 수염
+    m = F['mouth']
+    if side:  # 옆얼굴: 입은 얼굴 앞끝(x 48~50)에서 뒤로
+        put(43, 22, 'B'); put(45, 24, 'B'); put(47, 24, 'B')
+        if expr == 'smile':
+            put(45, 21, 'M'); put(46, 22, 'M')
+            for x in (47, 48, 49):
+                put(x, 22, 'T'); put(x, 23, 'M')
+        elif expr == 'angry':
+            for x in (46, 47, 48, 49):
+                put(x, 21, 'K'); put(x, 24, 'K')
+            for y in (22, 23):
+                put(46, y, 'K')
+                for x in (47, 48, 49):
+                    put(x, y, 'T' if y == 22 else 'M')
+        else:
+            put(46, 21, 'M'); put(47, 22, 'M'); put(48, 22, 'T'); put(49, 22, 'T')
+        return out
+    L = int(m - 2.5) if d == 0 else int(m - 2)   # 입 왼끝(이)
+    R = int(m + 2.5) if d == 0 else int(m + 1)   # 입 오른끝(이)
+    for x in range(L - 1, R + 2, 2):             # 옅은 수염 점
+        put(x, 24, 'B')
+    if expr == 'smile':
+        put(L - 2, 20, 'M'); put(R + 2, 20, 'M')
+        for x in range(L - 1, R + 2):
+            put(x, 21, 'T')
+        for x in range(L, R + 1):
+            put(x, 22, 'M')
+        for x in range(L + 1, R):
+            put(x, 23, 'M')
+        put(L - 1, 22, 'M'); put(R + 1, 22, 'M')
+        br = F['lens'][0][0] + 1, F['lens'][-1][1] - 1
+        put(br[0], 19, 'R'); put(br[0] + 1, 19, 'R'); put(br[1], 19, 'R'); put(br[1] - 1, 19, 'R')
+    elif expr == 'angry':
+        for x in range(L, R + 1):
+            put(x, 20, 'K'); put(x, 24, 'K')
+        for y in (21, 22, 23):
+            put(L - 1, y, 'K'); put(R + 1, y, 'K')
+            for x in range(L, R + 1):
+                put(x, y, 'T' if y == 21 else 'M')
+    else:
+        for x in range(L, R + 1):
+            put(x, 20, 'B')
+        put(L - 1, 21, 'M'); put(R + 1, 21, 'M')
+        for x in range(L, R + 1):
+            put(x, 22, 'T')
+        put(L - 1, 22, 'M'); put(R + 1, 22, 'M')
+        for x in range(L, R + 1):
+            put(x, 23, 'M')
     return out
 
 
@@ -389,7 +371,7 @@ def compose(base, d, pose, ph, pal, dk):
         lift = [(0, 1), (0, 3), (1, 0), (3, 0)][ph]
         shear = [(5, -5), (1, -1), (-5, 5), (-1, 1)][ph] if side else (0, 0)
     elif pose == 'run':
-        bob = [0, -3, 0, -3][ph]
+        bob = [0, -1, 0, -1][ph]  # 머리 꼭대기가 칸(위 1줄 여유) 밖으로 나가지 않게
         lift = [(0, 3), (2, 6), (3, 0), (6, 2)][ph]
         shear = [(9, -8), (3, -4), (-8, 9), (-4, 3)][ph] if side else (0, 0)
         lean = 2 if side else 0

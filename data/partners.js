@@ -10,7 +10,7 @@ GAME_DATA.partners = [
     "id": "hangyeol",
     "sync": { "with": "daon", "form": "solstice" },
     "child": "땍꾸",
-    "avatar": "assets/sprites/ttaekku.png?v=4",
+    "avatar": "assets/sprites/ttaekku.png?v=5",
     "avatar_sheet": { "cell": 80, "poses": 10, "rows": { "idle": 0, "walk": 1, "run": 5, "crouch": 9 }, "exprs": ["normal", "smile", "angry"] },
     "skill_names": { "shot": "펜촉 콕", "melee": "외침 말풍선", "guard": "컷 칸 막기", "move": "지우개 대시", "lob": "먹물 병", "special": "마감 집중선", "temp": "몰입 모드" },
     "virtue": "끈기",

@@ -148,8 +148,7 @@
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
   const SFX = {
-    inhale: () => breath(0.24, 3200, 5600, 0.9, true),
-    exhale: () => breath(0.55, 1500, 380, 1.2, false),
+    shout: () => { beep(330, 0.16, 'sawtooth', 0.6, 520); breath(0.2, 1800, 900, 0.8, false); },
     shoot: () => beep(880, 0.05, 'square', 0.25, 660),
     hit: () => beep(220, 0.06, 'square', 0.4, 160),
     strong: () => beep(520, 0.08, 'square', 0.5, 900),
@@ -402,14 +401,14 @@
     run = {
       seed, floorIndex: 0, items: [], codes: {}, tags: {},
       mods: Core.itemMods([], ITEM, modOpts()),
-      pool: Core.shuffle(poolRng, D.items.filter(itemInWorld).map(i => i.id)),
+      pool: Core.shuffle(poolRng, D.items.filter(i => itemInWorld(i) && i.type !== 'consumable').map(i => i.id)),
       clear: false, bonus,
       bits: bonus.start_bits, keys: 0,
       kills: {}, bossesKilled: 0, floorsCleared: 0, fragmentsBonus: 0, forms: [start.id],
       debugCodes: false, rng: Core.mulberry32(seed ^ 0x51ed27),
       difficulty: diffId, stormClock: 0, stormOn: false,
       flags: ['enter:' + WORLD.id], revived: false, collapseT: 0,
-      cartridge: null, cartT: 0, cartForm: null, fusion: null,
+      cartridge: null, cartT: 0, cartForm: null, fusion: null, slots: new Array(C.item_slots).fill(null), buffs: [],
       deadline: WORLD.deadline ? C.deadline.start_hours : null, late: false
     };
     mode = 'run'; result = null; deathT = 0; choiceMenu = null;
@@ -484,8 +483,9 @@
   }
   function stat(k) {
     const base = run.fusion && player.form === player.baseForm ? Math.max(player.form.stats[k], MON[run.fusion].stats[k]) : player.form.stats[k];
-    return base * (run.mods[k] || 1);
+    return base * (run.mods[k] || 1) * buffMult(k);
   }
+  function buffMult(k) { let m = 1; for (const b of run.buffs || []) if (b.stat === k) m *= b.mult; return m; }
   // 지금 쓰는 기본 공격 모양: 카트리지 > 패치 모듈 > 기록 융합 > 형태
   function shotForm() { return run.cartT > 0 && run.cartForm ? MON[run.cartForm] : run.fusion && player.form === player.baseForm ? MON[run.fusion] : player.form; }
   function shotId() { return run.cartT > 0 && run.cartForm ? MON[run.cartForm].shot : run.mods.shot || shotForm().shot; }
@@ -534,11 +534,12 @@
   const TUT = [
     { text: '일단 걸어 볼까요? <b>WASD</b>로 움직여요.', done: s => s.moved > 60 },
     { text: '펜으로 낙서를 지워요. <b>방향키</b> 쪽으로 펜촉이 날아가요.', done: () => player.fireCd > 0 },
-    { text: '가까이 붙으면 <b>Q</b>! "습" 들이쉬고 "후~" 연기로 밀어내요.', done: () => player.inhaleT > 0 },
-    { text: '<b>Shift</b>를 꾹 누르면 앉아서 날아오는 탄을 막아요. 파란 칸 3개만큼 막아요.', done: () => !!player.guarding },
-    { text: '탄이 날아오면 <b>Space</b>로 대시해서 피해요.', done: () => player.dashT > 0 || player.flyT > 0 },
+    { text: '<b>Q</b>는 외침 말풍선! "으악!" 말풍선이 날아가 적을 밀쳐요.', done: () => player.meleeCd > 0 },
+    { text: '<b>Shift</b>를 꾹 누르면 컷 칸 안에 숨어 탄을 막아요. 테두리 3칸만큼 버텨요.', done: () => !!player.guarding },
+    { text: '<b>Space</b>는 지우개 대시. 지나가는 길의 탄을 지워요.', done: () => player.dashT > 0 },
     { text: '<b>F</b>는 먹물 병 던지기. 멀리 있거나 숨은 적에게 좋아요.', done: () => player.lobCd > 0 },
-    { text: '궁극기는 <b>E</b>. 적을 잡으면 몰입 게이지(번개)가 차고, 가득 차면 저절로 몰입해요. 문으로 가요!', done: s => s.t > 6 }
+    { text: '<b>E</b>는 마감 집중선! 화면의 적 모두에게 큰 피해를 줘요.', done: () => player.specialCd > 0 },
+    { text: '<b>1 · 2 · 3</b>은 아이템 칸. 주운 아이스 아메리카노를 숫자로 마셔요. 문으로 가요!', done: s => s.t > 5 }
   ];
   let tut = null, cutIn = null;
   function startTutorial() { tut = { i: 0, moved: 0, t: 0, okT: 0, lx: player.x, ly: player.y }; }
@@ -588,8 +589,8 @@
     }
     lobs.length = 0;
     splashes.length = 0;
-    player.swing = null; player.dashT = 0; player.inhaleT = 0;
-    clouds.length = 0;
+    player.swing = null; player.dashT = 0; player.shoutT = 0;
+    bubbles.length = 0; crumbs.length = 0; deadlineFx = null;
     // 들어온 문 반대편 안쪽에 선다
     const inset = 14;
     if (fromDir === 'up') { player.x = FCX; player.y = FLOOR.y1 - inset; }
@@ -660,7 +661,7 @@
       const any = D.items.filter(it => (it.tags || []).includes(tag) && itemInWorld(it));
       if (any.length) return any[Math.floor(run.rng() * any.length)].id;
     }
-    const any = D.items.filter(itemInWorld);
+    const any = D.items.filter(i => itemInWorld(i) && i.type !== 'consumable');
     return run.pool.length ? run.pool.pop() : any[Math.floor(run.rng() * any.length)].id;
   }
 
@@ -695,18 +696,26 @@
       openEvolutionMenu();
     } else if (room.type === 'normal' && run.rng() < C.drops.room_clear_chance) {
       const d = Core.pickWeighted(run.rng, C.drops.room_clear_table);
-      roomState.pickups.push({ x: FCX, y: FCY, kind: d.kind, amount: d.amount });
+      roomState.pickups.push({ x: FCX, y: FCY, kind: d.kind, amount: d.amount, item: d.item });
     }
   }
 
   // ---------- 비트 · 열쇠 · 체력 줍기 ----------
   const PICKUP_LABEL = { bits: '비트', heart: '체력', key: '열쇠' };
+  function freeSlot() { return run.slots.indexOf(null); }
   function collectPickups() {
     const list = roomState.pickups, R = C.drops.pickup_radius;
     for (let i = list.length - 1; i >= 0; i--) {
       const it = list[i];
       if (Math.hypot(player.x - it.x, player.y - it.y) > R) continue;
       if (it.kind === 'heart' && player.hp >= maxHp()) continue; // 체력이 가득하면 두고 간다
+      if (it.kind === 'item') { // 소모품: 빈 칸이 있을 때만 줍는다
+        const k = freeSlot();
+        if (k < 0) continue;
+        list.splice(i, 1); run.slots[k] = it.item; SFX.item();
+        floatText(it.x, it.y - 8, `${ITEM[it.item].name} → ${k + 1}`, '#fde68a');
+        continue;
+      }
       list.splice(i, 1);
       if (it.kind === 'bits') run.bits += it.amount;
       else if (it.kind === 'key') run.keys += it.amount;
@@ -824,10 +833,12 @@
   function pickUpItem(id) {
     const def = ITEM[id];
     const before = maxHp();
-    if (def.type === 'cartridge') { // 1회용: 슬롯에 넣어 두고 C로 쓴다 (하나만)
-      run.cartridge = id;
+    if (def.type === 'cartridge' || def.type === 'consumable') { // 1회용: 1 · 2 · 3 칸에 넣어 두고 숫자 키로 쓴다
+      let k = freeSlot();
+      if (k < 0) k = run.slots.length - 1; // 칸이 가득하면 마지막 칸을 바꾼다
+      run.slots[k] = id;
       SFX.item();
-      showMsg(`${def.name}<br><span style="font-size:0.6em;color:#e5e7eb">C로 10초 동안 기본 공격 빌리기</span>`, 2);
+      showMsg(`${def.name}<br><span style="font-size:0.6em;color:#e5e7eb">${k + 1}번 칸 · ${def.type === 'cartridge' ? '10초 동안 기본 공격 빌리기' : def.desc.split('. ').slice(1).join('. ')}</span>`, 2);
       return;
     }
     if (def.type === 'module') run.items = run.items.filter(x => ITEM[x].type !== 'module'); // 아머는 한 벌만
@@ -850,6 +861,28 @@
       `<span style="font-size:0.7em;color:#86efac">▲ ${eff}</span></div>`, 2.8);
     floatText(player.x, player.y - 46, def.name, '#fde68a');
   }
+
+  // 1 · 2 · 3 칸 쓰기
+  function useSlot(k) {
+    const id = run.slots[k];
+    if (!id) return;
+    const def = ITEM[id], p = player;
+    if (def.type === 'cartridge') {
+      if (run.cartT > 0) return;
+      const cp = PARTNER_BY[def.effects[0].partner];
+      run.cartForm = cp.start_monster; run.cartT = C.cartridge.duration;
+      SFX.special(); floatText(p.x, p.y - 30, MON[cp.start_monster].attacks.shot, '#f9a8d4');
+    } else {
+      for (const ef of def.effects) {
+        if (ef.type === 'buff') run.buffs.push({ id, stat: ef.stat, mult: ef.mult, t: ef.duration, max: ef.duration });
+        else if (ef.type === 'heal') p.hp = Math.min(maxHp(), p.hp + ef.amount);
+      }
+      SFX.item(); floatText(p.x, p.y - 34, `${def.name}!`, '#fde68a');
+      sipT = 0.5;
+    }
+    run.slots[k] = null;
+  }
+  let sipT = 0;
 
   // ---------- 덕목 ----------
   function virtue(id) { const vp = PARTNER.virtue_passive; return vp && vp.id === id ? vp : null; }
@@ -892,51 +925,110 @@
     tryBreakSecretWall(dir, sw.reach);
   }
 
-  // 땍꾸 근접: "습" 들이쉬고 "후" 내쉬면 연기가 퍼진다. 처음에 밀어내고, 머무는 동안 조금씩 피해, 적 탄은 흩어진다
-  const clouds = [];
-  function exhaleSmoke(dir) {
-    const S = C.smoke, M = C.melee;
-    SFX.exhale(); floatText(player.x, player.y - 30, '후~', '#f5f5f4');
-    const cx = player.x + dir.x * S.offset, cy = player.y - 4 + dir.y * S.offset;
-    const dmg = baseDamage() * M.damage_mult * run.mods.melee;
-    clouds.push({ x: cx, y: cy, vx: dir.x * S.drift, vy: dir.y * S.drift, t: S.life, r: S.radius * 0.5, tick: S.tick, dmg: dmg * S.tick_mult, seed: Math.random() * 6 });
-    for (const e of enemies) {
-      if (e.dead || e.spawnT > 0 || e.hidden) continue;
-      if (Math.hypot(e.x - cx, e.y - cy) > S.radius + enemyRadius(e)) continue;
-      const dx = e.x - player.x, dy = e.y - player.y, n = Math.hypot(dx, dy) || 1;
-      damageEnemy(e, dmg * S.burst_mult, player.form.attribute, dx / n * S.knockback, dy / n * S.knockback);
-    }
-    for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - cx, b.y - cy) < S.radius) b.active = false;
-    tryBreakSecretWall(dir, S.offset + S.radius);
+  // ---------- 땍꾸 기술 이펙트 ----------
+  // Q 외침 말풍선: "악!" 말풍선이 앞으로 날아가 적을 밀치고(몇 명까지 뚫음), 닿은 적 탄을 터뜨린다
+  const bubbles = [], crumbs = [];
+  let deadlineFx = null;
+  function shoutBubble(dir) {
+    const S = C.shout, M = C.melee;
+    SFX.shout();
+    const dmg = baseDamage() * M.damage_mult * S.damage_mult * run.mods.melee;
+    bubbles.push({ x: player.x + dir.x * 10, y: player.y - 16 + dir.y * 8, vx: dir.x * S.speed, vy: dir.y * S.speed,
+      t: S.life, dir: { x: dir.x, y: dir.y }, dmg, hits: [], word: ['악!', '으악!', '야!'][Math.floor(Math.random() * 3)] });
+    tryBreakSecretWall(dir, S.speed * S.life * 0.6);
   }
-  function updateClouds(dt) {
-    const S = C.smoke;
-    for (let i = clouds.length - 1; i >= 0; i--) {
-      const c = clouds[i];
-      c.t -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.96; c.vy *= 0.96;
-      c.r = Math.min(S.radius, c.r + S.radius * 3 * dt);
-      c.tick -= dt;
-      if (c.tick <= 0) {
-        c.tick += S.tick;
-        for (const e of enemies) {
-          if (e.dead || e.spawnT > 0 || e.hidden) continue;
-          if (Math.hypot(e.x - c.x, e.y - c.y) <= c.r + enemyRadius(e)) damageEnemy(e, c.dmg, player.form.attribute, 0, 0);
-        }
+  function updateSkillFx(dt) {
+    const S = C.shout;
+    for (let i = bubbles.length - 1; i >= 0; i--) {
+      const u = bubbles[i];
+      u.t -= dt; u.x += u.vx * dt; u.y += u.vy * dt;
+      const fy = u.y + 16; // 바닥 높이
+      for (const e of enemies) {
+        if (e.dead || e.spawnT > 0 || e.hidden || u.hits.includes(e)) continue;
+        if (Math.hypot(e.x - u.x, e.y - fy) > S.radius + enemyRadius(e)) continue;
+        damageEnemy(e, u.dmg, player.form.attribute, u.dir.x * S.knockback, u.dir.y * S.knockback);
+        u.hits.push(e);
+        if (u.hits.length >= S.pierce) u.t = Math.min(u.t, 0.06);
       }
-      if (c.t <= 0) clouds.splice(i, 1);
+      for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - u.x, b.y - fy) < S.radius + b.r) { b.active = false; splash(b); }
+      if (u.x < FLOOR.x0 || u.x > FLOOR.x1 || fy < FLOOR.y0 || fy > FLOOR.y1 + 4) u.t = Math.min(u.t, 0.06);
+      if (u.t <= 0) { bubbles.splice(i, 1); splashes.push({ x: u.x, y: u.y, r: 8, t: 0.15, color: '#ffffff' }); }
+    }
+    for (let i = crumbs.length - 1; i >= 0; i--) {
+      const c = crumbs[i];
+      c.t -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.9; c.vy *= 0.9;
+      if (c.t <= 0) crumbs.splice(i, 1);
+    }
+    if (deadlineFx) { deadlineFx.t -= dt; if (deadlineFx.t <= 0) deadlineFx = null; }
+  }
+  function addCrumbs(x, y, n) {
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2, v = 10 + Math.random() * 30;
+      crumbs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, t: 0.4 + Math.random() * 0.3, c: k % 3 ? '#e7e5e4' : '#fda4af' });
     }
   }
-  function drawClouds() {
-    for (const c of clouds) {
-      const a = Math.min(1, c.t / 0.6) * 0.7;
-      for (let k = 0; k < 7; k++) {
-        const ang = c.seed + k * 0.9 + time * 0.6, rr = k ? c.r * 0.55 : 0;
-        const x = Math.round(c.x + Math.cos(ang) * rr), y = Math.round(c.y + Math.sin(ang) * rr * 0.6);
-        const sz = Math.round(c.r * (k ? 0.5 : 0.65));
-        ctx.fillStyle = k % 2 ? `rgba(206,206,214,${a})` : `rgba(240,240,244,${a})`;
-        ctx.beginPath(); ctx.arc(x, y, sz, 0, Math.PI * 2); ctx.fill();
-      }
+  // 말풍선 도트: 흰 둥근 칸 + 검은 테두리 + 꼬리(땍꾸 쪽) + 굵은 글자
+  function drawBubble(u) {
+    const S = C.shout, age = S.life - u.t, pop = Math.min(1, age / 0.08);
+    const w = Math.round((22 + u.word.length * 4) * (0.6 + 0.4 * pop)), h = Math.round(15 * (0.6 + 0.4 * pop));
+    const x = Math.round(u.x - w / 2), y = Math.round(u.y - h / 2);
+    ctx.globalAlpha = Math.min(1, u.t / 0.08 + 0.2);
+    // 꼬리: 날아온 쪽(뒤)으로
+    const tx = Math.round(u.x - u.dir.x * (w / 2 + 3)), ty = Math.round(u.y - u.dir.y * (h / 2 + 3) + 4);
+    ctx.fillStyle = '#111';
+    ctx.beginPath(); ctx.moveTo(u.x - 4, u.y + 2); ctx.lineTo(tx, ty); ctx.lineTo(u.x + 4, u.y + 2); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.fillRect(x + 1, y - 1, w - 2, h + 2); ctx.fillRect(x - 1, y + 1, w + 2, h - 2); ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fff'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2); ctx.fillRect(x + 2, y, w - 4, h); ctx.fillRect(x, y + 2, w, h - 4);
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.moveTo(u.x - 3, u.y + 1); ctx.lineTo(tx + Math.sign(u.dir.x || 0) * 1, ty - 1); ctx.lineTo(u.x + 3, u.y + 1); ctx.closePath(); ctx.fill();
+    // 외침 줄(말풍선 바깥 삐침)
+    ctx.fillStyle = '#111';
+    ctx.fillRect(x - 3, y - 2, 2, 1); ctx.fillRect(x + w + 1, y - 2, 2, 1); ctx.fillRect(x + Math.round(w / 2) - 1, y - 4, 1, 2);
+    ctx.font = 'bold 9px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#dc2626'; ctx.fillText(u.word, Math.round(u.x), Math.round(u.y + 1));
+    ctx.globalAlpha = 1;
+  }
+  // Space 지우개 도트: 흰 지우개 + 파란 종이 띠, 대시 방향 앞쪽 발밑
+  function drawEraser(x, y, dir) {
+    const ex = Math.round(x + dir.x * 8) - 6, ey = Math.round(y + dir.y * 4) - 3;
+    ctx.fillStyle = '#1c1917'; ctx.fillRect(ex - 1, ey - 1, 14, 8);
+    ctx.fillStyle = '#f8fafc'; ctx.fillRect(ex, ey, 12, 6);
+    ctx.fillStyle = '#2563eb'; ctx.fillRect(ex + 4, ey, 6, 6);
+    ctx.fillStyle = '#93c5fd'; ctx.fillRect(ex + 5, ey + 1, 4, 1);
+    ctx.fillStyle = '#d6d3d1'; ctx.fillRect(ex, ey + 5, 4, 1);
+  }
+  // E 마감 집중선: 방 둘레에서 땍꾸 쪽으로 몰리는 검은 집중선 + 빨간 "마감!" 도장
+  function drawDeadlineFx() {
+    const L = C.deadline_lines, fx = deadlineFx, k = fx.t / L.fx_time, age = L.fx_time - fx.t;
+    const cx = fx.x, cy = fx.y - 18;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, k * 2.5);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(FLOOR.x0 - 40, FLOOR.y0 - 40, FLOOR.x1 - FLOOR.x0 + 80, FLOOR.y1 - FLOOR.y0 + 80);
+    ctx.fillStyle = '#0a0a0a';
+    for (let i = 0; i < 56; i++) {
+      const a = i / 56 * Math.PI * 2 + (i % 2) * 0.03, wob = ((i * 37) % 11) / 11;
+      const r0 = 34 + wob * 26 + (1 - Math.min(1, age * 5)) * 60, r1 = 420, wd = 0.012 + (i % 3) * 0.008;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a - wd) * r1, cy + Math.sin(a - wd) * r1);
+      ctx.lineTo(cx + Math.cos(a + wd) * r1, cy + Math.sin(a + wd) * r1);
+      ctx.closePath(); ctx.fill();
     }
+    // 도장: 처음엔 크게 찍혔다가 제자리로
+    const sc = age < 0.12 ? 2 - age / 0.12 : 1;
+    ctx.translate(Math.round(cx), Math.round(cy - 26)); ctx.rotate(-0.18); ctx.scale(sc, sc);
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-21, -9, 42, 18);
+    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.strokeRect(-20, -8, 40, 16);
+    ctx.lineWidth = 1; ctx.strokeRect(-17, -5, 34, 10);
+    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#dc2626'; ctx.fillText('마감!', 0, 1);
+    ctx.restore();
+  }
+  function drawSkillFx() {
+    for (const c of crumbs) { ctx.globalAlpha = Math.min(1, c.t / 0.3); ctx.fillStyle = c.c; ctx.fillRect(Math.round(c.x), Math.round(c.y), 2, 1); }
+    ctx.globalAlpha = 1;
+    for (const u of bubbles) drawBubble(u);
+    if (deadlineFx) drawDeadlineFx();
   }
 
   // 금 간 벽: 비밀 방 쪽 벽을 근접 공격으로 치면 문이 열린다
@@ -963,18 +1055,15 @@
   }
 
   function useMoveSkill(mv) {
-    const p = player, kind = p.form.move_skill, S = C.move_skills[kind];
+    // 땍꾸는 형태와 상관없이 늘 지우개 대시
+    const p = player, S = C.move_skills.dash;
     if (p.moveCd > 0 || p.dashT > 0 || p.flyT > 0) return;
-    if (kind === 'dash') {
-      const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.aim;
-      p.dashDir = { x: d.x, y: d.y };
-      p.dashT = S.duration;
-      p.dashHits.length = 0;
-      beep(180, 0.15, 'sawtooth', 0.5, 420);
-    } else if (kind === 'fly') {
-      p.flyT = S.duration;
-      beep(500, 0.2, 'triangle', 0.5, 900);
-    }
+    const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.aim;
+    p.dashDir = { x: d.x, y: d.y };
+    p.dashT = S.duration;
+    p.dashHits.length = 0;
+    breath(0.18, 2600, 1200, 0.7, false);
+    addCrumbs(p.x, p.y, 4);
     p.moveCd = S.cooldown * run.mods.move_cd;
   }
 
@@ -997,22 +1086,19 @@
     SFX.shoot();
   }
 
+  // 궁극기 마감 집중선 (E): 방 안의 보이는 적 모두에게 큰 피해, 바깥으로 밀어낸다
   function useSpecial() {
-    const f = player.form, sp = C.specials[f.special.name], P = C.player;
-    const speed = P.base_bullet_speed * sp.speed_mult;
-    const life = (P.base_range * stat('range') / 100 * 1.5) / speed;
-    const dmg = baseDamage() * sp.damage_mult;
-    const base = Math.atan2(player.aim.y, player.aim.x);
-    for (let i = 0; i < sp.count; i++) {
-      const a = sp.kind === 'ring'
-        ? (i / sp.count) * Math.PI * 2
-        : base + (i - (sp.count - 1) / 2) * sp.spread_deg * Math.PI / 180;
-      spawnBullet({ x: player.x, y: player.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        life, r: sp.radius, dmg, attr: f.attribute, el: playerElement(), friendly: true, pierce: sp.pierce, big: true });
+    const f = player.form, L = C.deadline_lines;
+    const dmg = baseDamage() * L.damage_mult;
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0 || e.hidden) continue;
+      const dx = e.x - player.x, dy = e.y - player.y, n = Math.hypot(dx, dy) || 1;
+      damageEnemy(e, dmg, f.attribute, dx / n * L.knockback, dy / n * L.knockback, playerElement());
     }
     player.specialCd = f.special.cooldown * run.mods.special_cd;
-    SFX.special();
-    cutIn = { t: 0.9, title: '궁극기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || sp.label };
+    SFX.special(); setTimeout(() => SFX.lobLand(), 120);
+    deadlineFx = { t: L.fx_time, x: player.x, y: player.y };
+    cutIn = { t: 0.9, title: '궁극기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || '마감 집중선' };
   }
 
   // 동기화 합체: 정점형 + 짝 두 사람의 유대 물건을 모두 가졌을 때
@@ -1120,6 +1206,9 @@
       p.x += p.dashDir.x * speed * S.speed_mult * dt;
       p.y += p.dashDir.y * speed * S.speed_mult * dt;
       const dmg = baseDamage() * S.damage_mult;
+      // 지우개: 지나가는 길의 적 탄을 지우고 가루를 남긴다
+      for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < S.erase_radius + b.r) { b.active = false; addCrumbs(b.x, b.y, 3); }
+      if (Math.random() < 0.8) addCrumbs(p.x - p.dashDir.x * 6, p.y, 1);
       for (const e of enemies) {
         if (e.dead || e.spawnT > 0 || e.hidden || p.dashHits.includes(e)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < enemyRadius(e) + P.hit_radius + 4) {
@@ -1168,18 +1257,16 @@
     if (held('lob') && p.lobCd <= 0 && !p.guarding) fireLob(p.aim);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
-    if (held('melee') && p.meleeCd <= 0 && !(p.inhaleT > 0) && !p.guarding) {
-      p.inhaleT = C.smoke.inhale; p.inhaleDir = { x: p.aim.x, y: p.aim.y }; p.meleeCd = C.smoke.cooldown;
-      SFX.inhale(); floatText(p.x, p.y - 30, '습...', '#e5e7eb');
+    // 외침 말풍선 (Q): 숨 한 번 모았다가(아주 짧게) 마지막 공격 방향으로
+    if (held('melee') && p.meleeCd <= 0 && !(p.shoutT > 0) && !p.guarding) {
+      p.shoutT = C.shout.windup; p.shoutDir = { x: p.aim.x, y: p.aim.y }; p.meleeCd = C.shout.cooldown;
     }
-    if (p.inhaleT > 0) { p.inhaleT -= dt; if (p.inhaleT <= 0) exhaleSmoke(p.inhaleDir); }
+    if (p.shoutT > 0) { p.shoutT -= dt; if (p.shoutT <= 0) shoutBubble(p.shoutDir); }
 
     if (run.cartT > 0) { run.cartT -= dt; if (run.cartT <= 0) { run.cartForm = null; showMsg('카트리지가 다 닳았습니다', 1); } }
-    if (pressed('use_item') && run.cartridge && run.cartT <= 0) {
-      const cp = PARTNER_BY[ITEM[run.cartridge].effects[0].partner];
-      run.cartForm = cp.start_monster; run.cartT = C.cartridge.duration; run.cartridge = null;
-      SFX.special(); floatText(p.x, p.y - 30, MON[cp.start_monster].attacks.shot, '#f9a8d4');
-    }
+    for (let k = 0; k < run.slots.length; k++) if (pressed('item_' + (k + 1))) useSlot(k);
+    for (let i = run.buffs.length - 1; i >= 0; i--) if ((run.buffs[i].t -= dt) <= 0) run.buffs.splice(i, 1);
+    if (sipT > 0) sipT -= dt;
     p.specialCd = Math.max(0, p.specialCd - dt);
     if (pressed('special') && p.specialCd <= 0) useSpecial();
     if (p.bond >= C.bond.max && p.tempT <= 0 && enemies.some(e => !e.dead)) tryTempEvolve(); // 몰입은 저절로
@@ -1866,6 +1953,8 @@
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(Math.round(x) - 4, Math.round(y + b) - 3, 3, 3); ctx.fillRect(Math.round(x) + 1, Math.round(y + b) - 3, 3, 3);
       ctx.fillRect(Math.round(x) - 4, Math.round(y + b), 8, 2); ctx.fillRect(Math.round(x) - 2, Math.round(y + b) + 2, 4, 2);
+    } else if (kind === 'item') {
+      drawCup(Math.round(x) - 5, Math.round(y + b) - 8, 1);
     } else if (kind === 'key') {
       ctx.fillStyle = '#fbbf24';
       ctx.fillRect(Math.round(x) - 5, Math.round(y + b) - 2, 4, 4);
@@ -1953,6 +2042,43 @@
     }
   }
 
+  // Shift 컷 칸 막기 도트: 땍꾸를 감싼 만화 컷 칸(흰 여백 + 검은 칸 선). 막을 때마다 칸 선에 금이 간다
+  function drawPanelGuard(p, sz) {
+    const w = 28, h = 42, x = Math.round(p.x - w / 2), y = Math.round(p.y - sz * 0.45 - h / 2) - 1;
+    const lost = C.guard.max - Math.max(0, Math.floor(p.guardHp + 0.001));
+    ctx.fillStyle = p.guardFlash > 0 ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.12)'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#fafaf9'; // 흰 여백(거터)
+    ctx.fillRect(x - 3, y - 3, w + 6, 2); ctx.fillRect(x - 3, y + h + 1, w + 6, 2); ctx.fillRect(x - 3, y - 3, 2, h + 6); ctx.fillRect(x + w + 1, y - 3, 2, h + 6);
+    ctx.fillStyle = '#0a0a0a'; // 칸 선
+    ctx.fillRect(x - 1, y - 1, w + 2, 2); ctx.fillRect(x - 1, y + h - 1, w + 2, 2); ctx.fillRect(x - 1, y - 1, 2, h + 2); ctx.fillRect(x + w - 1, y - 1, 2, h + 2);
+    // 금: 모서리마다 하나씩
+    const cr = [[x, y, 1, 1], [x + w, y + h, -1, -1], [x + w, y, -1, 1]];
+    for (let i = 0; i < Math.min(lost, cr.length); i++) {
+      const [cx, cy, sx, sy] = cr[i];
+      ctx.fillStyle = '#fafaf9';
+      for (let j = 0; j < 6; j++) ctx.fillRect(cx + sx * (j * 2 + (j % 2)), cy + sy * (j * 2 + ((j + 1) % 2)), 2, 2);
+    }
+    if (p.guardBreak > 0) { ctx.fillStyle = 'rgba(239,68,68,0.35)'; ctx.fillRect(x, y, w, h); }
+  }
+  // 아이스 아메리카노 도트 (s배)
+  function drawCup(x, y, s) {
+    const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a * s, y + b * s, w * s, h * s); };
+    r(5, -3, 1, 4, '#111');          // 빨대
+    r(1, 0, 8, 2, '#f5f5f4');        // 뚜껑
+    r(1, 2, 8, 1, '#a8a29e');
+    r(2, 3, 6, 7, '#cbd5e1');        // 투명 컵
+    r(3, 4, 4, 6, '#78350f');        // 커피
+    r(3, 4, 2, 2, '#e0f2fe'); r(5, 6, 2, 1, '#bae6fd'); // 얼음
+    r(2, 10, 6, 1, '#94a3b8');
+  }
+  function drawSlotIcon(id, x, y) {
+    if (id === 'iced_americano') { drawCup(x, y + 3, 1); return; }
+    const def = ITEM[id];
+    ctx.fillStyle = '#111'; ctx.fillRect(x + 1, y + 1, 9, 10);
+    ctx.fillStyle = def.color; ctx.fillRect(x + 2, y + 2, 7, 8);
+    ctx.fillStyle = '#fafaf9'; ctx.fillRect(x + 3, y + 3, 5, 2);
+  }
+
   const AVATAR_SIZE = 40; // 땍꾸 그림(40×40 칸)은 단계와 상관없이 이 크기로 그린다
   function drawPlayer() {
     const p = player, f = p.form, sz = PARTNER.avatar ? AVATAR_SIZE : f.size;
@@ -1970,29 +2096,16 @@
       ctx.globalAlpha = 0.35 * ghost;
       for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look });
       ctx.globalAlpha = ghost;
-      // 대시 속도선
-      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1;
-      const nx = -p.dashDir.y, ny = p.dashDir.x;
-      for (let i = 0; i < 4; i++) {
-        const o = (i - 1.5) * 6, a = 10 + (i % 2) * 5, b = a + 12;
-        ctx.beginPath();
-        ctx.moveTo(p.x - p.dashDir.x * a + nx * o, p.y - sz * 0.45 - p.dashDir.y * a + ny * o);
-        ctx.lineTo(p.x - p.dashDir.x * b + nx * o, p.y - sz * 0.45 - p.dashDir.y * b + ny * o);
-        ctx.stroke();
-      }
+      drawEraser(p.x, p.y, p.dashDir); // 지우개로 바닥을 문지르며 미끄러진다
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
-    if (p.guarding) { ctx.save(); ctx.translate(p.x, p.y); ctx.scale(1.08, 0.78); ctx.translate(-p.x, -p.y); }
     drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
-    if (p.guarding) {
-      ctx.restore();
-      // 둘레 방어막: 원고지처럼 하얀 테, 방어 칸이 줄면 옅어진다
-      const k = p.guardHp / C.guard.max, rr = sz * 0.5 + 2;
-      ctx.strokeStyle = p.guardFlash > 0 ? 'rgba(255,255,255,0.95)' : `rgba(147,197,253,${0.35 + 0.5 * k})`;
-      ctx.lineWidth = p.guardFlash > 0 ? 3 : 2;
-      ctx.beginPath(); ctx.ellipse(p.x, p.y - sz * 0.28, rr, rr * 0.8, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = `rgba(191,219,254,${0.12 + 0.1 * k})`; ctx.fill();
+    if (p.guarding) drawPanelGuard(p, sz);
+    if (p.shoutT > 0) { // 외치기 직전: 입 앞에 삐침 세 줄
+      const d = p.shoutDir, hx = Math.round(p.x + d.x * 9), hy = Math.round(p.y - 22 + d.y * 4);
+      ctx.fillStyle = '#111'; ctx.fillRect(hx - 4, hy - 4, 1, 3); ctx.fillRect(hx, hy - 6, 1, 3); ctx.fillRect(hx + 4, hy - 4, 1, 3);
     }
+    if (sipT > 0) drawCup(Math.round(p.x + 8), Math.round(p.y - 26 - (0.5 - sipT) * 6), 1);
     if (p.guardHp != null && (p.guarding || p.guardHp < C.guard.max)) { // 방어 칸 표시
       for (let i = 0; i < C.guard.max; i++) {
         const full = p.guardHp >= i + 1, part = !full && p.guardHp > i;
@@ -2381,12 +2494,12 @@
   function drawToolIcon(kind, x, y, c) {
     ctx.fillStyle = c;
     const r = (a, b, w, h) => ctx.fillRect(x + a, y + b, w, h);
-    if (kind === 'smoke') { r(1, 5, 9, 3); r(2, 3, 3, 3); r(5, 2, 3, 4); r(8, 4, 2, 2); }
+    if (kind === 'bubble') { r(1, 0, 8, 1); r(0, 1, 10, 5); r(1, 6, 8, 1); r(2, 7, 2, 2); r(1, 9, 1, 1); ctx.fillStyle = '#262626'; r(4, 2, 1, 2); r(4, 5, 1, 1); r(6, 2, 1, 2); r(6, 5, 1, 1); }
+    else if (kind === 'frame') { r(0, 0, 10, 2); r(0, 8, 10, 2); r(0, 0, 2, 10); r(8, 0, 2, 10); r(4, 4, 2, 2); }
+    else if (kind === 'eraser') { r(0, 3, 10, 5); ctx.fillStyle = '#262626'; r(4, 4, 1, 3); r(5, 4, 1, 3); ctx.fillStyle = c; r(1, 9, 1, 1); r(4, 9, 1, 1); r(7, 9, 1, 1); }
+    else if (kind === 'stamp') { r(0, 0, 10, 1); r(0, 9, 10, 1); r(0, 0, 1, 10); r(9, 0, 1, 10); r(2, 2, 2, 6); r(6, 2, 2, 6); r(3, 4, 4, 2); }
     else if (kind === 'pen') { for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 1); r(0, 9, 1, 1); r(7, 0, 3, 2); }
     else if (kind === 'bucket') { r(2, 3, 7, 6); r(3, 1, 5, 1); r(2, 1, 1, 2); r(8, 1, 1, 2); r(9, 5, 1, 3); }
-    else if (kind === 'hand') { r(2, 4, 7, 5); r(2, 1, 1, 3); r(4, 0, 1, 4); r(6, 0, 1, 4); r(8, 1, 1, 3); r(0, 5, 2, 1); }
-    else if (kind === 'star') { r(4, 0, 2, 10); r(0, 4, 10, 2); r(2, 2, 6, 6); }
-    else if (kind === 'shield') { r(1, 0, 8, 2); r(0, 1, 10, 5); r(1, 6, 8, 2); r(3, 8, 4, 1); r(4, 9, 2, 1); }
     else if (kind === 'bolt') { r(5, 0, 3, 2); r(4, 2, 3, 2); r(2, 4, 6, 2); r(4, 6, 2, 2); r(3, 8, 2, 2); }
   }
   function drawTool(x, y, t) {
@@ -2429,18 +2542,28 @@
     ctx.fillRect(0, UI.top - 1, W, 1); ctx.fillRect(0, H - UI.bottom, W, 1);
     ctx.fillRect(UI.left - 1, UI.top, 1, VP.h); ctx.fillRect(W - UI.right, UI.top, 1, VP.h);
     // 왼쪽 도구 팔레트
-    const mvS = C.move_skills[p.form.move_skill];
+    const mvS = C.move_skills.dash;
     const full = p.bond >= C.bond.max && p.tempT <= 0;
     const tools = [
-      { icon: 'smoke', key: 'Q', ready: p.meleeCd <= 0, cd: p.meleeCd / C.smoke.cooldown, active: p.inhaleT > 0 },
-      { icon: 'shield', key: 'SH', ready: !(p.guardBreak > 0), cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.max), active: !!p.guarding },
+      { icon: 'bubble', key: 'Q', ready: p.meleeCd <= 0, cd: p.meleeCd / C.shout.cooldown, active: p.shoutT > 0 || bubbles.length > 0 },
+      { icon: 'frame', key: 'SH', ready: !(p.guardBreak > 0), cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.max), active: !!p.guarding },
       { icon: 'pen', key: '', ready: true, cd: 0, active: false },
       { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
-      { icon: 'hand', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 || p.flyT > 0 },
-      { icon: 'star', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
+      { icon: 'eraser', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 },
+      { icon: 'stamp', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
       { icon: 'bolt', key: '', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
     tools.forEach((t, i) => drawTool(3, UI.top + 4 + i * 21, t));
+    // 아이템 칸 1 · 2 · 3
+    const sy0 = UI.top + 4 + tools.length * 21 + 5;
+    ctx.fillStyle = CSP.line; ctx.fillRect(3, sy0 - 3, 20, 1);
+    run.slots.forEach((id, i) => {
+      const x = 3, y = sy0 + i * 21, s = 20;
+      ctx.fillStyle = CSP.row; ctx.fillRect(x, y, s, s);
+      ctx.strokeStyle = id ? '#a16207' : '#5b5b5b'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, s - 1, s - 1);
+      if (id) drawSlotIcon(id, x + 4, y + 3);
+      pixelText(String(i + 1), x + s - 2, y + s - 7, id ? '#fde047' : CSP.dim, 1, 'right');
+    });
     // 오른쪽: 내비게이터(지도)
     const rx = W - UI.right + 3, rw = UI.right - 6;
     cspBox(rx, UI.top + 3, rw, 70);
@@ -2510,7 +2633,7 @@
     const mod = run.items.find(id => ITEM[id].type === 'module');
     if (mod) parts.push(ITEM[mod].name);
     if (run.cartT > 0) parts.push(`${MON[run.cartForm].name} ${run.cartT.toFixed(0)}초`);
-    else if (run.cartridge) parts.push(`C ${ITEM[run.cartridge].name}`);
+    for (const b of run.buffs) parts.push(`${ITEM[b.id].name} ${Math.ceil(b.t)}초`);
     if (run.fusion) parts.push(`융합 ${MON[run.fusion].name}`);
     if (syncReady()) parts.push('합체 가능');
     return parts.length ? ' · ' + parts.join(' · ') : '';
@@ -2519,8 +2642,7 @@
     const p = player, f = p.form;
     const state = p.tempT > 0 ? `몰입 ${p.tempT.toFixed(1)}초`
       : p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초`
-      : p.flyT > 0 ? '날기 중'
-      : p.bond >= C.bond.max ? 'Q 가능' : f.name;
+      : p.bond >= C.bond.max ? '몰입 직전' : '작업 중';
     const boss = enemies.find(e => e.isBoss && e.spawnT <= 0);
     const rx = W - UI.right + 3, rw = UI.right - 6, ly = UI.top + 77, ty = ly + 74;
     const rows = [
@@ -2549,11 +2671,12 @@
     const next = PARTNER_OF[f.id] ? Core.Evolution.nextForm(PARTNER_OF[f.id], player && player.route || 'normal', f.id) : null;
     const N = Object.assign({}, f.attacks, PARTNER && PARTNER.skill_names || {});
     return `원거리 (방향키) <b>${N.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
-      근접 (Q) <b>${N.melee}</b> <span class="dim">숨 들이쉬고 연기 · 밀어내기 · 지속 피해 · 적 탄 흩기</span><br>
-      간접 (F) <b>${N.lob}</b> <span class="dim">던져서 바닥에 먹물 · 범위 · 숨은 적을 끌어냄</span><br>
-      이동 (Space) <b>${C.move_skills[f.move_skill].label}</b><br>
-      궁극기 (E) <b>${N.special || C.specials[f.special.name].label}</b> <span class="dim">쿨타임 ${f.special.cooldown}초</span>` +
-      (next ? `<br>일시 진화 (Q) <b>${MON[next].name}</b>` : '');
+      Q <b>${N.melee}</b> <span class="dim">"악!" 말풍선이 날아가 적을 밀치고 적 탄을 터뜨림</span><br>
+      Shift <b>${N.guard || '컷 칸 막기'}</b> <span class="dim">꾹 누르는 동안 컷 칸 안에서 탄 · 몸 닿기를 ${C.guard.max}번 막음</span><br>
+      Space <b>${N.move || C.move_skills.dash.label}</b> <span class="dim">미끄러지며 지나가는 길의 적 탄을 지움</span><br>
+      E <b>${N.special || '마감 집중선'}</b> <span class="dim">방 안의 적 모두에게 큰 피해 · 쿨타임 ${f.special.cooldown}초</span><br>
+      F <b>${N.lob}</b> <span class="dim">던져서 바닥에 먹물 · 범위 · 숨은 적을 끌어냄</span><br>
+      1 · 2 · 3 <b>아이템 칸</b> <span class="dim">주운 소모품을 숫자 키로 씀</span>`;
   }
 
   // Tab: 형태 정보 · 아이템 · 소스 코드
@@ -2568,7 +2691,7 @@
       <b>${f.name}</b><br>
       단계 ${C.stage_labels[f.stage]} · 속성 ${attrBadge(f.attribute)} · 원소 ${elemBadge(playerElement())}${run.mods.element ? ' <span class="dim">(칩)</span>' : ''}<br>
       ${elemLine(playerElement())}<br>
-      이동 기술 ${C.move_skills[f.move_skill].label} · 궁극기 ${C.specials[f.special.name].label}<br>
+
       공격 ${st('attack')} · 연사 ${st('fire_rate')} · 이동 ${st('speed')} · 사거리 ${st('range')}<br>
       용량 <b>${playerCapacity()}${C.capacity.unit}</b> <span class="dim">(강함을 한 숫자로 본 값)</span>
       <div class="ptitle">기술</div>${skillLines(f)}
@@ -2969,7 +3092,7 @@
       updateEnemies(dt);
       updateBullets(dt);
       updateLobs(dt);
-      updateClouds(dt);
+      updateSkillFx(dt);
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
@@ -2990,7 +3113,7 @@
     drawHoles();
     drawWorld();
     drawLobs();
-    drawClouds();
+    drawSkillFx();
     drawStorm();
     ctx.restore();
     drawHud();

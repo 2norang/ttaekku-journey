@@ -5,7 +5,8 @@
   'use strict';
 
   const D = GAME_DATA, C = D.config, Core = window.Core;
-  const W = C.screen.w, H = C.screen.h, T = C.tile;
+  const BW = C.screen.w, BH = C.screen.h, T = C.tile; // 기본 화면 크기(이보다 작아지지 않는다)
+  let W = BW, H = BH; // 실제 화면: 창을 정수배로 꽉 채우도록 fit()이 늘린다
   const ATTR = C.attributes;
 
   const dataErrors = Core.validateData(D);
@@ -36,22 +37,24 @@
   const screenEl = document.getElementById('screen');
   let K = 1;
   function fit() {
+    // 기기 픽셀 정수배(도트 크기가 고르게)는 그대로 두고, 남는 자리는 검은 여백 대신 화면을 넓혀 채운다
     const dpr = window.devicePixelRatio || 1;
-    const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, innerHeight * dpr / H))); // 기기 픽셀 정수배
+    const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / BW, innerHeight * dpr / BH)));
     K = dev / dpr;
-    const KF = K * W / 480;
+    W = Math.max(BW, Math.floor(innerWidth * dpr / dev)); H = Math.max(BH, Math.floor(innerHeight * dpr / dev));
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    VP.w = W - UI.left - UI.right; VP.h = H - UI.top - UI.bottom;
+    VIEW.cx = VP.x + VP.w / 2; VIEW.cy = VP.y + VP.h / 2;
+    const KF = K * BW / 480; // 글씨 크기는 기본 화면 기준(화면이 넓어져도 커지지 않게)
     for (const el of [canvas, wrap]) { el.style.width = W * K + 'px'; el.style.height = H * K + 'px'; }
     for (const [el, f] of [[talkEl, 5], [infoEl, 5.6], [msgEl, 7], [helpEl, 3.2], [evoEl, 4.5], [panelEl, 4], [screenEl, 4.5]]) el.style.fontSize = (f * KF) + 'px';
     msgEl.style.top = (H * K * 0.3) + 'px';
     helpEl.style.bottom = (1 * K) + 'px';
     infoEl._last = null;
   }
-  addEventListener('resize', fit);
-  fit();
-
   // 방: 15×9 타일(벽 포함). 바닥은 안쪽 13×7.
   const RW = C.room_tiles.w * T, RH = C.room_tiles.h * T;
-  const RX = Math.floor((W - RW) / 2), RY = Math.floor((H - RH) / 2) + 10;
+  const RX = Math.floor((BW - RW) / 2), RY = Math.floor((BH - RH) / 2) + 10; // 방의 세계 좌표(화면 크기와 무관)
   const FLOOR = { x0: RX + T, y0: RY + T, x1: RX + RW - T, y1: RY + RH - T };
   const FCX = (FLOOR.x0 + FLOOR.x1) / 2, FCY = (FLOOR.y0 + FLOOR.y1) / 2;
   const DOOR_HALF = C.dungeon.door_width / 2;
@@ -62,6 +65,8 @@
   const HUD_H = UI.top;
   const VIEW = { z: Math.max(1, Math.floor(Math.min(VP.w / 240, VP.h / 150))), cx: VP.x + VP.w / 2, cy: VP.y + VP.h / 2 };
   const cam = { x: RX + RW / 2, y: RY + RH / 2 };
+  addEventListener('resize', fit);
+  fit();
   const WALL_UP = 14; // 위쪽 벽을 방 위로 더 세워 2.5D 벽 앞면을 높게 보이게
   function updateCamera() {
     const vw = VP.w / VIEW.z, vh = VP.h / VIEW.z;
@@ -93,11 +98,24 @@
     return e * m.poses + (m.rows[pose] || 0) + (frame || 0);
   }
   // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
-  const UI_IMG = { title: 'assets/ui/title_bg.png', hub: 'assets/ui/hub_bg.png', mug: 'assets/ui/mugshot.png' };
+  const UI_IMG = { title: 'assets/ui/title_bg.png?v=2', hub: 'assets/ui/hub_bg.png', mug: 'assets/ui/mugshot.png',
+    logo: 'assets/ui/title_logo.png', sub: 'assets/ui/title_sub.png', press: 'assets/ui/title_press.png' };
   setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
   function drawBg(key, dim) {
     const img = sprite(UI_IMG[key]);
-    if (img) ctx.drawImage(img, 0, 0, W, H); else { ctx.fillStyle = '#0c0a09'; ctx.fillRect(0, 0, W, H); }
+    ctx.fillStyle = '#0c0a09'; ctx.fillRect(0, 0, W, H);
+    if (img) {
+      // 정수배(늘이면 도트 크기가 들쭉날쭉)로 가운데에 놓고, 화면이 그림보다 넓으면 남는 가장자리를 거울로 뒤집은 그림으로 이어 채운다
+      const k = Math.max(1, Math.round(Math.max(W / img.width, H / img.height))), w = img.width * k, h = img.height * k;
+      const x0 = Math.floor((W - w) / 2), y0 = Math.floor((H - h) / 2);
+      ctx.imageSmoothingEnabled = false;
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+        const x = x0 + i * w, y = y0 + j * h;
+        if (x >= W || y >= H || x + w <= 0 || y + h <= 0) continue;
+        ctx.save(); ctx.translate(x + (i ? w : 0), y + (j ? h : 0)); ctx.scale(i ? -1 : 1, j ? -1 : 1);
+        ctx.drawImage(img, 0, 0, w, h); ctx.restore();
+      }
+    }
     if (dim) { ctx.fillStyle = `rgba(0,0,0,${dim})`; ctx.fillRect(0, 0, W, H); }
   }
   function sprite(path) {
@@ -2119,17 +2137,21 @@
 
   const AVATAR_SIZE = 40; // 땍꾸 그림(80×80 칸)은 단계와 상관없이 이 크기로 그린다(화면 2배라 1:1)
   // 땍꾸 자세 · 표정: 막기 = 앉기, 대시 · 빠를 때 = 뛰기, 움직이면 걷기. 걸은 거리로 프레임을 넘긴다
+  // 서 있으면 숨쉬기 6칸(2.4초에 한 번), 가끔 눈을 깜빡인다(7.4초에 세 번, 0.12초씩). 숨쉬기 칸이 없는 시트는 서기 한 칸
+  function idlePose(path) {
+    const m = AVATAR_SHEET[path];
+    if (!m || m.rows.breath == null) return ['idle', 0];
+    const bt = time % 7.4;
+    return [bt < 0.12 || (bt > 3.7 && bt < 3.82) || (bt > 4.0 && bt < 4.12) ? 'blink' : 'breath', Math.floor(time * 2.5) % 6];
+  }
+  function idleRow(path, expr) { const [pose, fr] = idlePose(path); return avatarRow(path, pose, fr, expr); }
   function playerRow(p) {
     const sp = Math.hypot(p.vx, p.vy), base = C.player.base_move_speed;
     let pose = 'idle', fr = 0;
     if (p.guarding) pose = 'crouch';
     else if (p.dashT > 0 || sp > base * 1.12) { pose = 'run'; fr = Math.floor((p.stride || 0) / 9) % 4; }
     else if (sp > 12) { pose = 'walk'; fr = Math.floor((p.stride || 0) / 7) % 4; }
-    else if (AVATAR_SHEET[PARTNER.avatar] && AVATAR_SHEET[PARTNER.avatar].rows.breath != null) { // 서 있으면 숨쉬기 6칸(2.4초에 한 번), 가끔 눈을 깜빡인다(3.7초마다 0.12초, 가끔 두 번)
-      pose = 'breath'; fr = Math.floor(time * 2.5) % 6;
-      const bt = time % 7.4;
-      if (bt < 0.12 || (bt > 3.7 && bt < 3.82) || (bt > 4.0 && bt < 4.12)) pose = 'blink';
-    }
+    else [pose, fr] = idlePose(PARTNER.avatar);
     const expr = p.guarding || p.shoutT > 0 || p.exprT > 0 && p.expr === 'angry' ? 'angry' : p.exprT > 0 ? p.expr : 'normal';
     return avatarRow(PARTNER.avatar, pose, fr, expr);
   }
@@ -2432,13 +2454,6 @@
   // ---------- 링커 단말 HUD ----------
   // 화면 네 귀퉁이에 단말기 테두리 + LCD 창을 두고, 숫자·게이지는 캔버스, 한글은 DOM으로 그린다.
   const HUDC = C.hud;
-  const PANELS = {
-    link:  { x: 4,       y: 4,       w: 112, h: 74, title: 'LINKER' },
-    map:   { x: W - 116, y: 4,       w: 112, h: 74, title: 'MAP' },
-    data:  { x: 4,       y: H - 66,  w: 112, h: 62, title: 'DATA' },
-    skill: { x: W - 116, y: H - 66,  w: 112, h: 62, title: 'SKILL' }
-  };
-  function lcdRect(p) { return { x: p.x + 4, y: p.y + 10, w: p.w - 8, h: p.h - 14 }; }
 
   // 3×5 도트 글꼴 (영문 대문자 · 숫자). 작은 글자도 흐려지지 않게 직접 찍는다.
   const FONT = {
@@ -2462,23 +2477,6 @@
       for (let i = 0; i < 15; i++) if (g[i] === '1') ctx.fillRect(px + (i % 3) * s, py + Math.floor(i / 3) * s, s, s);
       px += 4 * s;
     }
-  }
-
-  function drawPanel(p) {
-    // 단말기 테두리 (밝은 윗변 · 어두운 아랫변으로 도톰하게)
-    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(p.x, p.y + 1, p.w, p.h);
-    ctx.fillStyle = HUDC.bezel; ctx.fillRect(p.x, p.y, p.w, p.h);
-    ctx.fillStyle = HUDC.bezel_hi; ctx.fillRect(p.x + 1, p.y, p.w - 2, 1); ctx.fillRect(p.x, p.y + 1, 1, p.h - 2);
-    // 나사 점
-    ctx.fillStyle = HUDC.bezel_lo;
-    ctx.fillRect(p.x + 2, p.y + 2, 2, 2); ctx.fillRect(p.x + p.w - 4, p.y + 2, 2, 2);
-    pixelText(p.title, p.x + 7, p.y + 2, HUDC.accent, 1);
-    const l = lcdRect(p);
-    ctx.fillStyle = HUDC.bezel_lo; ctx.fillRect(l.x - 1, l.y - 1, l.w + 2, l.h + 2);
-    ctx.fillStyle = HUDC.lcd; ctx.fillRect(l.x, l.y, l.w, l.h);
-    // LCD 가로줄 무늬
-    ctx.fillStyle = 'rgba(0,0,0,0.05)';
-    for (let yy = l.y + 1; yy < l.y + l.h; yy += 2) ctx.fillRect(l.x, yy, l.w, 1);
   }
 
   function playerCapacity(form) { return Core.dataCapacity(form || player.form, run.mods, C.capacity); }
@@ -2811,6 +2809,7 @@
   }
 
   function goHub() {
+    helpEl.style.visibility = '';
     mode = 'hub';
     hub = { page: 'main', sel: 0, wipeArm: false, line: '' };
     PARTNER = setupPick().partner;
@@ -3026,7 +3025,7 @@
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
     drawBg('hub', 0.35);
-    drawBody(Math.round(focusX), H - 34, 120, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, h: Math.round(Math.abs(Math.sin(time * 3)) * 3) });
+    drawBody(Math.round(focusX), H - 34, 160, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar) }); // 시트 2배(정수배)
     D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
       drawBody(Math.round(focusX) - 80 + i * 18, H - 34, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
     });
@@ -3057,13 +3056,20 @@
     infoEl.innerHTML = ''; infoEl._last = null;
     panelEl.style.display = 'none';
     if (mode === 'title') {
+      // 오프닝: 도트 배경 + 정수배 땍꾸(2배, 숨쉬기 · 깜빡임) + 1비트 글자(tools/make_title.py). 글자 띠 · 웹 글꼴 없음
       drawBg('title');
-      ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, Math.round(H * 0.65), W, H - Math.round(H * 0.65));
-      drawBody(100, H - 6 + Math.round(Math.abs(Math.sin(time * 3)) * -3), 120, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
-      screenShow('title', `<div class="logo">땍꾸의 여정</div><div class="dim">웹툰 작가 땍꾸의 마감 로그라이트</div>
-        <div class="foot blink">Enter 또는 Space</div>`);
+      screenEl.style.display = 'none';
+      helpEl.style.visibility = 'hidden'; // 조작 안내 줄은 오프닝 글자와 겹쳐서 오프닝에서만 숨긴다
+      drawBody(Math.round(W * 0.16), H - 8, 160, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar, 'smile') });
+      const logo = sprite(UI_IMG.logo), sub = sprite(UI_IMG.sub), press = sprite(UI_IMG.press);
+      ctx.imageSmoothingEnabled = false;
+      let ty = H - 8 - (logo ? logo.height * 2 : 0) - (sub ? sub.height + 6 : 0) - (press ? press.height : 0); // 아래에서부터 쌓는다
+      if (logo) { ctx.drawImage(logo, Math.round(W / 2 - logo.width), ty, logo.width * 2, logo.height * 2); ty += logo.height * 2; }
+      if (sub) { ctx.drawImage(sub, Math.round(W / 2 - sub.width / 2), ty); ty += sub.height + 6; }
+      if (press && Math.floor(time * 2) % 2 === 0) ctx.drawImage(press, Math.round(W / 2 - press.width / 2), ty);
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
+      helpEl.style.visibility = '';
       drawIsland(W * 0.28);
       updateHub();
     } else if (mode === 'ending') {
@@ -3079,7 +3085,7 @@
       if (result && (result.how === 'dead' || result.late)) {
         const mug = sprite(UI_IMG.mug);
         if (mug) { ctx.fillStyle = '#000'; ctx.fillRect(30, 60, 124, 116); ctx.drawImage(mug, 32, 62); }
-      } else drawBody(110, H - 60, 120, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 } });
+      } else drawBody(110, H - 40, 160, '#000', 'mixed', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar, 'smile') });
       if (pressed('restart')) { newRun(randomSeed()); return; } // R 한 번 더: 같은 설정으로 바로 새 판
       if (menuKeys().ok) goHub();
     }

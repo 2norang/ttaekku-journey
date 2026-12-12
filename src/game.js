@@ -2167,6 +2167,7 @@
     if (p.guarding) pose = 'crouch';
     else if (p.dashT > 0 || sp > base * 1.12) { pose = 'run'; fr = Math.floor((p.stride || 0) / 9) % 4; }
     else if (sp > 12) { pose = 'walk'; fr = Math.floor((p.stride || 0) / 7) % 4; }
+    else if (AVATAR_SHEET[PARTNER.avatar] && AVATAR_SHEET[PARTNER.avatar].rows.breath != null) { pose = 'breath'; fr = Math.floor(time * 2.5) % 6; } // 서 있으면 숨쉬기 6칸(2.4초에 한 번)
     const expr = p.guarding || p.shoutT > 0 || p.exprT > 0 && p.expr === 'angry' ? 'angry' : p.exprT > 0 ? p.expr : 'normal';
     return avatarRow(PARTNER.avatar, pose, fr, expr);
   }

@@ -1,5 +1,5 @@
 """오프닝(타이틀) 그림을 도트로 다듬는다(pixelcore 기준: 한 칸 = 한 화면 픽셀, 덩어리, 튀는 점 없음).
-- 배경: assets/ui/src/title_bg_raw.png(채널아트를 줄인 것)에서 섞인 중간색(안티에일리어싱)을 이웃 덩어리 색으로 붙이고
+- 배경: assets/ui/src/title_bg_raw.png · hub_bg_raw.png(채널아트를 줄인 것)에서 섞인 중간색(안티에일리어싱)을 이웃 덩어리 색으로 붙이고
   외딴 점을 지운다 → assets/ui/title_bg.png
 - 글자: 제목 · 부제 · 안내를 번짐 없는 1비트 글자로 그리고 1px 검은 외곽선(제목은 빨간 그림자까지) → assets/ui/title_*.png
 python tools/make_title.py"""
@@ -13,7 +13,7 @@ FONTS = 'C:/Windows/Fonts'
 K = (12, 10, 12)
 
 
-def clean_bg(src, dst, colors=24, near=48, passes=2):
+def clean_bg(src, dst, colors=24, near=48, passes=2, dark=1.0):
     im = Image.open(src).convert('RGB')
     q = im.quantize(colors=colors, method=Image.MEDIANCUT, dither=Image.NONE)
     pal = np.array(q.getpalette()[:colors * 3]).reshape(-1, 3)
@@ -33,7 +33,7 @@ def clean_bg(src, dst, colors=24, near=48, passes=2):
                 if cand:
                     b[y, x] = max(set(cand), key=cand.count)
         a = b
-    out = Image.fromarray(pal[a].astype(np.uint8))
+    out = Image.fromarray((pal[a] * dark).round().clip(0, 255).astype(np.uint8))  # dark: 어둡게 할 몫을 그림에 굽는다(반투명 덧칠 대신)
     out.save(dst)
     return out
 
@@ -64,6 +64,7 @@ def text_img(text, font, size, fill, shadow=None, pad=3):
 
 def build():
     clean_bg(os.path.join(UI, 'src', 'title_bg_raw.png'), os.path.join(UI, 'title_bg.png'))
+    clean_bg(os.path.join(UI, 'src', 'hub_bg_raw.png'), os.path.join(UI, 'hub_bg.png'), colors=16, dark=0.62)  # 작업실: 메뉴 창이 앞에 서게 어둡게
     bold = os.path.join(FONTS, 'malgunbd.ttf')
     text_img('땍꾸의 여정', bold, 30, (255, 255, 255), shadow=(185, 28, 28)).save(os.path.join(UI, 'title_logo.png'))
     text_img('웹툰 작가 땍꾸의 마감 로그라이트', bold, 12, (255, 255, 255)).save(os.path.join(UI, 'title_sub.png'))

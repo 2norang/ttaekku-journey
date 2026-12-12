@@ -471,6 +471,20 @@ test('새 보스 패턴: 마더보드 감전 · 롤백 되감기 · 디프래그
   eq(JSON.stringify(B.legacy.phases[2].patterns), JSON.stringify(B.overflow.phases[2].patterns));
 });
 
+test('도트 글자판(data/font.js): 데이터 · 코드에 나오는 글자를 모두 담고, 그림 크기가 칸 수와 맞음', () => {
+  const fctx = { GAME_DATA: {} }; vm.createContext(fctx);
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', 'font.js'), 'utf8'), fctx);
+  const F = fctx.GAME_DATA.font, have = new Set(F.chars);
+  eq(F.adv.length, F.chars.length);
+  const files = fs.readdirSync(path.join(__dirname, '..', 'data')).filter(f => f !== 'font.js').map(f => path.join(__dirname, '..', 'data', f))
+    .concat(['game.js', 'core.js'].map(f => path.join(__dirname, '..', 'src', f)));
+  const miss = new Set();
+  for (const f of files) for (const ch of fs.readFileSync(f, 'utf8')) if (ch >= ' ' && ch !== '\u3000' && ch !== '\ufeff' && !have.has(ch)) miss.add(ch);
+  ok(miss.size === 0, '글자판에 없는 글자: ' + [...miss].join('') + ' (python tools/make_font.py)');
+  const png = fs.readFileSync(path.join(__dirname, '..', F.src.split('?')[0]));
+  eq(png.readUInt32BE(16), F.cw * F.cols); eq(png.readUInt32BE(20), F.ch * Math.ceil(F.chars.length / F.cols));
+});
+
 test('땍꾸 시트: 가로 5방향 × 세로 (표정 × 자세) 칸, 크기가 avatar_sheet와 맞음', () => {
   const pt = D.partners.find(p => p.avatar_sheet), m = pt.avatar_sheet;
   const png = fs.readFileSync(path.join(__dirname, '..', pt.avatar.split('?')[0]));

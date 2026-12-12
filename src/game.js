@@ -98,7 +98,7 @@
     return e * m.poses + (m.rows[pose] || 0) + (frame || 0);
   }
   // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
-  const UI_IMG = { title: 'assets/ui/title_bg.png?v=2', hub: 'assets/ui/hub_bg.png', mug: 'assets/ui/mugshot.png',
+  const UI_IMG = { title: 'assets/ui/title_bg.png?v=2', hub: 'assets/ui/hub_bg.png?v=2', mug: 'assets/ui/mugshot.png',
     logo: 'assets/ui/title_logo.png', sub: 'assets/ui/title_sub.png', press: 'assets/ui/title_press.png' };
   setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
   function drawBg(key, dim) {
@@ -403,6 +403,7 @@
 
   // opts: { partner, world, difficulty }. 없으면 지난번 고른 것.
   function newRun(seed, opts) {
+    helpEl.style.visibility = '';
     const o = Object.assign({}, save.last, opts || {});
     PARTNER = PARTNER_BY[o.partner] && Core.Meta.isUnlocked(save, PARTNER_BY[o.partner].unlock) ? PARTNER_BY[o.partner] : D.partners[0];
     WORLD = D.worlds.find(w => w.id === o.world && Core.Meta.isUnlocked(save, w.unlock)) || D.worlds[0];
@@ -2809,7 +2810,6 @@
   }
 
   function goHub() {
-    helpEl.style.visibility = '';
     mode = 'hub';
     hub = { page: 'main', sel: 0, wipeArm: false, line: '' };
     PARTNER = setupPick().partner;
@@ -2818,7 +2818,151 @@
     msgEl.textContent = ''; msgT = 0;
     renderHub();
   }
+  // ---------- 도트 UI (작업실 · 도감) ----------
+  // 화면 글자를 웹 글꼴 대신 도트 글자판(tools/make_font.py, 굴림 12px 1비트)으로 캔버스에 그린다.
+  // 내용은 예전 HTML 조각을 그대로 받아(제목 ptitle · 줄 opt/sel · 흐림 dim · 굵게 b · 큰 글 big · 두 단 cols · 배지 badge)
+  // 같은 뜻으로 도트 창에 놓는다. 색은 정해진 몇 가지 단색만(반투명 없음).
+  const PXF = D.font, PXF_AT = {};
+  if (PXF) for (let i = 0; i < PXF.chars.length; i++) PXF_AT[PXF.chars[i]] = i;
+  const fontTint = {};
+  function fontSheet(color) {
+    const base = sprite(PXF.src);
+    if (!base) return null;
+    let c = fontTint[color];
+    if (!c) {
+      c = fontTint[color] = document.createElement('canvas');
+      c.width = base.width; c.height = base.height;
+      const g = c.getContext('2d');
+      g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, c.width, c.height);
+    }
+    return c;
+  }
+  function pxAdv(ch) { const i = PXF_AT[ch]; return i == null ? PXF.cw - 1 : PXF.adv[i]; }
+  function pxWidth(str, bold) { let w = 0; for (const ch of str) w += pxAdv(ch); return w + (bold && str ? 1 : 0); }
+  function pxText(str, x, y, color, bold, scale) {
+    const sh = fontSheet(color), z = scale || 1;
+    if (!sh) return;
+    for (const ch of str) {
+      const i = PXF_AT[ch] != null ? PXF_AT[ch] : PXF_AT['?'];
+      const sx = (i % PXF.cols) * PXF.cw, sy = Math.floor(i / PXF.cols) * PXF.ch;
+      for (let b = 0; b <= (bold ? 1 : 0); b++) ctx.drawImage(sh, sx, sy, PXF.cw, PXF.ch, x + b * z, y, PXF.cw * z, PXF.ch * z);
+      x += pxAdv(ch) * z;
+    }
+  }
+  const PX = { ink: '#1c1917', dim: '#78716c', red: '#b91c1c', paper: '#fafaf9', bar: '#e7e5e4', line: '#0c0a09',
+    shadow: '#2a2522', sel: '#fde0dc', selLine: '#dc2626', white: '#ffffff' };
+  const docCache = {};
+  function parseDoc(html) {
+    if (!docCache[html]) {
+      const keys = Object.keys(docCache); if (keys.length > 40) delete docCache[keys[0]];
+      docCache[html] = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html').body.firstChild;
+    }
+    return docCache[html];
+  }
+  // HTML 조각 → 그리기 목록(글자 · 네모). 단어(띄어쓰기) 단위로 줄을 바꾸고, 너무 긴 단어는 글자 단위로 자른다.
+  function layoutDoc(root, x0, y0, w) {
+    const ops = [];
+    let x = x0, y = y0, lineH = PXF.line, lineStart = true;
+    const newline = () => { if (!lineStart) { y += lineH; } x = x0 + indent; lineStart = true; lineH = PXF.line; };
+    let indent = 0;
+    function word(str, st) {
+      const z = st.big ? 2 : 1, ww = pxWidth(str, st.bold) * z;
+      if (!lineStart && x + ww > x0 + w) { y += lineH; x = x0 + indent; lineStart = true; lineH = PXF.line; if (str === ' ') return; }
+      if (ww > w - indent) { for (const ch of str) word(ch, st); return; }
+      ops.push({ t: str, x, y, c: st.color, b: st.bold, z });
+      x += ww; lineStart = false; lineH = Math.max(lineH, PXF.line * z);
+    }
+    function text(str, st) {
+      for (const part of str.replace(/\s+/g, ' ').split(/( )/)) if (part) {
+        if (part === ' ' && lineStart) continue;
+        word(part, st);
+      }
+    }
+    function walk(node, st) {
+      for (const n of node.childNodes) {
+        if (n.nodeType === 3) { text(n.textContent, st); continue; }
+        if (n.nodeType !== 1) continue;
+        const cl = n.classList, tag = n.tagName;
+        if (tag === 'BR') { newline(); continue; }
+        if (cl.contains('cols')) { // 두 단: 왼쪽 목록 34% · 오른쪽 자세히
+          newline();
+          const kids = [...n.children], lw = Math.floor(w * 0.34);
+          const a = layoutDoc(kids[0], x0, y, lw - 8), b = layoutDoc(kids[1] || kids[0], x0 + lw, y, w - lw);
+          ops.push(...a.ops, ...b.ops); y = Math.max(a.y, b.y); x = x0; lineStart = true;
+          continue;
+        }
+        const s2 = Object.assign({}, st);
+        if (tag === 'B') { s2.bold = true; if (st.color === PX.dim) s2.color = PX.ink; }
+        if (cl.contains('dim') || cl.contains('tag')) s2.color = PX.dim;
+        if (cl.contains('big')) { s2.big = true; s2.bold = true; }
+        if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
+        if (cl.contains('foot')) s2.color = st.color;
+        if (cl.contains('badge')) { // 속성 · 원소 배지: 단색 네모에 흰 글자
+          const str = n.textContent, bw = pxWidth(str, true) + 6;
+          if (!lineStart && x + bw > x0 + w) newline();
+          ops.push({ r: [x, y + 1, bw, PXF.line - 1], c: n.style.background || PX.dim });
+          ops.push({ t: str, x: x + 3, y, c: PX.white, b: true, z: 1 });
+          x += bw + 2; lineStart = false; continue;
+        }
+        const block = tag === 'DIV' || (cl.contains('dim') && node.classList && node.classList.contains('opt'));
+        if (!block) { walk(n, s2); continue; }
+        newline();
+        if (cl.contains('ptitle') && y > y0) y += 4;
+        if (cl.contains('foot')) y += 6;
+        if (cl.contains('opt')) y += 1;
+        const at = ops.length, top = y, ind0 = indent;
+        if (cl.contains('opt')) { indent = ind0 + 10; x = x0 + indent; }
+        if (cl.contains('dim') && node.classList.contains('opt')) { indent = ind0 + 10; x = x0 + indent; }
+        walk(n, s2);
+        newline();
+        if (cl.contains('talk')) y = Math.max(y, top + PXF.line * 4);
+        if (cl.contains('ptitle')) { ops.push({ r: [x0, y, w, 1], c: PX.ink }); y += 3; }
+        if (cl.contains('opt')) {
+          y += 1;
+          if (cl.contains('sel')) { // 고른 줄: 옅은 빨강 단색 + 빨간 1px 테 + ▶
+            ops.splice(at, 0, { r: [x0, top - 1, w, y - top + 1], c: PX.selLine }, { r: [x0 + 1, top, w - 2, y - top - 1], c: PX.sel });
+            for (let k = 0; k < 4; k++) ops.push({ r: [x0 + 3 + k, top + 3 + k, 1, 7 - k * 2], c: PX.selLine }); // ▶ 도트 삼각형
+          }
+          indent = ind0;
+        }
+        if (cl.contains('dim') && node.classList.contains('opt')) indent = ind0 + 0;
+        x = x0 + indent;
+      }
+    }
+    walk(root, { color: PX.ink, bold: false, big: false });
+    newline();
+    return { ops, y };
+  }
+  // 클립 스튜디오풍 도트 창: 1px 검은 테 · 회색 제목 줄(신호등 점 셋) · 흰 종이 · 2px 단색 그림자
+  function pxWindow(x, y, w, h) {
+    ctx.fillStyle = PX.shadow; ctx.fillRect(x + 3, y + 3, w, h);
+    ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = PX.paper; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = PX.bar; ctx.fillRect(x, y, w, 10);
+    ctx.fillStyle = PX.line; ctx.fillRect(x, y + 10, w, 1);
+    [['#ef4444', 5], ['#f59e0b', 13], ['#22c55e', 21]].forEach(([c, dx]) => {
+      ctx.fillStyle = c; ctx.fillRect(x + dx - 2, y + 3, 5, 4); ctx.fillRect(x + dx - 1, y + 2, 3, 6);
+    });
+  }
+  let pxDoc = null;
+  function drawPxDoc() {
+    if (!pxDoc || !PXF) return;
+    const full = pxDoc.cls === 'dex';
+    const bx = full ? 12 : Math.round(W * 0.52), by = full ? 12 : 12;
+    const bw = (full ? W - 24 : W - bx - 12), bh = H - 24;
+    const lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16);
+    const h = full ? bh : Math.min(bh, lay.y - by + 8);
+    pxWindow(bx, by, bw, h);
+    ctx.save(); ctx.beginPath(); ctx.rect(bx, by + 11, bw, h - 11); ctx.clip();
+    ctx.imageSmoothingEnabled = false;
+    for (const o of lay.ops) {
+      if (o.r) { ctx.fillStyle = o.c; ctx.fillRect(o.r[0], o.r[1], o.r[2], o.r[3]); }
+      else pxText(o.t, o.x, o.y, o.c, o.b, o.z);
+    }
+    ctx.restore();
+  }
   function screenShow(cls, html) {
+    if ((cls === 'hub' || cls === 'dex') && PXF) { pxDoc = { cls, html }; screenEl.style.display = 'none'; return; }
     screenEl.className = cls;
     if (screenEl._last !== html) { screenEl.innerHTML = html; screenEl._last = html; }
     screenEl.style.display = 'block';
@@ -3024,7 +3168,7 @@
 
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
-    drawBg('hub', 0.35);
+    drawBg('hub'); // 어둡게 한 색은 그림에 구워 둠(tools/make_title.py), 반투명 덧칠 없음
     drawBody(Math.round(focusX), H - 34, 160, '#000', 'mixed', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar) }); // 시트 2배(정수배)
     D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
       drawBody(Math.round(focusX) - 80 + i * 18, H - 34, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
@@ -3069,9 +3213,10 @@
       if (press && Math.floor(time * 2) % 2 === 0) ctx.drawImage(press, Math.round(W / 2 - press.width / 2), ty);
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
-      helpEl.style.visibility = '';
-      drawIsland(W * 0.28);
+      helpEl.style.visibility = 'hidden'; // 게임 조작 안내는 원정 중에만
+      drawIsland(Math.round(W * 0.26));
       updateHub();
+      if (mode === 'hub') drawPxDoc();
     } else if (mode === 'ending') {
       drawEndingSky();
       const k = menuKeys();

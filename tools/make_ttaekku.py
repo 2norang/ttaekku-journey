@@ -8,7 +8,7 @@
 
 시트: 한 칸 80×80(게임은 40 크기로 그리고 화면이 2배라 1:1로 보인다).
 가로 5칸 = 방향(앞 · 앞옆 · 옆 · 뒤옆 · 뒤), 왼쪽 3방향은 게임이 좌우 반전한다.
-세로 48줄 = 표정 3(보통 · 웃음 · 화남) × 자세 16(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1 · 숨쉬기 6), 줄 = 표정 × 16 + 자세.
+세로 66줄 = 표정 3(보통 · 웃음 · 화남) × 자세 22(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1 · 숨쉬기 6 · 눈 감은 숨쉬기 6), 줄 = 표정 × 22 + 자세.
 실행: python tools/make_ttaekku.py → assets/sprites/ttaekku.png, assets/sprites/ttaekku_preview.png
 """
 from PIL import Image, ImageEnhance, ImageDraw
@@ -599,10 +599,28 @@ def sprite_gen_bin():
     return next((c for c in cand if c and os.path.exists(c)), None)
 
 
+def close_eyes(img, d):
+    """깜빡임: 렌즈 안의 눈을 지우고 아래쪽에 가로 한 줄(감은 눈)을 긋는다. 눈이 보이는 앞 · 반측면만."""
+    F = FACE.get(d)
+    if not F or not F['eyes']:
+        return img
+    im = img.copy(); px = im.load()
+    E, L, K = (FACE_COL[c] + (255,) for c in 'ELK')
+    ty, by = F['ly']
+    for (a, b), x in zip(F['lens'], F['eyes']):
+        for y in range(ty, by + 1):
+            for xx in range(a, b + 1):
+                if px[xx, y] == E:  # 눈 칸: 렌즈 안이면 렌즈색, 테 위면 테로
+                    px[xx, y] = L if (a < xx < b and ty < y < by) else K
+        for xx in range(max(a + 1, x - 1), min(b - 1, x + 1) + 1):
+            px[xx, ty + 2] = E  # 렌즈 가운데 줄(테에 붙으면 테가 두꺼워 보임)
+    return im
+
+
 def add_breath(sheet, poses):
     import subprocess, tempfile
     n_expr = sheet.height // (S * poses)
-    P = poses + BREATH_N
+    P = poses + 2 * BREATH_N  # 숨쉬기 6 + 같은 6칸의 눈 감은 칸 6
     out = Image.new('RGBA', (sheet.width, S * P * n_expr), (0, 0, 0, 0))
     sg = sprite_gen_bin()
     if not sg:
@@ -628,6 +646,7 @@ def add_breath(sheet, poses):
                         assert {c for _, c in f.getcolors(1 << 16)} <= cols, '숨쉬기에서 새 색이 생김'
                 for k, f in enumerate(frames):
                     out.paste(f, (d * S, (e * P + poses + k) * S))
+                    out.paste(close_eyes(f, d), (d * S, (e * P + poses + BREATH_N + k) * S))
     return out
 
 
@@ -655,7 +674,7 @@ def build():
     out = os.path.join(ROOT, 'assets', 'sprites')
     sheet.save(os.path.join(out, 'ttaekku.png'))
     # 미리보기: 표정 3(서기) · 걷기 4 · 뛰기 4 · 앉기 · 숨쉬기 6, 2배
-    P = len(POSES) + BREATH_N
+    P = len(POSES) + 2 * BREATH_N
     pick = [0, P, 2 * P] + list(range(1, P))
     Z = 2
     pv = Image.new('RGBA', (S * 5 * Z, S * len(pick) * Z), (222, 222, 218, 255))

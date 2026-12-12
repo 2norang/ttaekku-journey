@@ -112,8 +112,8 @@ GAME_DATA.items = [
   {"id": "stream_deck", "name": "방송 버튼 패드", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "machine"], "desc": "장면 전환 한 번에. 대시 대기 -20%, 궁극기 대기 -15%", "color": "#0ea5e9", "effects": [{"type": "move_cd", "mult": 0.8}, {"type": "special_cd", "mult": 0.85}]},
   {"id": "reference_book", "name": "레퍼런스 북", "type": "passive", "set": "ttaekku", "tags": ["curiosity"], "desc": "자료가 다 있다. 펜 피해 +10%, 사거리 +10%", "color": "#b45309", "effects": [{"type": "stat", "stat": "attack", "mult": 1.1}, {"type": "stat", "stat": "range", "mult": 1.1}]}
 ];
-// 아이템 도트 아이콘 시트(tools/make_item_icons.py가 만든다). order 순서로 가로 cols칸, 한 칸 cell px
-GAME_DATA.item_icons = { "sheet": "assets/sprites/items.png?v=1", "cell": 16, "cols": 8,
+// 아이템 도트 아이콘 시트(tools/make_item_icons.py가 만든다). order 순서로 가로 cols칸, 한 칸 cell px, 게임에서는 size 크기(화면 2배라 1:1)
+GAME_DATA.item_icons = { "sheet": "assets/sprites/items.png?v=2", "cell": 32, "size": 16, "cols": 8,
   "order": ["fox_headband", "e_cigarette", "pen_tablet", "pen_display", "herman_miller", "stream_mic", "webcam", "ring_light",
     "dual_monitor", "mech_keyboard", "left_hand_device", "wrist_guard", "nc_headphones", "iced_americano", "energy_drink", "donation_alert",
     "stream_deck", "reference_book", "cat_headband", "rabbit_headband", "bolt_ear_headband", "coin"] };

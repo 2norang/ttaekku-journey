@@ -851,6 +851,8 @@
       return;
     }
     if (def.type === 'module') run.items = run.items.filter(x => ITEM[x].type !== 'module'); // 아머는 한 벌만
+    const isBand = d => d.effects.some(ef => ef.type === 'headband');
+    if (isBand(def)) run.items = run.items.filter(x => !isBand(ITEM[x])); // 머리띠는 하나만 쓴다
     run.items.push(id);
     run.mods = Core.itemMods(run.items, ITEM, modOpts());
     run.tags = Core.itemTags(run.items, ITEM);
@@ -1039,6 +1041,7 @@
     ctx.globalAlpha = 1;
     for (const u of bubbles) drawBubble(u);
     if (deadlineFx) drawDeadlineFx();
+    drawBoltFx();
   }
 
   // 금 간 벽: 비밀 방 쪽 벽을 근접 공격으로 치면 문이 열린다
@@ -1066,15 +1069,49 @@
 
   function useMoveSkill(mv) {
     // 땍꾸는 형태와 상관없이 늘 지우개 대시
-    const p = player, S = C.move_skills.dash;
-    if (p.moveCd > 0 || p.dashT > 0 || p.flyT > 0) return;
+    const p = player, S = C.move_skills.dash, hb = run.mods.headband;
+    const catAgain = hb === 'cat' && p.catT > 0; // 고양이: 대시 끝나고 잠깐 동안 한 번 더
+    if ((p.moveCd > 0 && !catAgain) || p.dashT > 0 || p.flyT > 0) return;
     const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.aim;
     p.dashDir = { x: d.x, y: d.y };
-    p.dashT = S.duration;
+    p.dashT = S.duration * (hb === 'rabbit' ? HB.rabbit_time : 1);
     p.dashHits.length = 0;
     breath(0.18, 2600, 1200, 0.7, false);
     addCrumbs(p.x, p.y, 4);
-    p.moveCd = S.cooldown * run.mods.move_cd;
+    if (catAgain) p.catT = 0;
+    else { p.moveCd = S.cooldown * run.mods.move_cd; p.catT = hb === 'cat' ? S.duration + HB.cat_window : 0; }
+    if (hb === 'fox') { // 여우: 뒤로 여우불 3발
+      const a0 = Math.atan2(-d.y, -d.x), sp = C.player.base_bullet_speed * 0.8;
+      for (let i = -1; i <= 1; i++) {
+        const a = a0 + i * 0.35;
+        spawnBullet({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, r: 3, dmg: baseDamage() * HB.fox_dmg,
+          attr: p.form.attribute, el: 'fire', friendly: true, pierce: 0, homing: 0, kb: 1, big: false });
+      }
+    } else if (hb === 'bolt') { // 번개: 한 번에 순간이동, 지나간 줄의 적에게 피해
+      const dist = S.duration * C.player.base_move_speed * stat('speed') * S.speed_mult * HB.bolt_dist, sx = p.x, sy = p.y;
+      for (let k = 0; k < 8; k++) { p.x += d.x * dist / 8; p.y += d.y * dist / 8; clampPlayerToRoom(); }
+      const lx = p.x - sx, ly = p.y - sy, L2 = lx * lx + ly * ly || 1;
+      for (const e of enemies) {
+        if (e.dead || e.spawnT > 0 || e.hidden) continue;
+        const t = Math.max(0, Math.min(1, ((e.x - sx) * lx + (e.y - sy) * ly) / L2));
+        if (Math.hypot(e.x - sx - lx * t, e.y - sy - ly * t) < enemyRadius(e) + 8) {
+          damageEnemy(e, baseDamage() * HB.bolt_dmg, p.form.attribute, d.x * 60, d.y * 60, 'thunder');
+          p.dashHits.push(e);
+        }
+      }
+      boltFx = { t: 0.18, x0: sx, y0: sy, x1: p.x, y1: p.y };
+      p.dashT = 0.06;
+    }
+  }
+  // 머리띠 기믹 수치
+  const HB = { cat_window: 0.6, rabbit_time: 1.6, rabbit_radius: 30, rabbit_dmg: 1.4, fox_dmg: 0.6, bolt_dist: 1.2, bolt_dmg: 1.6 };
+  let boltFx = null;
+  function drawBoltFx() {
+    if (!boltFx) return;
+    const f = boltFx, n = 6;
+    ctx.strokeStyle = '#f6cf45'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(f.x0, f.y0 - 14);
+    for (let i = 1; i <= n; i++) ctx.lineTo(f.x0 + (f.x1 - f.x0) * i / n + (i < n ? (i % 2 ? 4 : -4) : 0), f.y0 + (f.y1 - f.y0) * i / n - 14 + (i < n ? (i % 2 ? -3 : 3) : 0));
+    ctx.stroke();
   }
 
   function firePlayer(dir, chargeMult) {
@@ -1088,7 +1125,7 @@
     for (let i = 0; i < pat.count; i++) {
       const a = base + (i - (pat.count - 1) / 2) * pat.spread_deg * Math.PI / 180;
       // 걸으면서 쏘면 이동 속도 일부가 탄에 더해진다
-      spawnBullet({ x: player.x, y: player.y,
+      spawnBullet({ x: player.x + dir.x * 5, y: player.y + dir.y * 3,
         vx: Math.cos(a) * speed + player.vx * P.shot_inherit, vy: Math.sin(a) * speed + player.vy * P.shot_inherit,
         life, r: (pat.radius || P.bullet_radius) * (cm > 1 ? 1 + (cm - 1) * 0.6 : 1), dmg, attr: player.form.attribute, el: playerElement(),
         friendly: true, pierce: pat.pierce + run.mods.pierce, homing: pat.homing || 0, kb: pat.knockback_mult || 1, big: cm > 1.5 });
@@ -1210,11 +1247,25 @@
     if (p.flyT > 0) { p.flyT = Math.max(0, p.flyT - dt); speed *= FLY.speed_mult; }
     p.h += ((p.flyT > 0 ? FLY.height : 0) - p.h) * Math.min(1, dt * 12);
 
+    if (p.catT > 0) p.catT = Math.max(0, p.catT - dt);
+    if (boltFx && (boltFx.t -= dt) <= 0) boltFx = null;
     if (p.dashT > 0) {
-      const S = C.move_skills.dash;
+      const S = C.move_skills.dash, hop = run.mods.headband === 'rabbit';
+      const T = S.duration * (hop ? HB.rabbit_time : 1);
       p.dashT = Math.max(0, p.dashT - dt);
-      p.x += p.dashDir.x * speed * S.speed_mult * dt;
-      p.y += p.dashDir.y * speed * S.speed_mult * dt;
+      if (hop) { // 토끼: 포물선으로 뛰고(속도는 낮게) 착지할 때 주변을 친다
+        p.h = Math.sin(Math.PI * (1 - p.dashT / T)) * 14;
+        if (p.dashT === 0) {
+          p.h = 0; addCrumbs(p.x, p.y, 8); SFX.lobLand();
+          for (const e of enemies) if (!e.dead && !(e.spawnT > 0) && !e.hidden && Math.hypot(e.x - p.x, e.y - p.y) < HB.rabbit_radius + enemyRadius(e)) {
+            const dx = e.x - p.x, dy = e.y - p.y, nn = Math.hypot(dx, dy) || 1;
+            damageEnemy(e, baseDamage() * HB.rabbit_dmg, p.form.attribute, dx / nn * 140, dy / nn * 140);
+          }
+        }
+      }
+      const dm = hop ? S.speed_mult / HB.rabbit_time : S.speed_mult;
+      p.x += p.dashDir.x * speed * dm * dt;
+      p.y += p.dashDir.y * speed * dm * dt;
       const dmg = baseDamage() * S.damage_mult;
       // 지우개: 지나가는 길의 적 탄을 지우고 가루를 남긴다
       for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < S.erase_radius + b.r) { b.active = false; addCrumbs(b.x, b.y, 3); }
@@ -1942,22 +1993,36 @@
       ctx.strokeStyle = '#1d3b33'; ctx.lineWidth = 1; ctx.strokeRect(FCX - 7.5, FCY - 11.5 + bob, 15, 15);
       if (Math.floor(time * 3) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(FCX - 1, FCY - 7 + bob, 2, 5); ctx.fillRect(FCX - 1, FCY + bob, 2, 2); }
     }
-    for (const it of roomState.pickups) drawPickup(it.kind, it.x, it.y);
+    for (const it of roomState.pickups) drawPickup(it.kind, it.x, it.y, it.item);
   }
 
   function drawPedestalBase(x, py) {
     ctx.fillStyle = '#d4d4d8'; ctx.fillRect(x - 8, py - 2, 16, 6);
     ctx.fillStyle = '#a1a1aa'; ctx.fillRect(x - 8, py + 3, 16, 2);
   }
+  // 아이템 도트 아이콘(assets/sprites/items.png): 가운데 (x, y)에 1:1로 그린다. 그림이 없으면 false
+  const ICONS = D.item_icons || { order: [] };
+  const ICON_AT = Object.fromEntries(ICONS.order.map((id, i) => [id, i]));
+  setTimeout(() => ICONS.sheet && sprite(ICONS.sheet), 0);
+  function drawItemIcon(id, x, y) {
+    const i = ICON_AT[id], img = i != null && sprite(ICONS.sheet);
+    if (!img) return false;
+    const c = ICONS.cell;
+    ctx.drawImage(img, (i % ICONS.cols) * c, Math.floor(i / ICONS.cols) * c, c, c, Math.round(x - c / 2), Math.round(y - c / 2), c, c);
+    return true;
+  }
   function drawItemGem(x, py, id) {
+    if (drawItemIcon(id, x, py)) return;
     const def = ITEM[id];
     ctx.fillStyle = def.color;
     ctx.beginPath(); ctx.moveTo(x, py - 6); ctx.lineTo(x + 6, py); ctx.lineTo(x, py + 6); ctx.lineTo(x - 6, py); ctx.closePath(); ctx.fill();
     const tag = def.tags && def.tags[0];
     ctx.strokeStyle = tag ? C.tags[tag].color : '#fff'; ctx.lineWidth = 1; ctx.stroke();
   }
-  function drawPickup(kind, x, y) {
+  function drawPickup(kind, x, y, item) {
     const b = Math.sin(time * 4 + x) * 1;
+    if (kind === 'bits' && drawItemIcon('coin', x, y + b)) return;
+    if (kind === 'item' && item && drawItemIcon(item, x, y + b - 2)) return;
     if (kind === 'bits') {
       ctx.fillStyle = '#facc15'; ctx.fillRect(Math.round(x) - 2, Math.round(y + b) - 2, 4, 4);
       ctx.fillStyle = '#fef9c3'; ctx.fillRect(Math.round(x) - 1, Math.round(y + b) - 2, 1, 1);
@@ -2086,6 +2151,7 @@
     r(2, 10, 6, 1, '#94a3b8');
   }
   function drawSlotIcon(id, x, y) {
+    if (drawItemIcon(id, x + 6, y + 7)) return; // 20칸 가운데
     if (id === 'iced_americano') { drawCup(x, y + 3, 1); return; }
     const def = ITEM[id];
     ctx.fillStyle = '#111'; ctx.fillRect(x + 1, y + 1, 9, 10);
@@ -2705,12 +2771,20 @@
       1 · 2 · 3 <b>아이템 칸</b> <span class="dim">주운 소모품을 숫자 키로 씀</span>`;
   }
 
+  // Tab 창 아이템 줄 앞 아이콘(시트를 2배로 잘라 보인다)
+  function iconHtml(id) {
+    const i = ICON_AT[id];
+    if (i == null) return '';
+    const c = 1.5, rows = Math.ceil(ICONS.order.length / ICONS.cols); // 글자 크기에 맞춘 em 단위
+    return `<span style="display:inline-block;width:${c}em;height:${c}em;vertical-align:middle;margin-right:0.3em;image-rendering:pixelated;` +
+      `background:url('${ICONS.sheet}') -${(i % ICONS.cols) * c}em -${Math.floor(i / ICONS.cols) * c}em / ${ICONS.cols * c}em ${rows * c}em no-repeat"></span>`;
+  }
   // Tab: 형태 정보 · 아이템 · 소스 코드
   function updatePanel(show) {
     if (!show) { if (panelEl.style.display !== 'none') panelEl.style.display = 'none'; return; }
     const f = player.form;
     const st = k => Math.round(f.stats[k] * (run.mods[k] || 1));
-    const items = run.items.map(id => `${ITEM[id].name} <span class="dim">${ITEM[id].desc}</span>`).join('<br>') || '없음';
+    const items = run.items.map(id => `${iconHtml(id)}${ITEM[id].name} <span class="dim">${ITEM[id].desc}</span>`).join('<br>') || '없음';
     const codes = Object.keys(C.code_families).map(k =>
       `${C.code_families[k]} ${run.codes[k] || 0} <span class="dim">(저장 ${save.codes[k] || 0})</span>`).join(' · ');
     const html = `<div class="ptitle">형태 정보</div>

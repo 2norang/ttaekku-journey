@@ -21,7 +21,7 @@ GAME_DATA.config = {
     "decel": 9,
     "shot_inherit": 0.45,
     "shot_drop_time": 0.15,
-    "shot_lift": 5
+    "shot_lift": 15
   },
 
   "bond": {

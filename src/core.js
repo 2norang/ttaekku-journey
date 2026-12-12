@@ -296,7 +296,7 @@
   function itemMods(itemIds, itemDefs, opts) {
     const honest = opts && opts.honest;
     const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, max_hp: 0, invuln_add: 0,
-      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null, shot: null };
+      pierce: 0, bond: 1, melee: 1, move_cd: 1, special_cd: 1, boss: 1, element: null, shot: null, headband: null };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
@@ -309,6 +309,7 @@
         else if (ef.type === 'pierce') mods.pierce += ef.add;
         else if (ef.type === 'element') mods.element = ef.element; // 나중에 주운 칩이 이긴다
         else if (ef.type === 'shot') mods.shot = ef.shot;          // 패치 모듈의 탄 모양
+        else if (ef.type === 'headband') mods.headband = ef.gimmick; // 머리띠: 대시 기믹(나중 것이 이긴다)
         else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
       }
     }
@@ -533,7 +534,7 @@
       (it.tags || []).forEach(t => need(tagIds.includes(t), `${it.id}: 모르는 tag ${t}`));
       need(Array.isArray(it.effects) && it.effects.length > 0, `${it.id}: effects 없음`);
       (it.effects || []).forEach(ef => need(['stat', 'max_hp', 'heal', 'invuln', 'pierce', 'bond', 'melee', 'move_cd',
-        'special_cd', 'boss', 'bits', 'keys', 'element', 'shot', 'cartridge', 'buff'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
+        'special_cd', 'boss', 'bits', 'keys', 'element', 'shot', 'cartridge', 'buff', 'headband'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
     });
     (data.partners || []).forEach(p => Object.values(p.routes).forEach(r =>
       Object.keys(r.tags || {}).forEach(t => need(tagIds.includes(t), `${p.id}: 루트 태그 ${t} 없음`))));

@@ -255,7 +255,20 @@ test('정점형에서는 후보 없음', () => eq(EvolutionResolver.resolve(part
 
 console.log('아이템');
 const IT = Object.fromEntries(D.items.map(i => [i.id, i]));
-test('아이템 83종 (모듈 4 · 카트리지 8 · 유대 8 · 방송 · 원고 장비 18 포함)', () => eq(D.items.length, 83));
+test('아이템 86종 (모듈 4 · 카트리지 8 · 유대 8 · 방송 · 원고 장비 21 포함)', () => eq(D.items.length, 86));
+test('원고 1화 아이템은 모두 도트 아이콘이 있고, 아이콘 목록에 없는 id는 없다', () => {
+  const order = D.item_icons.order;
+  for (const it of D.items.filter(i => i.set === 'ttaekku')) ok(order.includes(it.id), it.id + ' 아이콘');
+  for (const id of order) ok(id === 'coin' || D.items.some(i => i.id === id), id + ' 아이템 없음');
+  eq(new Set(order).size, order.length);
+});
+test('머리띠 기믹: 나중에 주운 머리띠가 이긴다', () => {
+  const I = Object.fromEntries(D.items.map(i => [i.id, i]));
+  eq(Core.itemMods(['fox_headband'], I).headband, 'fox');
+  eq(Core.itemMods(['fox_headband', 'rabbit_headband'], I).headband, 'rabbit');
+  eq(Core.itemMods(['cat_headband', 'pen_tablet', 'bolt_ear_headband'], I).headband, 'bolt');
+  eq(Core.itemMods([], I).headband, null);
+});
 test('원소 10종: 설정 · 상성표가 같은 목록', () => {
   const a = Object.keys(D.config.elements).sort().join(), b = Object.keys(D.element_chart.strong).sort().join();
   eq(Object.keys(D.config.elements).length, 10); eq(a, b);

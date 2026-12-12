@@ -40,19 +40,10 @@
     const dev = Math.max(1, Math.floor(Math.min(innerWidth * dpr / W, innerHeight * dpr / H))); // 기기 픽셀 정수배
     K = dev / dpr;
     const KF = K * W / 480;
-    canvas.style.width = W * K + 'px';
-    canvas.style.height = H * K + 'px';
-    wrap.style.width = W * K + 'px';
-    wrap.style.height = H * K + 'px';
-    talkEl.style.fontSize = (5 * KF) + 'px';
-    infoEl.style.fontSize = (5.6 * KF) + 'px';
-    msgEl.style.fontSize = (7 * KF) + 'px';
+    for (const el of [canvas, wrap]) { el.style.width = W * K + 'px'; el.style.height = H * K + 'px'; }
+    for (const [el, f] of [[talkEl, 5], [infoEl, 5.6], [msgEl, 7], [helpEl, 3.2], [evoEl, 4.5], [panelEl, 4], [screenEl, 4.5]]) el.style.fontSize = (f * KF) + 'px';
     msgEl.style.top = (H * K * 0.3) + 'px';
-    helpEl.style.fontSize = (3.2 * KF) + 'px';
     helpEl.style.bottom = (1 * K) + 'px';
-    evoEl.style.fontSize = (4.5 * KF) + 'px';
-    panelEl.style.fontSize = (4 * KF) + 'px';
-    screenEl.style.fontSize = (4.5 * KF) + 'px';
     infoEl._last = null;
   }
   addEventListener('resize', fit);
@@ -279,9 +270,8 @@
   const lobs = [];
   function fireLob(dir) {
     const L = C.lob, range = C.player.base_range * stat('range') / 100 * L.range_mult;
-    const tx = Math.min(FLOOR.x1 - 6, Math.max(FLOOR.x0 + 6, player.x + dir.x * range));
-    const ty = Math.min(FLOOR.y1 - 6, Math.max(FLOOR.y0 + 6, player.y + dir.y * range));
-    lobs.push({ sx: player.x, sy: player.y, tx, ty, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
+    const t = inFloor(player.x + dir.x * range, player.y + dir.y * range, 6);
+    lobs.push({ sx: player.x, sy: player.y, tx: t.x, ty: t.y, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
     player.lobCd = L.cooldown;
     SFX.lob();
   }
@@ -572,11 +562,8 @@
   }
 
   // ---------- 방 ----------
-  function doorVisible(dir) {
-    const to = room.doors[dir];
-    if (to == null) return false;
-    return floor.map.rooms[to].type !== 'secret' || floor.state[to].found; // 비밀 방은 금 간 벽을 쳐서 연다
-  }
+  function doorVisible(dir) { return room.doors[dir] != null && roomShown(room.doors[dir]); }
+  function roomShown(to) { return floor.map.rooms[to].type !== 'secret' || floor.state[to].found; } // 비밀 방은 금 간 벽을 쳐서 연다
   function doorsOpen() { return roomState.cleared && enemies.length === 0; }
 
   function enterRoom(id, fromDir) {
@@ -584,9 +571,7 @@
     roomState = floor.state[id];
     roomState.visited = roomState.known = true;
     if (room.type === 'secret') roomState.found = true;
-    for (const [d, to] of Object.entries(room.doors)) {
-      if (floor.map.rooms[to].type !== 'secret' || floor.state[to].found) floor.state[to].known = true;
-    }
+    for (const to of Object.values(room.doors)) if (roomShown(to)) floor.state[to].known = true;
     enemies = [];
     clearBullets();
     holes.length = 0; run.collapseT = 0;
@@ -602,11 +587,7 @@
     bubbles.length = 0; crumbs.length = 0; deadlineFx = null;
     // 들어온 문 반대편 안쪽에 선다
     const inset = 14;
-    if (fromDir === 'up') { player.x = FCX; player.y = FLOOR.y1 - inset; }
-    else if (fromDir === 'down') { player.x = FCX; player.y = FLOOR.y0 + inset; }
-    else if (fromDir === 'left') { player.x = FLOOR.x1 - inset; player.y = FCY; }
-    else if (fromDir === 'right') { player.x = FLOOR.x0 + inset; player.y = FCY; }
-    else { player.x = FCX; player.y = FCY; }
+    [player.x, player.y] = { up: [FCX, FLOOR.y1 - inset], down: [FCX, FLOOR.y0 + inset], left: [FLOOR.x1 - inset, FCY], right: [FLOOR.x0 + inset, FCY] }[fromDir] || [FCX, FCY];
     player.vx = player.vy = 0;
     hitThisRoom = false;
     fadeT = 0.15;
@@ -733,10 +714,9 @@
       floatText(it.x, it.y - 8, `+${it.amount} ${PICKUP_LABEL[it.kind]}`, it.kind === 'heart' ? '#f87171' : '#fde68a');
     }
   }
-  function dropAt(x, y, kind, amount) {
-    const fx = Math.min(FLOOR.x1 - 6, Math.max(FLOOR.x0 + 6, x)), fy = Math.min(FLOOR.y1 - 6, Math.max(FLOOR.y0 + 6, y));
-    roomState.pickups.push({ x: fx, y: fy, kind, amount });
-  }
+  function dropAt(x, y, kind, amount) { roomState.pickups.push(Object.assign(inFloor(x, y, 6), { kind, amount })); }
+  // 바닥 가장자리에서 m만큼 안쪽으로 자른 점
+  function inFloor(x, y, m) { return { x: Math.min(FLOOR.x1 - m, Math.max(FLOOR.x0 + m, x)), y: Math.min(FLOOR.y1 - m, Math.max(FLOOR.y0 + m, y)) }; }
 
   // ---------- 상점 · 저주 방 ----------
   // 물건 위에 올라서면 산다. 못 사면 내려섰다 다시 올라야 다시 시도한다.
@@ -748,9 +728,7 @@
     if (!on) { player.touch = null; return; }
     if (player.touch === on) return;
     player.touch = on;
-    const wallet = { bits: run.bits, keys: run.keys, hp: player.hp };
-    const cost = { [on.cur]: on.price };
-    if (!Core.canPay(wallet, cost)) {
+    if (!Core.canPay(wallet(), { [on.cur]: on.price })) {
       beep(120, 0.15, 'square', 0.4);
       showMsg(on.cur === 'hp' ? '체력이 모자랍니다' : `비트가 모자랍니다 (${run.bits}/${on.price})`, 1.0);
       return;
@@ -803,15 +781,19 @@
       <div class="foot">가진 것: 비트 ${run.bits} · 열쇠 ${run.keys} · 체력 ${player.hp}<br>← → 고르기 · Enter 또는 Space 결정</div>`;
   }
 
+  // 카드 고르기: ← → · 숫자 키로 옮기고, 결정 키를 누르면 true
+  function pickCard(menu, n, render) {
+    const k = menuKeysRaw();
+    let sel = menu.sel;
+    if (k.left) sel = (sel + n - 1) % n;
+    if (k.right) sel = (sel + 1) % n;
+    for (let i = 0; i < n && i < 9; i++) if (frameTaps.has('Digit' + (i + 1))) sel = i;
+    if (sel !== menu.sel) { menu.sel = sel; render(); SFX.uiMove(); }
+    return k.ok;
+  }
   function updateChoiceMenu() {
-    const opts = choiceMenu.ev.def.options, n = opts.length;
-    let sel = choiceMenu.sel;
-    const tap = c => frameTaps.has(c);
-    if (tap('ArrowLeft') || tap('KeyA') || padDpadTap[2]) sel = (sel + n - 1) % n;
-    if (tap('ArrowRight') || tap('KeyD') || padDpadTap[3]) sel = (sel + 1) % n;
-    for (let i = 0; i < n && i < 9; i++) if (tap('Digit' + (i + 1))) sel = i;
-    if (sel !== choiceMenu.sel) { choiceMenu.sel = sel; renderChoiceMenu(); SFX.uiMove(); }
-    if (!(tap('Enter') || tap('NumpadEnter') || tap('Space') || (pad && pressed('move_skill')))) return;
+    const opts = choiceMenu.ev.def.options;
+    if (!pickCard(choiceMenu, opts.length, renderChoiceMenu)) return;
     const o = opts[choiceMenu.sel], ev = choiceMenu.ev;
     if (!Core.canPay(wallet(), o.cost)) { SFX.uiError(); return; }
     SFX.uiSelect();
@@ -901,11 +883,7 @@
   function modOpts() { const v = virtue('honest_curse'); return v ? { honest: v.mult } : null; }
 
   // ---------- 플레이어 ----------
-  function attackMult() {
-    const vp = PARTNER.virtue_passive;
-    if (vp && vp.id === 'low_hp_attack_up' && player.hp <= vp.hp_at_most) return vp.attack_mult;
-    return 1;
-  }
+  function attackMult() { const vp = virtue('low_hp_attack_up'); return vp && player.hp <= vp.hp_at_most ? vp.attack_mult : 1; }
   function baseDamage() { return C.player.base_damage * stat('attack') / 100 * attackMult(); }
 
   function meleeReach() { return C.melee.reach_base * stat('range') / 100 + player.form.size * 0.25; }
@@ -1383,7 +1361,7 @@
   function makeEnemy(def, x, y) {
     return {
       def, x, y, hp: def.hp * DIFF.enemy_hp, maxHp: def.hp * DIFF.enemy_hp, attr: def.attribute, el: def.element, spawnT: C.enemy.spawn_telegraph,
-      state: def.behavior === 'summoner' ? 'move' : def.behavior === 'flyer' ? 'drift' : def.behavior === 'charge' ? 'chase' : def.behavior === 'burrower' ? 'under' : 'move',
+      state: { flyer: 'drift', charge: 'chase', burrower: 'under' }[def.behavior] || 'move',
       hidden: def.behavior === 'burrower',
       t: 0, vx: 0, vy: 0, kx: 0, ky: 0, flash: 0, h: def.behavior === 'flyer' ? def.params.hover_height : 0,
       fireT: def.params && def.params.fire_interval ? def.params.fire_interval * (0.5 + Math.random() * 0.5) : 0,
@@ -1399,12 +1377,14 @@
     if (run && run.late) { e.hp *= C.deadline.late_enemy_hp; e.maxHp *= C.deadline.late_enemy_hp; }
     if (def.behavior === 'burrower') e.t = def.params.hide_time * (0.4 + Math.random() * 0.6);
     if (def.behavior === 'summoner') e.t = def.params.interval * 0.5;
-    if (def.behavior === 'flyer') {
-      const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2;
-      e.vx = Math.cos(a) * def.speed; e.vy = Math.sin(a) * def.speed;
-    }
+    if (def.behavior === 'flyer') driftDiagonal(e);
     enemies.push(e);
     return e;
+  }
+
+  function driftDiagonal(e) {
+    const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2;
+    e.vx = Math.cos(a) * e.def.speed; e.vy = Math.sin(a) * e.def.speed;
   }
 
   function spawnBoss(def) {
@@ -1421,23 +1401,17 @@
 
   // 적 탄 속도 = 패턴 값 × 난이도 × 접근성(느린 탄)
   function bulletMult() { return DIFF.bullet_speed * (save.options.slow_bullets ? C.options.slow_bullets.mult : 1); }
-  function fireFan(x, y, angle, n, spreadDeg, speed, attr) {
-    speed *= bulletMult();
-    for (let i = 0; i < n; i++) {
-      if (enemyBulletCount() >= C.boss.max_bullets_on_screen) return;
-      const a = angle + (i - (n - 1) / 2) * spreadDeg * Math.PI / 180;
-      spawnBullet({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        life: 5, r: C.enemy_bullet.radius, dmg: C.enemy_bullet.damage, attr, friendly: false });
-    }
+  // 적 탄 한 발. 화면에 적 탄이 가득하면 쏘지 않고 null
+  function enemyBullet(x, y, a, speed, o) {
+    if (enemyBulletCount() >= C.boss.max_bullets_on_screen) return null;
+    return spawnBullet(Object.assign({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
+      life: 5, r: C.enemy_bullet.radius, dmg: C.enemy_bullet.damage, friendly: false }, o));
   }
-  function fireRing(x, y, n, speed, offset, attr) {
-    speed *= bulletMult();
-    for (let i = 0; i < n; i++) {
-      if (enemyBulletCount() >= C.boss.max_bullets_on_screen) return;
-      const a = offset + i / n * Math.PI * 2;
-      spawnBullet({ x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed,
-        life: 5, r: C.enemy_bullet.radius, dmg: C.enemy_bullet.damage, attr, friendly: false });
-    }
+  function fireFan(x, y, angle, n, spreadDeg, speed, attr) {
+    for (let i = 0; i < n; i++) if (!enemyBullet(x, y, angle + (i - (n - 1) / 2) * spreadDeg * Math.PI / 180, speed * bulletMult(), { attr })) return;
+  }
+  function fireRing(x, y, n, speed, offset, attr, o) {
+    for (let i = 0; i < n; i++) if (!enemyBullet(x, y, offset + i / n * Math.PI * 2, speed * bulletMult(), Object.assign({ attr }, o))) return;
   }
 
   const AI = {
@@ -1492,9 +1466,7 @@
         e.h += (2 - e.h) * Math.min(1, dt * 10);
         e.t -= dt;
         if (e.t <= 0) {
-          e.state = 'drift'; e.diveT = P.dive_interval;
-          const a = Math.PI / 4 + Math.floor(Math.random() * 4) * Math.PI / 2;
-          e.vx = Math.cos(a) * e.def.speed; e.vy = Math.sin(a) * e.def.speed;
+          e.state = 'drift'; e.diveT = P.dive_interval; driftDiagonal(e);
         }
       }
     },
@@ -1566,12 +1538,7 @@
         } else if (pat.type === 'burrow') {
           e.act = { pat, stage: 'down', t: pat.dive };
         } else if (pat.type === 'bounce_ring') {
-          const sp = pat.speed * bulletMult(), off = Math.random() * Math.PI;
-          for (let i = 0; i < pat.count && enemyBulletCount() < C.boss.max_bullets_on_screen; i++) {
-            const a = off + i / pat.count * Math.PI * 2;
-            spawnBullet({ x: e.x, y: e.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 6, r: C.enemy_bullet.radius,
-              dmg: C.enemy_bullet.damage, attr: e.attr, friendly: false, bounces: pat.bounces });
-          }
+          fireRing(e.x, e.y, pat.count, pat.speed, Math.random() * Math.PI, e.attr, { life: 6, bounces: pat.bounces });
           SFX.enemyShot(); e.waitT = pat.wait;
         } else if (pat.type === 'stack') {
           e.act = { pat, t: 0, n: 0, list: [], stage: 'stack' };
@@ -1584,9 +1551,9 @@
         } else if (pat.type === 'mimic') { // 지난 런의 형태 궁극기 모양을 흉내
           const lf = MON[(save.lastBuild && save.lastBuild.form) || PARTNER.start_monster], sp = C.specials[lf.special.name];
           const n = Math.min(sp.count, 20), speed = pat.speed * bulletMult();
-          for (let i = 0; i < n && enemyBulletCount() < C.boss.max_bullets_on_screen; i++) {
+          for (let i = 0; i < n; i++) {
             const a = sp.kind === 'ring' ? i / n * Math.PI * 2 : toP + (i - (n - 1) / 2) * Math.max(6, sp.spread_deg) * Math.PI / 180;
-            spawnBullet({ x: e.x, y: e.y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, life: 5, r: Math.min(6, sp.radius), dmg: C.enemy_bullet.damage, attr: e.attr, friendly: false });
+            if (!enemyBullet(e.x, e.y, a, speed, { r: Math.min(6, sp.radius), attr: e.attr })) break;
           }
           floatText(e.x, e.y - 40, lf.name + ' 흉내', '#e2e8f0'); SFX.enemyShot();
           e.waitT = pat.wait;
@@ -1620,8 +1587,7 @@
         if (A.stage === 'stack' && A.t <= 0) {
           if (A.n < pat.count && enemyBulletCount() < C.boss.max_bullets_on_screen) {
             const a = A.n / pat.count * Math.PI * 2 + A.n * 0.7, r = pat.radius * (0.6 + 0.4 * ((A.n * 37) % 10) / 10);
-            const b = spawnBullet({ x: e.x + Math.cos(a) * r, y: e.y + Math.sin(a) * r * 0.7, vx: 0, vy: 0, life: 9,
-              r: C.enemy_bullet.radius + 1, dmg: C.enemy_bullet.damage, attr: e.attr, friendly: false, stay: true });
+            const b = enemyBullet(e.x + Math.cos(a) * r, e.y + Math.sin(a) * r * 0.7, 0, 0, { life: 9, r: C.enemy_bullet.radius + 1, attr: e.attr, stay: true });
             if (b) A.list.push(b);
             A.n++; A.t = pat.gap; beep(300 + A.n * 20, 0.04, 'square', 0.2);
           } else { A.stage = 'hold'; A.t = pat.hold; }
@@ -1685,8 +1651,7 @@
       if (e.isBoss) { e.kx = e.ky = 0; }
       if (e.flash > 0) e.flash -= dt;
       const r = enemyRadius(e);
-      e.x = Math.min(FLOOR.x1 - r, Math.max(FLOOR.x0 + r, e.x));
-      e.y = Math.min(FLOOR.y1 - r, Math.max(FLOOR.y0 + r, e.y));
+      Object.assign(e, inFloor(e.x, e.y, r));
       // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
       const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
       if (!player.dead && !overGround && !e.hidden && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
@@ -1860,14 +1825,7 @@
   }
 
   function updateEvoMenu() {
-    const n = evoMenu.cands.length;
-    let sel = evoMenu.sel;
-    const tap = c => frameTaps.has(c);
-    if (tap('ArrowLeft') || tap('KeyA') || padDpadTap[2]) sel = (sel + n - 1) % n;
-    if (tap('ArrowRight') || tap('KeyD') || padDpadTap[3]) sel = (sel + 1) % n;
-    for (let i = 0; i < n && i < 9; i++) if (tap('Digit' + (i + 1))) sel = i;
-    if (sel !== evoMenu.sel) { evoMenu.sel = sel; renderEvoMenu(); SFX.uiMove(); }
-    if (tap('Enter') || tap('NumpadEnter') || tap('Space') || (pad && pressed('move_skill'))) {
+    if (pickCard(evoMenu, evoMenu.cands.length, renderEvoMenu)) {
       const c = evoMenu.cands[evoMenu.sel];
       if (!c.available) { SFX.uiError(); return; }
       const m = MON[c.formId];
@@ -3030,11 +2988,8 @@
       if (h.page === 'main') {
         const id = HUB_MAIN[h.sel].id;
         if (id === 'go') { h.page = 'setup'; h.sel = 3; }
-        if (id === 'options') { h.page = 'options'; h.sel = 0; }
-        if (id === 'upgrade') { h.page = 'upgrade'; h.sel = 0; }
-        if (id === 'dex') { h.page = 'dex'; h.sel = 0; }
+        if (['options', 'upgrade', 'dex', 'virtue'].includes(id)) { h.page = id; h.sel = 0; }
         if (id === 'talk') { h.page = 'talk'; h.line = nextTalkLine(); }
-        if (id === 'virtue') { h.page = 'virtue'; h.sel = 0; }
         if (id === 'wipe') {
           if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; beep(200, 0.3, 'sawtooth', 0.5, 60); }
           else h.wipeArm = true;
@@ -3068,7 +3023,6 @@
       <div class="foot">R 바로 다시 하기 · Enter 작업실로</div>`);
   }
 
-  // 거점 배경: 바다 위 작은 섬 (코드로 그린 임시 그림)
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
     drawBg('hub', 0.35);
@@ -3076,36 +3030,6 @@
     D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
       drawBody(Math.round(focusX) - 80 + i * 18, H - 34, 20, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: 1 });
     });
-    return;
-    ctx.fillStyle = '#16324f'; ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = '#1e4468';
-    for (let y = 8; y < H; y += 14) for (let x = (y * 7) % 24; x < W; x += 24) {
-      const o = Math.round(Math.sin(time * 1.5 + x * 0.05 + y) * 2);
-      ctx.fillRect(x + o, y, 8, 1);
-    }
-    const cx = focusX, cy = H / 2 + 6;
-    ctx.fillStyle = '#d6c38f'; ctx.beginPath(); ctx.ellipse(cx, cy, 120, 62, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#6f9e55'; ctx.beginPath(); ctx.ellipse(cx, cy - 6, 96, 46, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#679650';
-    for (let i = 0; i < 30; i++) { const a = i * 2.4, r = 20 + (i * 13) % 70; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy - 6 + Math.sin(a) * r * 0.45), 2, 1); }
-    // 아카이브 할멈의 집
-    ctx.fillStyle = '#7c5a3a'; ctx.fillRect(cx - 52, cy - 40, 34, 24);
-    ctx.fillStyle = '#9a3f2f'; ctx.beginPath(); ctx.moveTo(cx - 58, cy - 40); ctx.lineTo(cx - 35, cy - 56); ctx.lineTo(cx - 12, cy - 40); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#2b1d12'; ctx.fillRect(cx - 39, cy - 28, 8, 12);
-    ctx.fillStyle = '#fde68a'; ctx.fillRect(cx - 49, cy - 34, 6, 5);
-    // 할멈 · 한결과 지크
-    drawBody(cx - 20, cy - 10, 20, '#a78bfa', 'mixed', '', { facing: 1 });
-    drawBody(cx + 24, cy + 6, 24, MON[PARTNER.start_monster].color, MON[PARTNER.start_monster].attribute, '1',
-      { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: -1, h: Math.abs(Math.sin(time * 3)) * 2 });
-    // 클리어한 월드의 주민이 섬으로 이사 온다
-    D.worlds.filter(w => w.npc && Core.Meta.worldCleared(save, w.id)).forEach((w, i) => {
-      const x = cx + 50 + i * 18, y = cy - 22 + (i % 2) * 8;
-      drawBody(x, y, 16, ['#94a3b8', '#f472b6', '#a8a29e'][i % 3], 'mixed', '', { facing: -1, h: Math.abs(Math.sin(time * 2 + i)) });
-    });
-    if (save.flags.ending_true) drawBody(cx - 70, cy - 6, 22, '#e2e8f0', 'mixed', '', { facing: 1 }); // 새 섬지기
-    // 링커 섬광 (되감기 지점)
-    ctx.strokeStyle = `rgba(242,193,78,${0.4 + 0.3 * Math.sin(time * 4)})`; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.ellipse(cx + 40, cy + 30, 16, 6, 0, 0, Math.PI * 2); ctx.stroke();
   }
 
   // 노멀 엔딩: 쪽마다 Enter로 넘긴다

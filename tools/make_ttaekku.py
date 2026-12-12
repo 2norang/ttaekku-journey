@@ -191,8 +191,9 @@ def to_img(cell, pal):
 FACE = {
     0: dict(clear=(31, 11, 48, 23), lens=[(31, 38), (41, 48)], ly=(14, 18), bridge=[(39, 15), (40, 15)],
             temple=[(30, 15), (49, 15)], eyes=[36, 43], brows=[(32, 36, 1), (43, 47, -1)], nose=[(39, 20), (40, 20)], mouth=39.5),
-    1: dict(clear=(37, 11, 50, 23), lens=[(36, 42), (44, 49)], ly=(14, 18), bridge=[(43, 15)],
-            temple=[(33, 15), (34, 15), (35, 15)], eyes=[40, 46], brows=[(37, 40, 1), (45, 47, -1)], nose=[(46, 19), (47, 18)], mouth=45),
+    # 반측면: 가까운 렌즈는 넓게, 먼 렌즈는 좁게 얼굴 안쪽에. 안경다리는 귀(x 33) 쪽으로
+    1: dict(clear=(37, 11, 48, 23), lens=[(37, 43), (45, 48)], ly=(14, 18), bridge=[(44, 15)],
+            temple=[(34, 15), (35, 15), (36, 15)], eyes=[41, 46], brows=[(38, 41, 1), (45, 47, -1)], nose=[(46, 19), (47, 18)], mouth=45),
     # 옆: 실제로 옆에서 본 안경처럼 안경다리와 얇은 앞테만(렌즈 · 눈은 안 보임)
     2: dict(clear=(37, 11, 50, 24), lens=[], ly=(14, 17), bridge=[],
             temple=[(42, 15), (43, 15), (44, 15), (45, 15), (46, 15), (47, 15), (48, 14), (49, 14), (49, 15), (49, 16), (49, 17), (48, 17)],
@@ -353,63 +354,84 @@ ARM_Y = (31, 59)           # 어깨 ~ 손 끝
 SIDE_ARM = ((39, 33), (41, 56), 3.2)  # 옆모습 팔: 어깨, 손, 굵기
 
 
+def rotate_piece(pts, pivot, dx_target, length):
+    """조각(pts: {(y, x): 색})을 pivot을 축으로 통째로 돌린다(꺾임 없이). 끝(pivot에서 length 아래)이 dx_target만큼 옆으로 가게.
+    돌린 뒤 끝이 올라간 만큼(rise)도 돌려준다."""
+    if not pts or not dx_target:
+        return dict(pts), 0
+    px, py = pivot
+    sn = max(-0.95, min(0.95, -dx_target / length))
+    cs = (1 - sn * sn) ** 0.5
+    ys = [y for y, x in pts]; xs = [x for y, x in pts]
+    r = int(max(abs(max(ys) - py), abs(min(ys) - py), abs(max(xs) - px), abs(min(xs) - px))) + 2
+    out = {}
+    for ty in range(int(py - r), int(py + r) + 1):
+        for tx in range(int(px - r), int(px + r) + 1):
+            u, w = tx - px, ty - py
+            sx = round(u * cs + w * sn + px)
+            sy = round(-u * sn + w * cs + py)
+            v = pts.get((sy, sx))
+            if v is not None:
+                out[(ty, tx)] = v
+    return out, int(round(length * (1 - cs)))
+
+
+# 팔 자리: 앞 · 뒤 · 앞옆 · 뒤옆은 몸통 양옆의 세로 띠(x 범위), 옆은 몸통 위에 겹친 팔(어깨 → 손 선)
+ARM_BANDS = {0: [(0, 29), (50, 79)], 1: [(0, 33), (51, 79)], 3: [(0, 30), (48, 79)], 4: [(0, 30), (50, 79)]}
+ARM_Y = (31, 59)           # 어깨 ~ 손 끝
+SIDE_ARM = ((39, 33), (41, 56), 3.2)  # 옆모습 팔: 어깨, 손, 굵기
+
+
 def swing_arms(body, d, sw, sgn, pal):
-    """팔을 어깨를 축으로 흔든다. sw: +면 화면 왼쪽 팔이 앞으로(-면 반대)."""
+    """팔을 어깨를 축으로 통째로 흔든다(팔꿈치에서 꺾지 않음). sw: +면 화면 왼쪽 팔이 앞으로(-면 반대)."""
     y0, y1 = ARM_Y
+    L = y1 - y0
     out = body.copy()
     blue = lambda v: v >= 0 and v < len(pal) and pal[v][2] - pal[v][0] > 25
-
-    def t_of(y):  # 어깨 0 → 손 1
-        return max(0.0, min(1.0, (y - y0 - 5) / (y1 - y0 - 5)))
     if d in ARM_BANDS:
         moves = []
         for k, (a, b) in enumerate(ARM_BANDS[d]):
             s = sw if k == 0 else -sw
-            pts = [(y, x, body[y, x]) for y in range(y0, min(y1 + 1, S)) for x in range(a, b + 1)
-                   if body[y, x] >= 0 and not blue(body[y, x])]
-            for (y, x, v) in pts:
+            pts = {(y, x): body[y, x] for y in range(y0, min(y1 + 1, S)) for x in range(a, b + 1)
+                   if body[y, x] >= 0 and not blue(body[y, x])}
+            for (y, x) in pts:
                 out[y, x] = -1
             moves.append((pts, s, k))
         for pts, s, k in moves:
-            for (y, x, v) in pts:
-                t = t_of(y)
-                if d in (0, 4):  # 앞 · 뒤: 앞으로 가는 팔은 손이 올라오고 안쪽으로, 뒤로 가는 팔은 조금 바깥으로
-                    fwd = s > 0 if d == 0 else s < 0
-                    dy = -int(round(5.5 * abs(s) * t)) if fwd else -int(round(1 * abs(s) * t))
-                    out_dir = -1 if k == 0 else 1
-                    dx = int(round((-out_dir * 1.5 if fwd else out_dir * 2.5) * abs(s) * t))
-                else:  # 앞옆 · 뒤옆: 앞뒤로(가로로) 흔든다
-                    dx = int(round(4 * s * sgn * t))
-                    dy = -int(round(1.5 * max(0, s * sgn) * t))
-                ny, nx = y + dy, x + dx
-                if 0 <= ny < S and 0 <= nx < S:
-                    out[ny, nx] = v
+            if d in (0, 4):  # 앞 · 뒤: 앞으로 가는 팔은 짧아 보이게(손이 올라옴), 옆으로는 안 움직인다
+                fwd = s > 0 if d == 0 else s < 0
+                A = (4.5 if fwd else 1.0) * abs(s)
+                moved = {}
+                for (y, x), v in sorted(pts.items()):
+                    ny = y - int(round(A * (y - y0) / L))
+                    moved[(ny, x)] = v
+            else:  # 앞옆 · 뒤옆: 어깨를 축으로 앞뒤로 돌린다
+                top = [x for (y, x) in pts if y <= y0 + 3] or [x for (y, x) in pts]
+                pivot = (sum(top) / len(top), y0 + 1)
+                moved, _ = rotate_piece(pts, pivot, 5 * s * sgn, L)
+            for (y, x), v in moved.items():
+                if 0 <= y < S and 0 <= x < S:
+                    out[y, x] = v
         return out
-    if d == 2:  # 옆: 팔 모양을 떼어 앞뒤로 흔들고, 빈자리는 후드티 색으로
+    if d == 2:  # 옆: 팔 모양을 떼어 어깨를 축으로 돌리고, 빈자리는 후드티 색으로
         (sx, sy), (hx, hy), w = SIDE_ARM
         hood = [v for v in body[38:48].ravel() if v >= 0 and 30 < (pal[v] @ np.array([0.3, 0.6, 0.1])) < 75]
         fill = max(set(hood), key=hood.count) if hood else -1
         line = int(np.argmin(pal[:PAL_N] @ np.array([0.3, 0.6, 0.1])))
-        mask = []
+        pts = {}
         for y in range(sy, min(hy + 4, S)):
             u = (y - sy) / (hy - sy)
             cx = sx + (hx - sx) * min(1, u)
             for x in range(int(cx - w), int(cx + w) + 1):
                 if body[y, x] >= 0 and not blue(body[y, x]):
-                    mask.append((y, x, body[y, x]))
-        for (y, x, v) in mask:
+                    pts[(y, x)] = body[y, x]
+        for (y, x) in pts:
             out[y, x] = fill
-        moved = {}
-        for (y, x, v) in mask:
-            t = t_of(y)
-            dx = int(round(6 * sw * t))
-            dy = -int(round(1.5 * abs(sw) * t))
-            moved[(y + dy, x + dx)] = v
+        moved, _ = rotate_piece(pts, (sx, sy), -6 * sw, hy - sy)  # 보이는 팔은 같은 쪽(앞) 다리와 반대로
         for (y, x), v in moved.items():
             if 0 <= y < S and 0 <= x < S:
                 out[y, x] = v
-        # 몸통과 같은 검정이라 팔 테두리에 선을 그어 구분
-        for (y, x), v in moved.items():
+        for (y, x), v in moved.items():  # 몸통과 같은 검정이라 팔 테두리에 선
             if y < sy + 3 or not (0 <= y < S and 0 <= x < S):
                 continue
             for ny, nx in ((y, x - 1), (y, x + 1), (y + 1, x)):
@@ -430,8 +452,17 @@ def compose(base, d, pose, ph, pal, dk):
     side = d in (1, 2, 3)
     cols = np.nonzero((legs >= 0).any(0))[0]
     # 다리 둘로 나누기: 앞 · 뒤 · 앞옆 · 뒤옆은 사이 틈, 옆은 같은 덩어리를 겹쳐 쓴다
-    if d == 2:
+    if d == 2:  # 옆: 두 다리가 겹쳐 나눌 수 없어 같은 덩어리를 앞다리 · 뒷다리(어둡게)로 쓴다. 통째로 돌려서 뭉개지지 않는다
         near, far = legs.copy(), legs.copy()
+        # 신발 줄은 앞 신발만 남긴다(신발이 네 개로 겹치지 않게)
+        sr = S - 8
+        cnt = (legs[sr:] >= 0).sum(0)
+        cs = np.nonzero(cnt)[0]
+        if len(cs) > 6:
+            lo, hi = cs[0] + 3, cs[-1] - 3
+            mid = lo + int(np.argmin(cnt[lo:hi])) if hi > lo else (cs[0] + cs[-1]) // 2
+            near[sr:, :mid] = -1
+        far = near.copy()  # 뒷다리는 앞다리와 같은 모양을 어둡게
     else:
         mid_rows = legs[hip + 4:S - 6]
         cnt = (mid_rows >= 0).sum(0)
@@ -449,6 +480,13 @@ def compose(base, d, pose, ph, pal, dk):
         lift = [(0, 3), (2, 6), (3, 0), (6, 2)][ph]
         shear = [(12, -11), (4, -5), (-11, 12), (-5, 4)][ph] if side else (0, 0)
         lean = 2 if side else 0
+    if d in (1, 3):  # 반측면: 화면 왼쪽 다리가 뒤로 갈 때 크게, 앞으로 갈 때는 작게(두 다리가 X자로 꼬이지 않게)
+        if pose == 'walk':
+            shear = [(-7, 7), (-2, 2), (3, -3), (1, -1)][ph]
+            lift = [(2, 0), (4, 0), (0, 2), (0, 4)][ph]
+        elif pose == 'run':
+            shear = [(-10, 10), (-3, 3), (4, -4), (1, -1)][ph]
+            lift = [(3, 0), (6, 2), (0, 3), (2, 6)][ph]
     sgn = -1 if d == 3 else 1
     swing = 0.0
     if pose == 'walk':
@@ -460,16 +498,16 @@ def compose(base, d, pose, ph, pal, dk):
     out = np.full((S, S), -1, int)
 
     def put_leg(src, L, sh, dim):
-        h_len = S - hip
-        for y in range(hip, S):
-            t = (y - hip) / h_len  # 엉덩이 0 → 발 1
-            dx = int(round(sh * sgn * t))
-            ny = y - L if y > hip + 4 else y - int(L * (y - hip) / 5)
-            for x in range(S):
-                v = src[y, x]
-                if v < 0 or not (0 <= x + dx < S) or not (0 <= ny < S):
-                    continue
-                out[ny, x + dx] = dk[v] if dim else v
+        # 다리를 엉덩이를 축으로 통째로 돌려 발을 sh만큼 앞뒤로(무릎 · 발목이 꺾이지 않게), 발 들림 L
+        pts = {(y, x): src[y, x] for y in range(hip, S) for x in range(S) if src[y, x] >= 0}
+        if not pts:
+            return
+        top = [x for (y, x) in pts if y <= hip + 3] or [x for (y, x) in pts]
+        moved, rise = rotate_piece(pts, (sum(top) / len(top), hip), sh * sgn, S - 1 - hip)
+        for (y, x), v in moved.items():
+            ny = y + rise - L
+            if 0 <= ny < S and 0 <= x < S and ny >= hip - 2:
+                out[ny, x] = dk[v] if dim else v
 
     if pose == 'crouch':
         # 앉기: 다리를 짧게 접고(무릎이 옆으로) 몸을 내린다
@@ -500,12 +538,8 @@ def compose(base, d, pose, ph, pal, dk):
                         out[ny, x + dx] = v
         bob = drop
     else:
-        if d == 2:
-            put_leg(far, lift[1], shear[1], True)
-            put_leg(near, lift[0], shear[0], False)
-        else:
-            put_leg(far, lift[1], shear[1], d in (1, 3))
-            put_leg(near, lift[0], shear[0], False)
+        put_leg(far, lift[1], shear[1], d in (1, 2, 3))
+        put_leg(near, lift[0], shear[0], False)
         # 몸이 뜨면 다리 윗줄을 늘려 틈을 메운다
         if bob < 0:
             for k in range(1, -bob + 1):

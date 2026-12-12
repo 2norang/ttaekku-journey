@@ -90,7 +90,10 @@ GAME_DATA.items = [
   {"id": "bond_haru", "name": "하루의 풍선끈", "type": "passive", "partner": "haru", "tags": ["bond"], "desc": "유대 게이지 +10%. 짝 파트너의 물건과 함께면 동기화 합체", "color": "#f9a8d4", "effects": [{"type": "bond", "mult": 1.1}]},
   {"id": "bond_ria", "name": "리아의 손거울", "type": "passive", "partner": "ria", "tags": ["bond"], "desc": "유대 게이지 +10%. 짝 파트너의 물건과 함께면 동기화 합체", "color": "#f9a8d4", "effects": [{"type": "bond", "mult": 1.1}]},
   // 땍꾸의 여정: 방송 · 원고 장비 (set ttaekku: 원고 1화에서는 이것만 나온다)
-  {"id": "fox_headband", "name": "여우 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "bond"], "desc": "방송 필수. 몰입 게이지 +20%, 맞은 뒤 무적 +0.2초", "color": "#e2623a", "effects": [{"type": "bond", "mult": 1.2}, {"type": "invuln", "add": 0.2}]},
+  {"id": "fox_headband", "name": "여우 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "bond"], "desc": "방송 필수. 몰입 +20%. 대시하면 뒤로 여우불 3발", "color": "#e2623a", "effects": [{"type": "bond", "mult": 1.2}, {"type": "headband", "gimmick": "fox"}]},
+  {"id": "cat_headband", "name": "고양이 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast"], "desc": "냥. 이동 +10%. 대시를 곧바로 한 번 더 쓸 수 있다", "color": "#4f4c5c", "effects": [{"type": "stat", "stat": "speed", "mult": 1.1}, {"type": "headband", "gimmick": "cat"}]},
+  {"id": "rabbit_headband", "name": "토끼 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "purify"], "desc": "깡충. 대시가 높이 뛰기로 바뀌고 착지할 때 주변을 친다", "color": "#f29bb5", "effects": [{"type": "invuln", "add": 0.1}, {"type": "headband", "gimmick": "rabbit"}]},
+  {"id": "bolt_ear_headband", "name": "번개 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "thunder"], "desc": "한쪽 귀만 달렸다. 연사 +10%. 대시가 번개 순간이동, 지나간 줄에 피해", "color": "#f6cf45", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.1}, {"type": "headband", "gimmick": "bolt"}]},
   {"id": "e_cigarette", "name": "전자담배", "type": "passive", "set": "ttaekku", "tags": ["damaged"], "desc": "한 모금 쉬고 집중. 펜 속도 +25%, 대신 이동 -10%", "color": "#94a3b8", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.25}, {"type": "stat", "stat": "speed", "mult": 0.9}]},
   {"id": "pen_tablet", "name": "판 타블렛", "type": "passive", "set": "ttaekku", "tags": ["gear"], "desc": "손에 익은 판 타블렛. 펜 피해 +20%", "color": "#334155", "effects": [{"type": "stat", "stat": "attack", "mult": 1.2}]},
   {"id": "pen_display", "name": "액정 타블렛", "type": "passive", "set": "ttaekku", "tags": ["gear", "machine"], "desc": "화면에 바로 그린다. 펜 피해 +15%, 사거리 +20%", "color": "#1e293b", "effects": [{"type": "stat", "stat": "attack", "mult": 1.15}, {"type": "stat", "stat": "range", "mult": 1.2}]},
@@ -109,3 +112,8 @@ GAME_DATA.items = [
   {"id": "stream_deck", "name": "방송 버튼 패드", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "machine"], "desc": "장면 전환 한 번에. 대시 대기 -20%, 궁극기 대기 -15%", "color": "#0ea5e9", "effects": [{"type": "move_cd", "mult": 0.8}, {"type": "special_cd", "mult": 0.85}]},
   {"id": "reference_book", "name": "레퍼런스 북", "type": "passive", "set": "ttaekku", "tags": ["curiosity"], "desc": "자료가 다 있다. 펜 피해 +10%, 사거리 +10%", "color": "#b45309", "effects": [{"type": "stat", "stat": "attack", "mult": 1.1}, {"type": "stat", "stat": "range", "mult": 1.1}]}
 ];
+// 아이템 도트 아이콘 시트(tools/make_item_icons.py가 만든다). order 순서로 가로 cols칸, 한 칸 cell px
+GAME_DATA.item_icons = { "sheet": "assets/sprites/items.png?v=1", "cell": 16, "cols": 8,
+  "order": ["fox_headband", "e_cigarette", "pen_tablet", "pen_display", "herman_miller", "stream_mic", "webcam", "ring_light",
+    "dual_monitor", "mech_keyboard", "left_hand_device", "wrist_guard", "nc_headphones", "iced_americano", "energy_drink", "donation_alert",
+    "stream_deck", "reference_book", "cat_headband", "rabbit_headband", "bolt_ear_headband", "coin"] };

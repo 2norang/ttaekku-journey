@@ -158,10 +158,14 @@ test('잘못된 이동 기술을 잡음', () => {
   const bad = JSON.parse(JSON.stringify(D)); bad.monsters[0].move_skill = 'teleport';
   if (validateData(bad).length === 0) throw new Error('오류를 못 잡음');
 });
-test('키 배치: Space 이동 기술 · Shift 근접 · Q 일시 진화 · E 궁극기 · 방향키 원거리', () => {
+test('키 배치: Q 외침 말풍선 · Shift 컷 칸 막기 · Space 지우개 대시 · E 마감 집중선 · 1 · 2 · 3 아이템', () => {
   const I = D.config.input;
   eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'KeyQ'); eq(I.guard[0], 'ShiftLeft');
   eq(I.special[0], 'KeyE'); eq(I.shoot_up[0], 'ArrowUp');
+  eq(I.item_1[0], 'Digit1'); eq(I.item_2[0], 'Digit2'); eq(I.item_3[0], 'Digit3'); ok(!I.use_item, 'C 키는 뺌');
+  const cup = D.items.find(i => i.id === 'iced_americano');
+  eq(cup.type, 'consumable'); eq(cup.effects[0].type, 'buff');
+  ok(D.config.drops.room_clear_table.some(d => d.kind === 'item' && d.item === 'iced_americano'));
   const used = Object.values(I).flat(); eq(used.length, new Set(used).size, '키 중복');
 });
 test('형태 점검이 잘못된 데이터를 잡음', () => {

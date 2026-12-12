@@ -38,7 +38,7 @@ GAME_DATA.config = {
   "virtue": { "per_clear": 1, "final_bonus": 1, "awaken_cost": 3 },
 
   "move_skills": {
-    "dash": { "label": "돌진", "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 },
+    "dash": { "label": "지우개 대시", "erase_radius": 14, "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 },
     "fly":  { "label": "날기", "duration": 1.2, "speed_mult": 1.25, "cooldown": 2.5, "height": 12 }
   },
 
@@ -53,7 +53,9 @@ GAME_DATA.config = {
     "knockback": 90
   },
   "guard": { "max": 3, "speed_mult": 0.35, "regen": 0.8, "regen_delay": 0.7, "break_time": 1.5, "block_radius": 9, "push": 120 },
-  "smoke": { "inhale": 0.24, "cooldown": 0.85, "offset": 14, "radius": 22, "life": 1.8, "drift": 26, "tick": 0.3, "tick_mult": 0.35, "burst_mult": 0.8, "knockback": 150 },
+  "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 170, "life": 0.5, "radius": 11, "damage_mult": 1.3, "pierce": 3, "knockback": 170 },
+  "deadline_lines": { "damage_mult": 3.5, "knockback": 140, "fx_time": 0.8 },
+  "item_slots": 3,
 
   "enemy": {
     "hit_radius_ratio": 0.3,
@@ -108,7 +110,8 @@ GAME_DATA.config = {
     "room_clear_table": [
       { "kind": "bits", "amount": 3, "w": 5 },
       { "kind": "heart", "amount": 1, "w": 3 },
-      { "kind": "key", "amount": 1, "w": 2 }
+      { "kind": "key", "amount": 1, "w": 2 },
+      { "kind": "item", "item": "iced_americano", "amount": 1, "w": 3 }
     ],
     "pickup_radius": 9
   },
@@ -294,7 +297,9 @@ GAME_DATA.config = {
     "temp_evolve": [],
     "special":     ["KeyE"],
     "lob":         ["KeyF", "ControlRight"],
-    "use_item":    ["KeyC"],
+    "item_1":      ["Digit1", "Numpad1"],
+    "item_2":      ["Digit2", "Numpad2"],
+    "item_3":      ["Digit3", "Numpad3"],
     "map":         ["Tab"],
     "pause":       ["Escape", "KeyP"],
     "restart":     ["KeyR"],
@@ -307,7 +312,7 @@ GAME_DATA.config = {
 
   "pad": {
     "deadzone": 0.35,
-    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "use_item": 3, "special": 5, "guard": 4, "map": 8, "pause": 9 }
+    "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "item_1": 3, "special": 5, "guard": 4, "map": 8, "pause": 9 }
   },
 
   "sound": { "volume": 0.15 }

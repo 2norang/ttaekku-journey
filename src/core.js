@@ -529,11 +529,11 @@
     (data.items || []).forEach(it => {
       need(!itemIds.has(it.id), `item id 중복: ${it.id}`);
       itemIds.add(it.id);
-      need(['passive', 'active', 'card', 'module', 'cartridge'].includes(it.type), `${it.id}: 모르는 type ${it.type}`);
+      need(['passive', 'active', 'card', 'module', 'cartridge', 'consumable'].includes(it.type), `${it.id}: 모르는 type ${it.type}`);
       (it.tags || []).forEach(t => need(tagIds.includes(t), `${it.id}: 모르는 tag ${t}`));
       need(Array.isArray(it.effects) && it.effects.length > 0, `${it.id}: effects 없음`);
       (it.effects || []).forEach(ef => need(['stat', 'max_hp', 'heal', 'invuln', 'pierce', 'bond', 'melee', 'move_cd',
-        'special_cd', 'boss', 'bits', 'keys', 'element', 'shot', 'cartridge'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
+        'special_cd', 'boss', 'bits', 'keys', 'element', 'shot', 'cartridge', 'buff'].includes(ef.type), `${it.id}: 모르는 effect ${ef.type}`));
     });
     (data.partners || []).forEach(p => Object.values(p.routes).forEach(r =>
       Object.keys(r.tags || {}).forEach(t => need(tagIds.includes(t), `${p.id}: 루트 태그 ${t} 없음`))));

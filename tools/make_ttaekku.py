@@ -157,6 +157,37 @@ def tidy(idx):
     return out
 
 
+def despeckle(idx, pal, near=36):
+    """튀는 점 정리(pixelcore: 무늬는 2px 이상 덩어리, 외딴 점은 1% 아래). 여덟 이웃에 같은 색이 하나도 없는 안쪽 칸을
+    가장 흔한 '비슷한 색'(RGB 거리 near 안) 이웃으로 맞춘다. 비슷한 색 이웃이 없으면 일부러 찍은 점(눈 · 수염 · 끈)이라 둔다.
+    얼굴 덧그림 색(PAL_N 이상)과 외곽 칸은 건드리지 않는다. 한 번만 훑는다(번져서 깎이지 않게)."""
+    h, w = idx.shape
+    out = idx.copy()
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            v = idx[y, x]
+            if v < 0 or v >= PAL_N or (idx[y - 1, x] < 0 or idx[y + 1, x] < 0 or idx[y, x - 1] < 0 or idx[y, x + 1] < 0):
+                continue
+            nb = [idx[y + dy, x + dx] for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+            if v in nb:
+                continue
+            cand = [n for n in nb if 0 <= n < PAL_N and ((pal[n] - pal[v]) ** 2).sum() < near * near]
+            if cand:
+                out[y, x] = max(set(cand), key=cand.count)
+    return out
+
+
+def plug_holes(idx, line):
+    """네 이웃이 모두 그림인 1px 투명 구멍은 외곽선 색으로 메운다(팔과 몸 사이에 바닥이 한 점 비쳐 보이지 않게)."""
+    out = idx.copy()
+    h, w = idx.shape
+    for y in range(1, h - 1):
+        for x in range(1, w - 1):
+            if idx[y, x] < 0 and idx[y - 1, x] >= 0 and idx[y + 1, x] >= 0 and idx[y, x - 1] >= 0 and idx[y, x + 1] >= 0:
+                out[y, x] = line
+    return out
+
+
 def outline(idx, line, dk=None):
     """투명 칸 중 그림에 닿는 곳에 외곽선.
     선택 외곽선: 빛(왼쪽 위)을 받는 위 · 왼쪽 가장자리는 검정 대신 닿은 부위의 두 단계 어두운 색으로
@@ -565,6 +596,19 @@ def compose(base, d, pose, ph, pal, dk):
     else:
         put_leg(far, lift[1], shear[1], d in (1, 2, 3))
         put_leg(near, lift[0], shear[0], False)
+        if pose == 'walk':
+            # 걷기는 늘 한 발이 바닥에 닿는다: 돌린 다리가 짧아져 두 발이 다 뜨면 다리를 바닥까지 내리고 엉덩이 쪽 줄로 메운다
+            # (뛰기는 두 발이 다 뜨는 순간이 있어 그대로)
+            ground = max(y for y in range(S) if (legs[y] >= 0).any())
+            low = max(y for y in range(S) if (out[y] >= 0).any())
+            g = ground - low
+            if g > 0:
+                out[g:] = out[:-g].copy(); out[:g] = -1
+                for x in range(S):  # 다리마다(세로 줄마다) 맨 윗칸을 g줄 위로 늘려 몸과 다리 사이를 메운다
+                    ys = np.nonzero(out[:, x] >= 0)[0]
+                    if len(ys):
+                        t = ys[0]
+                        out[max(0, t - g):t, x] = out[t, x]
         # 몸이 뜨면 다리 윗줄을 늘려 틈을 메운다
         if bob < 0:
             for k in range(1, -bob + 1):
@@ -597,6 +641,20 @@ def sprite_gen_bin():
             os.path.expanduser('~/.claude/skills/sprite-gen/.venv/Scripts/sprite-gen.exe'),
             os.path.expanduser('~/.claude/skills/sprite-gen/.venv/bin/sprite-gen'), shutil.which('sprite-gen') or '']
     return next((c for c in cand if c and os.path.exists(c)), None)
+
+
+def edge_dark(img):
+    """숨쉬기로 가장자리에 밀려 나온 밝은 칸(투명 칸에 닿은 밝은 점)은 외곽선 색으로: 외곽선이 끊기지 않게."""
+    im = img.copy(); px = im.load(); K = FACE_COL['K'] + (255,)
+    a = np.array(img)[..., 3] > 0
+    for y in range(S):
+        for x in range(S):
+            if a[y, x]:
+                r, g, b, _ = px[x, y]
+                edge = any(not (0 <= y + dy < S and 0 <= x + dx < S) or not a[y + dy, x + dx] for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                if edge and (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.16:
+                    px[x, y] = K
+    return im
 
 
 def close_eyes(img, d):
@@ -640,7 +698,7 @@ def add_breath(sheet, poses):
                     for k in range(BREATH_N):
                         still.save(os.path.join(src, f'f{k}.png'))
                     subprocess.run([sg, 'breathe', src, dst, '--hold-mask', hold] + BREATH_ARGS, check=True, capture_output=True)
-                    frames = [Image.open(os.path.join(dst, f'f{k}.png')).convert('RGBA') for k in range(BREATH_N)]
+                    frames = [edge_dark(Image.open(os.path.join(dst, f'f{k}.png')).convert('RGBA')) for k in range(BREATH_N)]
                     cols = {c for _, c in still.getcolors(1 << 16)}
                     for f in frames:  # 칸만 옮겼는지(새 색 · 반투명 없음) 확인
                         assert {c for _, c in f.getcolors(1 << 16)} <= cols, '숨쉬기에서 새 색이 생김'
@@ -668,7 +726,8 @@ def build():
             c = compose(paint_face(bases[d], d, e, cmap), d, pose, ph, pal, dk)
             if pose != 'idle':
                 c = tidy(c)  # 돌리며 생긴 외딴 점 정리
-            c = outline(c, line)  # 선택 외곽선(dk를 넘기면)은 머리 가장자리가 점선처럼 끊겨 꺼 둔다
+            c = despeckle(c, pal)
+            c = plug_holes(outline(c, line), line)  # 선택 외곽선(dk를 넘기면)은 머리 가장자리가 점선처럼 끊겨 꺼 둔다
             sheet.paste(to_img(c, pal), (d * S, r * S))
     sheet = add_breath(sheet, len(POSES))
     out = os.path.join(ROOT, 'assets', 'sprites')

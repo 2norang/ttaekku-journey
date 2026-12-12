@@ -1,7 +1,8 @@
-"""아이템 16×16 도트 아이콘 시트를 만든다.
+"""아이템 32×32 도트 아이콘 시트를 만든다.
 
 그림은 아래 ART에 글자로 직접 찍는다(한 글자 = 한 칸, '.' = 빈칸). 최대 14×14.
-스크립트가 그림을 16×16 칸 가운데에 놓고 바깥 1px 외곽선(K)을 두른다.
+스크립트가 그림을 EPX로 2배(28칸) 키워 대각선을 다듬고, 면 가장자리에 밝음 · 어둠 한 단계를 넣은 뒤
+32×32 칸 가운데에 놓고 바깥 1px 외곽선(K)을 두른다. 게임은 이 칸을 16 크기로 그려 화면 2배에서 1:1로 보인다.
 색은 PAL 안에서만 쓰고 반투명 · 섞인 색은 없다.
 시트: 가로 8칸, ORDER 순서. 게임은 data/items.js의 GAME_DATA.item_icons로 칸을 찾는다.
 실행: python tools/make_item_icons.py → assets/sprites/items.png, assets/sprites/items_preview.png
@@ -10,7 +11,7 @@ from PIL import Image, ImageDraw
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CELL, COLS = 16, 8
+CELL, COLS = 32, 8
 
 PAL = {
     'K': (27, 22, 34),     # 외곽선
@@ -33,6 +34,10 @@ PAL = {
     'G': (63, 191, 90),    # 초록
     'L': (166, 234, 143),  # 옅은 초록
     'p': (142, 106, 216),  # 보라
+    'q': (92, 62, 160),    # 짙은 보라
+    'R': (150, 40, 35),    # 짙은 빨강
+    'N': (24, 42, 88),     # 짙은 남색
+    'F': (34, 120, 62),    # 짙은 초록
     'P': (201, 181, 244),  # 옅은 보라
 }
 
@@ -340,17 +345,60 @@ ART = {
 ORDER = list(ART)
 
 
+# 2배로 키울 때 계단을 매끄럽게(EPX/Scale2x: 새 색 없이 대각선을 다듬는다)
+def epx(g):
+    h, w = len(g), len(g[0])
+    at = lambda y, x: g[y][x] if 0 <= y < h and 0 <= x < w else None
+    out = [[None] * (w * 2) for _ in range(h * 2)]
+    for y in range(h):
+        for x in range(w):
+            P, A, B, C, D = g[y][x], at(y - 1, x), at(y, x + 1), at(y, x - 1), at(y + 1, x)
+            q = [P, P, P, P]
+            if C == A and C != D and A != B: q[0] = A
+            if A == B and A != C and B != D: q[1] = B
+            if D == C and D != B and C != A: q[2] = C
+            if B == D and B != A and D != C: q[3] = D
+            out[y * 2][x * 2], out[y * 2][x * 2 + 1], out[y * 2 + 1][x * 2], out[y * 2 + 1][x * 2 + 1] = q
+    return out
+
+
+# 면에 빛: 위 · 왼쪽 가장자리는 한 단계 밝게, 아래 · 오른쪽 가장자리는 한 단계 어둡게(두께 3칸 넘는 곳만)
+LIGHTER = {'d': 'g', 'g': 'l', 'l': 'w', 'B': 'b', 'b': 't', 't': 'Y', 'o': 'y', 'y': 'Y', 'r': 'o', 'R': 'r',
+           'n': 'c', 'N': 'n', 'c': 'C', 'G': 'L', 'F': 'G', 'p': 'P', 'q': 'p', 'k': 'd'}
+DARKER = {'w': 'l', 'l': 'g', 'g': 'd', 'd': 'k', 'Y': 'y', 'y': 'o', 'o': 'b', 't': 'b', 'b': 'B', 'r': 'R',
+          'C': 'c', 'c': 'n', 'n': 'N', 'L': 'G', 'G': 'F', 'P': 'p', 'p': 'q'}
+
+
+def shade(g):
+    h, w = len(g), len(g[0])
+    at = lambda y, x: g[y][x] if 0 <= y < h and 0 <= x < w else None
+    out = [r[:] for r in g]
+    for y in range(h):
+        for x in range(w):
+            c = g[y][x]
+            if not c:
+                continue
+            if (at(y + 1, x) != c and at(y - 1, x) == c and at(y - 2, x) == c) or \
+               (at(y, x + 1) != c and at(y, x - 1) == c and at(y, x - 2) == c):
+                out[y][x] = DARKER.get(c, c)
+            elif (at(y - 1, x) != c and at(y + 1, x) == c and at(y + 2, x) == c) or \
+                 (at(y, x - 1) != c and at(y, x + 1) == c and at(y, x + 2) == c):
+                out[y][x] = LIGHTER.get(c, c)
+    return out
+
+
 def icon(rows):
     h, w = len(rows), max(len(r) for r in rows)
     assert h <= 14 and w <= 14, (h, w)
     for r in rows:
         assert len(r) == w, ('줄 길이가 다름', r)
-    ox, oy = (CELL - w) // 2, (CELL - h) // 2
+    g = shade(epx([[ch if ch != '.' else None for ch in r] for r in rows]))
+    H, Wd = len(g), len(g[0])
+    ox, oy = (CELL - Wd) // 2, (CELL - H) // 2
     grid = [[None] * CELL for _ in range(CELL)]
-    for y, row in enumerate(rows):
-        for x, ch in enumerate(row):
-            if ch != '.':
-                grid[oy + y][ox + x] = ch
+    for y in range(H):
+        for x in range(Wd):
+            grid[oy + y][ox + x] = g[y][x]
     out = [r[:] for r in grid]
     for y in range(CELL):  # 바깥 외곽선: 빈칸 중 위아래양옆에 그림이 닿는 칸
         for x in range(CELL):
@@ -378,11 +426,11 @@ def main():
     d.rectangle((0, 0, COLS * 40, rows * 40), fill=(226, 222, 210))
     d.rectangle((0, rows * 40, COLS * 40, rows * 80), fill=(40, 36, 44))
     for i in range(n):
-        ic = sheet.crop(((i % COLS) * CELL, (i // COLS) * CELL, (i % COLS + 1) * CELL, (i // COLS + 1) * CELL)).resize((32, 32), Image.NEAREST)
+        ic = sheet.crop(((i % COLS) * CELL, (i // COLS) * CELL, (i % COLS + 1) * CELL, (i // COLS + 1) * CELL))
         for base in (0, rows * 40):
             pv.alpha_composite(ic, ((i % COLS) * 40 + 4, base + (i // COLS) * 40 + 4))
     pv.save(os.path.join(ROOT, 'assets', 'sprites', 'items_preview.png'))
-    Z = 12
+    Z = 8
     big = Image.new('RGBA', (COLS * CELL * Z, rows * CELL * Z), (236, 232, 222, 255))
     for y in range(sheet.height):
         for x in range(sheet.width):

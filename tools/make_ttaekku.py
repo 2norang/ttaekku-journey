@@ -150,21 +150,29 @@ def tidy(idx):
                 out[y, x] = -1
             elif idx[y, x] >= 0 and nb[0] == nb[1] == nb[2] == nb[3] and nb[0] >= 0 and nb[0] != idx[y, x]:
                 out[y, x] = nb[0]
+            elif idx[y, x] >= 0 and idx[y, x] not in nb:  # 이웃 넷과 모두 다른 외딴 점: 셋 이상 같은 이웃 색으로
+                best = max(set(nb), key=nb.count)
+                if best >= 0 and nb.count(best) >= 3:
+                    out[y, x] = best
     return out
 
 
-def outline(idx, line):
-    """투명 칸 중 그림에 닿는 곳에 외곽선."""
+def outline(idx, line, dk=None):
+    """투명 칸 중 그림에 닿는 곳에 외곽선.
+    선택 외곽선: 빛(왼쪽 위)을 받는 위 · 왼쪽 가장자리는 검정 대신 닿은 부위의 두 단계 어두운 색으로
+    (큰 캐릭터가 오려 붙인 듯 보이지 않게). 그 색이 검정과 거의 같으면 그냥 검정."""
     h, w = idx.shape
     out = idx.copy()
     for y in range(h):
         for x in range(w):
             if idx[y, x] >= 0:
                 continue
-            for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            for dy, dx in ((1, 0), (0, 1), (-1, 0), (0, -1)):
                 ny, nx = y + dy, x + dx
                 if 0 <= ny < h and 0 <= nx < w and idx[ny, nx] >= 0 and idx[ny, nx] != line:
-                    out[y, x] = line
+                    v = idx[ny, nx]
+                    lit = (dy, dx) in ((1, 0), (0, 1))  # 이 칸이 그림의 위 · 왼쪽
+                    out[y, x] = int(dk[dk[v]]) if lit and dk is not None and LUM[dk[dk[v]]] > LUM[line] + 18 else line
                     break
     return out
 
@@ -408,7 +416,7 @@ def swing_arms(body, d, sw, sgn, pal):
             else:  # 앞옆 · 뒤옆: 어깨를 축으로 앞뒤로 돌린다
                 top = [x for (y, x) in pts if y <= y0 + 3] or [x for (y, x) in pts]
                 pivot = (sum(top) / len(top), y0 + 1)
-                moved, _ = rotate_piece(pts, pivot, 5 * s * sgn, L)
+                moved, _ = rotate_piece(pts, pivot, 5 * s * sgn, L)  # 화면 평면에서 돌리므로 크게 하면 팔이 날개처럼 벌어진다
             for (y, x), v in moved.items():
                 if 0 <= y < S and 0 <= x < S:
                     out[y, x] = v
@@ -427,7 +435,7 @@ def swing_arms(body, d, sw, sgn, pal):
                     pts[(y, x)] = body[y, x]
         for (y, x) in pts:
             out[y, x] = fill
-        moved, _ = rotate_piece(pts, (sx, sy), -6 * sw, hy - sy)  # 보이는 팔은 같은 쪽(앞) 다리와 반대로
+        moved, _ = rotate_piece(pts, (sx, sy), -9 * sw, hy - sy)  # 보이는 팔은 같은 쪽(앞) 다리와 반대로
         for (y, x), v in moved.items():
             if 0 <= y < S and 0 <= x < S:
                 out[y, x] = v
@@ -441,10 +449,25 @@ def swing_arms(body, d, sw, sgn, pal):
     return out
 
 
+def dim_far_arm(body, d, pal, dk):
+    """앞옆 · 뒤옆은 화면 오른쪽 팔이 먼 팔: 한 단계 어둡게(청바지는 빼고)."""
+    if d not in (1, 3):
+        return body
+    a, b = ARM_BANDS[d][1]
+    y0, y1 = ARM_Y
+    out = body.copy()
+    for y in range(y0 - 1, min(y1 + 6, S)):
+        for x in range(a, b + 1):
+            v = body[y, x]
+            if v >= 0 and v < len(pal) and not (pal[v][2] - pal[v][0] > 25):
+                out[y, x] = dk[v]
+    return out
+
+
 def compose(base, d, pose, ph, pal, dk):
     """서 있는 칸(base)에서 자세를 만든다. 몸(머리 · 몸통 · 팔)과 다리를 나눠 옮긴다."""
     if pose == 'idle':
-        return base.copy()
+        return dim_far_arm(base.copy(), d, pal, dk)
     br = blue_rows(base, pal)
     hip = br[0] + 3  # 엉덩이(다리가 시작되는 줄 조금 아래)
     body = base.copy(); body[hip:] = -1
@@ -473,20 +496,21 @@ def compose(base, d, pose, ph, pal, dk):
     bob, lift, shear, lean = 0, (0, 0), (0, 0), 0
     if pose == 'walk':
         bob = [0, -1, 0, -1][ph]
-        lift = [(0, 2), (0, 4), (2, 0), (4, 0)][ph]
-        shear = [(8, -8), (2, -2), (-8, 8), (-2, 2)][ph] if side else (0, 0)  # 보폭
+        lift = [(0, 2), (0, 5), (2, 0), (5, 0)][ph]
+        shear = [(12, -12), (3, -3), (-12, 12), (-3, 3)][ph] if side else (0, 0)  # 보폭(반걸음 ≈ 0.17H)
+        lean = 1 if side else 0
     elif pose == 'run':
         bob = [0, -1, 0, -1][ph]  # 머리 꼭대기가 칸(위 1줄 여유) 밖으로 나가지 않게
-        lift = [(0, 3), (2, 6), (3, 0), (6, 2)][ph]
-        shear = [(12, -11), (4, -5), (-11, 12), (-5, 4)][ph] if side else (0, 0)
+        lift = [(0, 4), (2, 9), (4, 0), (9, 2)][ph]
+        shear = [(17, -16), (6, -7), (-16, 17), (-7, 6)][ph] if side else (0, 0)
         lean = 2 if side else 0
     if d in (1, 3):  # 반측면: 화면 왼쪽 다리가 뒤로 갈 때 크게, 앞으로 갈 때는 작게(두 다리가 X자로 꼬이지 않게)
         if pose == 'walk':
             shear = [(-7, 7), (-2, 2), (3, -3), (1, -1)][ph]
-            lift = [(2, 0), (4, 0), (0, 2), (0, 4)][ph]
+            lift = [(2, 0), (5, 0), (0, 2), (0, 5)][ph]
         elif pose == 'run':
-            shear = [(-10, 10), (-3, 3), (4, -4), (1, -1)][ph]
-            lift = [(3, 0), (6, 2), (0, 3), (2, 6)][ph]
+            shear = [(-10, 10), (-3, 3), (4, -4), (1, -1)][ph]  # 반측면은 보폭이 비스듬히 줄어 보인다
+            lift = [(4, 0), (8, 2), (0, 4), (2, 8)][ph]
     sgn = -1 if d == 3 else 1
     swing = 0.0
     if pose == 'walk':
@@ -495,6 +519,7 @@ def compose(base, d, pose, ph, pal, dk):
         swing = [1, 0.4, -1, -0.4][ph] * 1.6
     if swing:
         body = swing_arms(body, d, swing, sgn, pal)
+    body = dim_far_arm(body, d, pal, dk)
     out = np.full((S, S), -1, int)
 
     def put_leg(src, L, sh, dim):
@@ -567,13 +592,17 @@ def build():
     SKIN = int(np.argmin(((pal[:PAL_N] - np.array([244, 196, 156])) ** 2).sum(1)))
     line = cmap['K']
     dk = darker(pal)
+    global LUM
+    LUM = pal @ np.array([0.3, 0.6, 0.1])
     bases = [place(tidy(f)) for f in frames]
     rows = [(e, pose, ph) for e in EXPRS for (pose, ph) in POSES]
     sheet = Image.new('RGBA', (S * 5, S * len(rows)), (0, 0, 0, 0))
     for r, (e, pose, ph) in enumerate(rows):
         for d in range(5):
             c = compose(paint_face(bases[d], d, e, cmap), d, pose, ph, pal, dk)
-            c = outline(c, line)
+            if pose != 'idle':
+                c = tidy(c)  # 돌리며 생긴 외딴 점 정리
+            c = outline(c, line)  # 선택 외곽선(dk를 넘기면)은 머리 가장자리가 점선처럼 끊겨 꺼 둔다
             sheet.paste(to_img(c, pal), (d * S, r * S))
     out = os.path.join(ROOT, 'assets', 'sprites')
     sheet.save(os.path.join(out, 'ttaekku.png'))

@@ -2000,15 +2000,15 @@
     ctx.fillStyle = '#d4d4d8'; ctx.fillRect(x - 8, py - 2, 16, 6);
     ctx.fillStyle = '#a1a1aa'; ctx.fillRect(x - 8, py + 3, 16, 2);
   }
-  // 아이템 도트 아이콘(assets/sprites/items.png): 가운데 (x, y)에 1:1로 그린다. 그림이 없으면 false
+  // 아이템 도트 아이콘(assets/sprites/items.png, 32칸): 가운데 (x, y)에 16 크기로 그린다(화면 2배라 1:1). 그림이 없으면 false
   const ICONS = D.item_icons || { order: [] };
   const ICON_AT = Object.fromEntries(ICONS.order.map((id, i) => [id, i]));
   setTimeout(() => ICONS.sheet && sprite(ICONS.sheet), 0);
   function drawItemIcon(id, x, y) {
     const i = ICON_AT[id], img = i != null && sprite(ICONS.sheet);
     if (!img) return false;
-    const c = ICONS.cell;
-    ctx.drawImage(img, (i % ICONS.cols) * c, Math.floor(i / ICONS.cols) * c, c, c, Math.round(x - c / 2), Math.round(y - c / 2), c, c);
+    const c = ICONS.cell, z = ICONS.size || c;
+    ctx.drawImage(img, (i % ICONS.cols) * c, Math.floor(i / ICONS.cols) * c, c, c, Math.round(x - z / 2), Math.round(y - z / 2), z, z);
     return true;
   }
   function drawItemGem(x, py, id) {

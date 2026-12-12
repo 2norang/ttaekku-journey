@@ -8,7 +8,7 @@
 
 시트: 한 칸 80×80(게임은 40 크기로 그리고 화면이 2배라 1:1로 보인다).
 가로 5칸 = 방향(앞 · 앞옆 · 옆 · 뒤옆 · 뒤), 왼쪽 3방향은 게임이 좌우 반전한다.
-세로 30줄 = 표정 3(보통 · 웃음 · 화남) × 자세 10(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1), 줄 = 표정 × 10 + 자세.
+세로 48줄 = 표정 3(보통 · 웃음 · 화남) × 자세 16(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1 · 숨쉬기 6), 줄 = 표정 × 16 + 자세.
 실행: python tools/make_ttaekku.py → assets/sprites/ttaekku.png, assets/sprites/ttaekku_preview.png
 """
 from PIL import Image, ImageEnhance, ImageDraw
@@ -584,6 +584,53 @@ def compose(base, d, pose, ph, pal, dk):
     return out
 
 
+# 숨쉬기: 서기 칸마다 sprite-gen breathe(pixel, 둥근 가슴)로 6칸을 만든다. 머리 · 목(위 26줄)과 신발(아래 8줄)은 그대로 두고
+# 몸통만 오르내린다. 칸을 옮기기만 해서 새 색이 생기지 않는다. sprite-gen이 없으면 서기 칸을 그대로 6번 넣는다(숨 없음).
+# sprite-gen: https://github.com/aldegad/sprite-gen, 경로는 SPRITE_GEN 환경 변수나 ~/.claude/skills/sprite-gen
+BREATH_N = 6
+BREATH_ARGS = ['--chest-round', '0.03']
+
+
+def sprite_gen_bin():
+    import shutil
+    cand = [os.environ.get('SPRITE_GEN', ''),
+            os.path.expanduser('~/.claude/skills/sprite-gen/.venv/Scripts/sprite-gen.exe'),
+            os.path.expanduser('~/.claude/skills/sprite-gen/.venv/bin/sprite-gen'), shutil.which('sprite-gen') or '']
+    return next((c for c in cand if c and os.path.exists(c)), None)
+
+
+def add_breath(sheet, poses):
+    import subprocess, tempfile
+    n_expr = sheet.height // (S * poses)
+    P = poses + BREATH_N
+    out = Image.new('RGBA', (sheet.width, S * P * n_expr), (0, 0, 0, 0))
+    sg = sprite_gen_bin()
+    if not sg:
+        print('경고: sprite-gen이 없어 숨쉬기 칸을 서기 칸으로 채웁니다')
+    with tempfile.TemporaryDirectory() as tmp:
+        hold = os.path.join(tmp, 'hold.png')
+        m = np.zeros((S, S, 4), np.uint8); m[:26] = 255; m[S - 8:] = 255
+        Image.fromarray(m).save(hold)
+        for e in range(n_expr):
+            out.paste(sheet.crop((0, e * poses * S, sheet.width, (e + 1) * poses * S)), (0, e * P * S))
+            for d in range(sheet.width // S):
+                still = sheet.crop((d * S, e * poses * S, d * S + S, e * poses * S + S))
+                frames = [still] * BREATH_N
+                if sg:
+                    src, dst = os.path.join(tmp, f'in{e}{d}'), os.path.join(tmp, f'out{e}{d}')
+                    os.makedirs(src)
+                    for k in range(BREATH_N):
+                        still.save(os.path.join(src, f'f{k}.png'))
+                    subprocess.run([sg, 'breathe', src, dst, '--hold-mask', hold] + BREATH_ARGS, check=True, capture_output=True)
+                    frames = [Image.open(os.path.join(dst, f'f{k}.png')).convert('RGBA') for k in range(BREATH_N)]
+                    cols = {c for _, c in still.getcolors(1 << 16)}
+                    for f in frames:  # 칸만 옮겼는지(새 색 · 반투명 없음) 확인
+                        assert {c for _, c in f.getcolors(1 << 16)} <= cols, '숨쉬기에서 새 색이 생김'
+                for k, f in enumerate(frames):
+                    out.paste(f, (d * S, (e * P + poses + k) * S))
+    return out
+
+
 def build():
     frames, pal = base_frames()
     pal, cmap = add_colors(pal)
@@ -604,10 +651,12 @@ def build():
                 c = tidy(c)  # 돌리며 생긴 외딴 점 정리
             c = outline(c, line)  # 선택 외곽선(dk를 넘기면)은 머리 가장자리가 점선처럼 끊겨 꺼 둔다
             sheet.paste(to_img(c, pal), (d * S, r * S))
+    sheet = add_breath(sheet, len(POSES))
     out = os.path.join(ROOT, 'assets', 'sprites')
     sheet.save(os.path.join(out, 'ttaekku.png'))
-    # 미리보기: 표정 3(서기) · 걷기 4 · 뛰기 4 · 앉기, 2배
-    pick = [0, 10, 20] + list(range(1, 10))
+    # 미리보기: 표정 3(서기) · 걷기 4 · 뛰기 4 · 앉기 · 숨쉬기 6, 2배
+    P = len(POSES) + BREATH_N
+    pick = [0, P, 2 * P] + list(range(1, P))
     Z = 2
     pv = Image.new('RGBA', (S * 5 * Z, S * len(pick) * Z), (222, 222, 218, 255))
     for i, r in enumerate(pick):

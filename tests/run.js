@@ -458,5 +458,12 @@ test('새 보스 패턴: 마더보드 감전 · 롤백 되감기 · 디프래그
   eq(JSON.stringify(B.legacy.phases[2].patterns), JSON.stringify(B.overflow.phases[2].patterns));
 });
 
+test('땍꾸 시트: 가로 5방향 × 세로 (표정 × 자세) 칸, 크기가 avatar_sheet와 맞음', () => {
+  const pt = D.partners.find(p => p.avatar_sheet), m = pt.avatar_sheet;
+  const png = fs.readFileSync(path.join(__dirname, '..', pt.avatar.split('?')[0]));
+  eq(png.readUInt32BE(16), m.cell * 5); eq(png.readUInt32BE(20), m.cell * m.poses * m.exprs.length);
+  ok(m.rows.crouch < m.poses && m.rows.run + 4 <= m.poses && m.rows.walk + 4 <= m.poses);
+});
+
 console.log(`\n${pass} 통과, ${fail} 실패`);
 process.exit(fail ? 1 : 0);

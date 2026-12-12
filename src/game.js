@@ -92,6 +92,15 @@
   // ---------- 스프라이트 (없으면 플레이스홀더) ----------
   const spriteCache = {};
   for (const pt of D.partners) if (pt.avatar) setTimeout(() => sprite(pt.avatar), 0); // 주인공 그림 미리 읽기
+  // 자세 · 표정 줄이 있는 주인공 시트: 그림 경로 → { cell, poses, rows, exprs }
+  const AVATAR_SHEET = {};
+  for (const pt of D.partners) if (pt.avatar && pt.avatar_sheet) AVATAR_SHEET[pt.avatar] = pt.avatar_sheet;
+  function avatarRow(path, pose, frame, expr) {
+    const m = AVATAR_SHEET[path];
+    if (!m) return 0;
+    const e = Math.max(0, m.exprs.indexOf(expr || 'normal'));
+    return e * m.poses + (m.rows[pose] || 0) + (frame || 0);
+  }
   // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
   const UI_IMG = { title: 'assets/ui/title_bg.png', hub: 'assets/ui/hub_bg.png', mug: 'assets/ui/mugshot.png' };
   setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
@@ -677,7 +686,7 @@
   }
 
   function onRoomCleared() {
-    roomState.cleared = true;
+    roomState.cleared = true; setExpr('smile', 1.4);
     SFX.door();
     if (!hitThisRoom && player.tempT <= 0 && room.type === 'normal') {
       player.bond = Math.min(C.bond.max, player.bond + C.bond.room_clear_no_hit * run.mods.bond);
@@ -851,6 +860,7 @@
       else if (ef.type === 'keys') run.keys += ef.amount;
     }
     if (maxHp() > before) player.hp += maxHp() - before;
+    setExpr('smile', 1.5);
     player.hp = Math.min(maxHp(), player.hp);
     if (player.hp <= 0) player.hp = 0.5;
     SFX.item();
@@ -877,7 +887,7 @@
         if (ef.type === 'buff') run.buffs.push({ id, stat: ef.stat, mult: ef.mult, t: ef.duration, max: ef.duration });
         else if (ef.type === 'heal') p.hp = Math.min(maxHp(), p.hp + ef.amount);
       }
-      SFX.item(); floatText(p.x, p.y - 34, `${def.name}!`, '#fde68a');
+      SFX.item(); floatText(p.x, p.y - 34, `${def.name}!`, '#fde68a'); setExpr('smile', 1.2);
       sipT = 0.5;
     }
     run.slots[k] = null;
@@ -931,7 +941,7 @@
   let deadlineFx = null;
   function shoutBubble(dir) {
     const S = C.shout, M = C.melee;
-    SFX.shout();
+    SFX.shout(); setExpr('angry', 0.5);
     const dmg = baseDamage() * M.damage_mult * S.damage_mult * run.mods.melee;
     bubbles.push({ x: player.x + dir.x * 10, y: player.y - 16 + dir.y * 8, vx: dir.x * S.speed, vy: dir.y * S.speed,
       t: S.life, dir: { x: dir.x, y: dir.y }, dmg, hits: [], word: ['악!', '으악!', '야!'][Math.floor(Math.random() * 3)] });
@@ -1097,7 +1107,7 @@
     }
     player.specialCd = f.special.cooldown * run.mods.special_cd;
     SFX.special(); setTimeout(() => SFX.lobLand(), 120);
-    deadlineFx = { t: L.fx_time, x: player.x, y: player.y };
+    deadlineFx = { t: L.fx_time, x: player.x, y: player.y }; setExpr('angry', 1);
     cutIn = { t: 0.9, title: '궁극기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || '마감 집중선' };
   }
 
@@ -1143,7 +1153,7 @@
   }
   function hurtPlayer(dmg) {
     if (player.invuln > 0 || player.dead || player.dashT > 0 || evoMenu || choiceMenu) return;
-    player.hp = Math.max(0, player.hp - dmg);
+    player.hp = Math.max(0, player.hp - dmg); setExpr('angry', 0.7);
     const calm = virtue('calm_invuln');
     player.invuln = C.player.invuln_time + run.mods.invuln_add + (calm ? calm.add : 0);
     hitThisRoom = true;
@@ -1225,6 +1235,8 @@
       p.y += p.vy * dt;
     }
     clampPlayerToRoom();
+    p.stride = (p.stride || 0) + Math.hypot(p.vx, p.vy) * dt * (p.dashT > 0 ? 0.6 : 1);
+    if (p.exprT > 0) p.exprT -= dt;
     if (mv.x) p.facing = Math.sign(mv.x);
     if (mv.x || mv.y) p.look = { x: mv.x, y: mv.y };
 
@@ -2017,13 +2029,15 @@
     const cy = footY - size / 2 - (opts.h || 0);
     if (img) {
       // 가로 5칸 시트면 보는 방향에 맞는 칸(8방향 = 5칸 + 왼쪽 3칸 뒤집기), 한 장이면 좌우만 뒤집기
-      const sheet = img.width === img.height * 5;
+      const meta = AVATAR_SHEET[opts.sprite];
+      const sheet = !!meta || img.width === img.height * 5;
       const look = opts.dir || { x: opts.facing || 1, y: 1 };
       const sf = sheet ? Core.spriteFrame(look.x, look.y) : { frame: 0, flip: opts.facing < 0 };
-      const fw = sheet ? img.height : img.width;
+      const fw = meta ? meta.cell : sheet ? img.height : img.width;
+      const fy = meta ? (opts.row || 0) * fw : 0;
       ctx.save();
       if (sf.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, sf.frame * fw, 0, fw, img.height, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      ctx.drawImage(img, sf.frame * fw, fy, fw, meta ? fw : img.height, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
       ctx.restore();
       return;
     }
@@ -2079,7 +2093,18 @@
     ctx.fillStyle = '#fafaf9'; ctx.fillRect(x + 3, y + 3, 5, 2);
   }
 
-  const AVATAR_SIZE = 40; // 땍꾸 그림(40×40 칸)은 단계와 상관없이 이 크기로 그린다
+  const AVATAR_SIZE = 40; // 땍꾸 그림(80×80 칸)은 단계와 상관없이 이 크기로 그린다(화면 2배라 1:1)
+  // 땍꾸 자세 · 표정: 막기 = 앉기, 대시 · 빠를 때 = 뛰기, 움직이면 걷기. 걸은 거리로 프레임을 넘긴다
+  function playerRow(p) {
+    const sp = Math.hypot(p.vx, p.vy), base = C.player.base_move_speed;
+    let pose = 'idle', fr = 0;
+    if (p.guarding) pose = 'crouch';
+    else if (p.dashT > 0 || sp > base * 1.12) { pose = 'run'; fr = Math.floor((p.stride || 0) / 9) % 4; }
+    else if (sp > 12) { pose = 'walk'; fr = Math.floor((p.stride || 0) / 7) % 4; }
+    const expr = p.guarding || p.shoutT > 0 || p.exprT > 0 && p.expr === 'angry' ? 'angry' : p.exprT > 0 ? p.expr : 'normal';
+    return avatarRow(PARTNER.avatar, pose, fr, expr);
+  }
+  function setExpr(e, t) { if (player) { player.expr = e; player.exprT = t; } }
   function drawPlayer() {
     const p = player, f = p.form, sz = PARTNER.avatar ? AVATAR_SIZE : f.size;
     if (p.dead) return;
@@ -2094,12 +2119,12 @@
     }
     if (p.dashT > 0) {
       ctx.globalAlpha = 0.35 * ghost;
-      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look });
+      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, row: playerRow(p) });
       ctx.globalAlpha = ghost;
       drawEraser(p.x, p.y, p.dashDir); // 지우개로 바닥을 문지르며 미끄러진다
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
-    drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h });
+    drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h, row: playerRow(p) });
     if (p.guarding) drawPanelGuard(p, sz);
     if (p.shoutT > 0) { // 외치기 직전: 입 앞에 삐침 세 줄
       const d = p.shoutDir, hx = Math.round(p.x + d.x * 9), hy = Math.round(p.y - 22 + d.y * 4);
@@ -2524,7 +2549,8 @@
     for (let i = 0; i < 16; i++) ctx.fillRect(VP.x + ((i * 61 + e * 1100) % VP.w), cy - 18 + (i * 7) % 36, 14 + (i % 3) * 6, 1);
     const slide = Math.max(0, 1 - e * 6) * 80;
     const ava = sprite(PARTNER.avatar);
-    if (ava) ctx.drawImage(ava, 0, 0, 40, 40, VP.x + 20 - slide, cy - 34, 80, 80);
+    const am = AVATAR_SHEET[PARTNER.avatar], ac = am ? am.cell : 40;
+    if (ava) ctx.drawImage(ava, 0, avatarRow(PARTNER.avatar, 'idle', 0, 'angry') * ac, ac, ac, VP.x + 20 - slide, cy - 34, 80, 80);
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.font = 'bold 9px sans-serif'; ctx.fillStyle = '#fde047'; ctx.fillText(cutIn.title, VP.x + 110 + slide, cy - 10);
     ctx.font = 'bold 18px sans-serif'; ctx.fillStyle = '#000'; ctx.fillText(cutIn.text, VP.x + 111 + slide, cy + 6);
@@ -2583,7 +2609,7 @@
       ctx.fillStyle = '#f5f5f5'; ctx.fillRect(rx + 9, y + 2, 11, 11); // 썸네일
     }
     const ava = sprite(PARTNER.avatar);
-    if (ava) ctx.drawImage(ava, 8, 2, 24, 24, rx + 9, ly + 13, 11, 11);
+    if (ava) { const k = (AVATAR_SHEET[PARTNER.avatar] || { cell: 40 }).cell / 40; ctx.drawImage(ava, 8 * k, 2 * k, 24 * k, 24 * k, rx + 9, ly + 13, 11, 11); }
     for (let i = 0; i < Math.ceil(mh); i++) { // HP 칸
       const x = rx + 23 + i * 8, y = ly + 19;
       const cap = Math.min(1, mh - i), fill = Math.max(0, Math.min(cap, p.hp - i));

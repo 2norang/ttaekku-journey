@@ -43,6 +43,7 @@
     K = dev / dpr;
     W = Math.max(BW, Math.floor(innerWidth * dpr / dev)); H = Math.max(BH, Math.floor(innerHeight * dpr / dev));
     if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    UI.right = 124 + Math.max(0, Math.min(76, W - BW)); // 화면이 넓으면 오른쪽 패널(실시간 채팅)을 넓힌다
     VP.w = W - UI.left - UI.right; VP.h = H - UI.top - UI.bottom;
     VIEW.cx = VP.x + VP.w / 2; VIEW.cy = VP.y + VP.h / 2;
     const KF = K * BW / 480; // 글씨 크기는 기본 화면 기준(화면이 넓어져도 커지지 않게)
@@ -468,7 +469,7 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
-    talk = null; renderTalk(); tut = null; cutIn = null;
+    talk = null; chatLog = []; renderTalk(); tut = null; cutIn = null;
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
@@ -533,13 +534,65 @@
 
   // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
   let talk = null, lectureT = 0;
+  // 대사는 오른쪽 '실시간 채팅'에 아래에서 위로 쌓인다(유튜브 라이브 채팅처럼). '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 단다
+  const CHAT_NICKS = ['먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
+  let chatLog = [];
+  function chatPush(who, text) {
+    const now = performance.now() / 1000;
+    if (who === '채팅') {
+      text.split(' / ').forEach((t, i) => {
+        let hsh = 0; for (const ch of t) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+        chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12 });
+      });
+    } else chatLog.push({ who, text, t0: now });
+    if (chatLog.length > 30) chatLog = chatLog.slice(-30);
+  }
   function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
   function renderTalk() {
-    if (!talk) { talkEl.style.display = 'none'; return; }
-    const [who, text] = talk.lines[talk.i];
-    talkEl.className = who === '채팅' ? 'chat' : '';
-    talkEl.innerHTML = `<div class="who">${who}</div><div class="say">${text}</div><div class="next">Enter 다음 · Esc 건너뛰기 ${talk.i + 1}/${talk.lines.length}</div>`;
-    talkEl.style.display = 'block';
+    talkEl.style.display = 'none';
+    if (talk) chatPush(talk.lines[talk.i][0], talk.lines[talk.i][1]);
+  }
+  function drawChat(x, y, w, h) {
+    // 흰 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
+    ctx.fillStyle = PX.selLine; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = PX.white; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, y + 1, w - 2, 13);
+    ctx.fillStyle = PX.white; ctx.fillRect(x + 4, y + 5, 5, 5); ctx.fillRect(x + 5, y + 4, 3, 7); ctx.fillRect(x + 3, y + 6, 7, 3);
+    pxText('LIVE 실시간 채팅', x + 12, y + 1, PX.white, true);
+    const ix = x + 4, iw = w - 8;
+    let top = y + 17;
+    const lec = lectureText();
+    if (lec) { // 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
+      const lay = layoutDoc(parseDoc(`<span class="red"><b>고정</b></span> <span class="dim">땍꾸 강좌</span><br>${lec}`), ix + 2, top + 2, iw - 4);
+      const bh = lay.y - top + 3;
+      ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? PX.sel : '#f5f5f4'; ctx.fillRect(ix, top, iw, bh);
+      for (const o of lay.ops) drawOp(o);
+      top += bh + 2;
+      ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, top - 1, w - 2, 1);
+    }
+    let bottom = y + h - 3;
+    if (talk) { // 넘기기 안내
+      const s = `Enter ▶ ${talk.i + 1}/${talk.lines.length}`;
+      if (Math.floor(performance.now() / 400) % 2) pxText(s, x + w - 4 - pxWidth(s), bottom - PXF.line, PX.selLine, true);
+      pxText('Esc 건너뛰기', ix, bottom - PXF.line, PX.dim);
+      bottom -= PXF.line + 2;
+    }
+    const now = performance.now() / 1000;
+    ctx.save(); ctx.beginPath(); ctx.rect(x + 1, top, w - 2, bottom - top); ctx.clip();
+    let yy = bottom;
+    for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
+      const m = chatLog[i];
+      if (m.t0 > now) continue;
+      const name = m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const lay = layoutDoc(parseDoc(`${name} ${m.text}`), ix, 0, iw);
+      const mh = lay.y + 3;
+      const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
+      yy -= mh;
+      const dy = yy + slide;
+      if (i === chatLog.length - 1 && talk) { ctx.fillStyle = PX.sel; ctx.fillRect(x + 1, dy - 1, w - 2, mh); }
+      for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { y: o.y + dy }));
+    }
+    ctx.restore();
   }
   function updateTalk() {
     const k = menuKeys();
@@ -2504,7 +2557,7 @@
     }
   }
 
-  const BOSS_PANEL = { x: Math.round(VP.x + (VP.w - 240) / 2), y: VP.y + VP.h - 20, w: 240, h: 17 }; // 캔버스 아래쪽
+  const BOSS_PANEL = { get x() { return Math.round(VP.x + (VP.w - 240) / 2); }, get y() { return VP.y + VP.h - 20; }, w: 240, h: 17 }; // 캔버스 아래쪽(화면 크기를 따라감)
   function drawBossBar() {
     const b = enemies.find(e => e.isBoss);
     if (!b || b.spawnT > 0) return;
@@ -2651,8 +2704,7 @@
     ctx.fillStyle = '#a78bfa'; ctx.fillRect(rx + 12, ly + 62, 5, 5);
     // 강좌 패널
     const ty = ly + 74;
-    cspBox(rx, ty, rw, H - UI.bottom - ty - 3);
-    if (lectureT > 0 && Math.floor(lectureT * 4) % 2) { ctx.fillStyle = CSP.sel; ctx.fillRect(rx + 1, ty + 1, rw - 2, 9); }
+    drawChat(rx, ty, rw, H - UI.bottom - ty - 3); // 실시간 채팅(대사 · 강좌)
     if (tut) { // 튜토리얼 말상자: 캔버스 위쪽
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(VP.x + 9, VP.y + 7, VP.w - 16, 18);
       ctx.fillStyle = tut.okT > 0 ? '#dcfce7' : '#fffbeb'; ctx.fillRect(VP.x + 7, VP.y + 5, VP.w - 16, 18);
@@ -2710,8 +2762,6 @@
       { l: rx + 23, t: ly + 26, s: '몰입', c: 'tiny ttl' },
       { l: rx + 23, t: ly + 41, s: `BIT ${run.bits} · KEY ${run.keys}`, c: 'tiny' },
       { l: rx + 23, t: ly + 55.5, s: `아이템 ${run.items.length}${slotText()}`, c: 'tiny' },
-      { l: rx + 3, t: ty + 1, s: `땍꾸 강좌 · ${floor.theme.name}`, c: 'tiny ttl' },
-      { l: rx + 4, t: ty + 13, w: rw - 8, s: lectureText(), c: 'small wrap lec' },
       { l: VP.x + 11, t: VP.y + 7.5, s: tut ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' },
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
@@ -2894,6 +2944,7 @@
         const s2 = Object.assign({}, st);
         if (tag === 'B') { s2.bold = true; if (st.color === PX.dim) s2.color = PX.ink; }
         if (cl.contains('dim') || cl.contains('tag')) s2.color = PX.dim;
+        if (cl.contains('red')) s2.color = PX.red;
         if (cl.contains('big')) { s2.big = true; s2.bold = true; }
         if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
         if (cl.contains('foot')) s2.color = st.color;
@@ -2955,11 +3006,12 @@
     pxWindow(bx, by, bw, h);
     ctx.save(); ctx.beginPath(); ctx.rect(bx, by + 11, bw, h - 11); ctx.clip();
     ctx.imageSmoothingEnabled = false;
-    for (const o of lay.ops) {
-      if (o.r) { ctx.fillStyle = o.c; ctx.fillRect(o.r[0], o.r[1], o.r[2], o.r[3]); }
-      else pxText(o.t, o.x, o.y, o.c, o.b, o.z);
-    }
+    for (const o of lay.ops) drawOp(o);
     ctx.restore();
+  }
+  function drawOp(o) {
+    if (o.r) { ctx.fillStyle = o.c; ctx.fillRect(o.r[0], o.r[1], o.r[2], o.r[3]); }
+    else pxText(o.t, o.x, o.y, o.c, o.b, o.z);
   }
   function screenShow(cls, html) {
     if ((cls === 'hub' || cls === 'dex') && PXF) { pxDoc = { cls, html }; screenEl.style.display = 'none'; return; }

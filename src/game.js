@@ -579,7 +579,8 @@
 
   // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
   let talk = null, lectureT = 0;
-  // 대사는 오른쪽 '실시간 채팅'에 아래에서 위로 쌓인다(유튜브 라이브 채팅처럼). '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 단다
+  // 땍꾸는 채팅을 치지 않는다: 땍꾸 대사는 방송에서 말하듯 머리 위 말풍선. 채팅창은 시청자 · 후원 · 매니저만.
+  // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, 그 밖의 이름(보스 = 시청자)은 후원 메시지 상자로 올라온다
   const CHAT_NICKS = ['먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
   let chatLog = [];
   function chatPush(who, text) {
@@ -589,7 +590,7 @@
         let hsh = 0; for (const ch of t) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
         chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12 });
       });
-    } else chatLog.push({ who, text, t0: now });
+    } else chatLog.push({ who, text, t0: now, dono: who !== '매니저' });
     if (chatLog.length > 40) chatLog = chatLog.slice(-40);
   }
   // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
@@ -723,7 +724,7 @@
     talkEl.style.display = 'none';
     if (!talk) { if (player && player.exprT > 900) setExpr('normal', 0); return; }
     const [who, text, cue] = talk.lines[talk.i];
-    chatPush(who, text);
+    if (who === '땍꾸') talk.say = text; else { talk.say = null; chatPush(who, text); }
     talk.t0 = performance.now() / 1000;
     if (cue && cue.expr) setExpr(cue.expr, 999);
     const prev = talk.i > 0 && talk.lines[talk.i - 1][2];
@@ -790,6 +791,26 @@
     }
     ctx.restore();
   }
+  // 땍꾸 말풍선: 머리 위, 흰 상자 · 검은 1px 테 · 아래로 꼬리. 화면 밖으로 나가지 않게 붙인다
+  function drawSayBubble() {
+    if (!talk || !talk.say || !player) return;
+    const bw = Math.min(230, VP.w - 16);
+    const lay = layoutDoc(parseDoc(`<span class="red"><b>땍꾸</b></span> ${talk.say}`), 0, 0, bw - 12);
+    let tw = 0; for (const o of lay.ops) if (o.t) tw = Math.max(tw, o.x + pxWidth(o.t, o.b) * (o.z || 1));
+    const w = Math.min(bw, Math.max(60, tw + 12)), h = lay.y + 8;
+    const px = Math.round(VIEW.cx + (player.x - cam.x) * VIEW.z), py = Math.round(VIEW.cy + (player.y - AVATAR_SIZE * 0.95 - cam.y) * VIEW.z);
+    const x = Math.max(VP.x + 4, Math.min(VP.x + VP.w - w - 4, px - Math.round(w / 2))), y = Math.max(VP.y + 22, py - h - 10);
+    const age = performance.now() / 1000 - talk.t0, pop = age < 0.08 ? 2 : 0;
+    ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1 + pop, w + 2, h + 2);
+    ctx.fillStyle = PX.white; ctx.fillRect(x, y + pop, w, h);
+    const tx = Math.max(x + 6, Math.min(x + w - 12, px - 3)); // 꼬리
+    for (let i = 0; i < 5; i++) { // 줄마다 바깥 검정 + 안 흰색, 아래로 좁아지는 꼬리
+      const ww = 8 - i * 2;
+      ctx.fillStyle = PX.line; ctx.fillRect(tx + i - 1, y + h + pop + i, ww + 2, 1);
+      if (ww > 0) { ctx.fillStyle = PX.white; ctx.fillRect(tx + i, y + h + pop + i, ww, 1); }
+    }
+    for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + x + 6, o.r[1] + y + 4 + pop, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + x + 6, y: o.y + y + 4 + pop }));
+  }
   let chatRect = null;
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
@@ -803,7 +824,7 @@
     let top = y + 17;
     const lec = lectureText();
     if (lec) { // 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
-      const lay = layoutDoc(parseDoc(`<span class="red"><b>고정</b></span> <span class="dim">땍꾸 강좌</span><br>${lec}`), ix + 2, top + 2, iw - 4);
+      const lay = layoutDoc(parseDoc(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`), ix + 2, top + 2, iw - 4);
       const bh = lay.y - top + 3;
       ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? PX.sel : '#f5f5f4'; ctx.fillRect(ix, top, iw, bh);
       for (const o of lay.ops) drawOp(o);
@@ -823,13 +844,18 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
-      const name = m.sys ? '' : m.who === '매니저' ? `<span class="blue"><b>매니저</b></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const name = m.sys ? '' : m.who === '매니저' ? `<span class="blue"><b>매니저</b></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
       const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
       const mh = lay.y + 3;
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
       const dy = yy + slide;
       if (i === chatLog.length - 1 && talk) { ctx.fillStyle = PX.sel; ctx.fillRect(x + 1, dy - 1, w - 2, mh); }
+      if (m.dono) { // 후원 메시지(보스 = 후원한 시청자): 노란 상자 · 금색 테
+        ctx.fillStyle = '#fef9c3'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
+        ctx.fillStyle = '#ca8a04'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
+        ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
+      }
       if (m.who === '매니저') { // 매니저: 파란 1px 테두리 상자
         ctx.fillStyle = '#eff6ff'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
         ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
@@ -3275,6 +3301,7 @@
         if (cl.contains('dim') || cl.contains('tag')) s2.color = PX.dim;
         if (cl.contains('red')) s2.color = PX.red;
         if (cl.contains('blue')) s2.color = '#1d4ed8';
+        if (cl.contains('gold')) s2.color = '#a16207';
         if (cl.contains('big')) { s2.big = true; s2.bold = true; }
         if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
         if (cl.contains('foot')) s2.color = st.color;
@@ -3655,7 +3682,7 @@
     drawNameTags();
     drawDono();
     drawHud();
-    if (talk) { // 대화 중: 화면을 어둡게 하고 채팅만 밝게 · 굵은 빨간 테로 강조
+    if (talk && !talk.say) { // 시청자 채팅을 볼 때: 화면을 어둡게 하고 채팅만 밝게 · 굵은 빨간 테로 강조
       ctx.fillStyle = 'rgba(12,10,9,0.62)'; ctx.fillRect(0, 0, W, H);
       if (chatRect) {
         const [x, y, w, h] = chatRect;
@@ -3664,12 +3691,14 @@
       }
     }
     drawTalkFx();
+    drawSayBubble();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();
     updatePanel(mapOpen);
     updateInfo();
-    infoEl.style.opacity = talk ? '0.3' : ''; // HTML 글자도 같이 어둡게
+    infoEl.style.opacity = talk && !talk.say ? '0.3' : '';
+    msgEl.style.visibility = talk && talk.say ? 'hidden' : ''; // 땍꾸 말풍선 위에 층 이름이 겹치지 않게 // HTML 글자도 같이 어둡게
     requestAnimationFrame(frame);
   }
 

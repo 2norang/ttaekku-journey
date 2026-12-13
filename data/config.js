@@ -336,5 +336,18 @@ GAME_DATA.config = {
     "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "item_1": 3, "special": 5, "guard": 4, "map": 8, "pause": 9 }
   },
 
-  "sound": { "volume": 0.15 }
+  "sound": { "volume": 0.15 },
+  "voice": {
+    "volume": 0.8,
+    "clips": {
+      "hurt":        { "files": ["hurt_a"], "cooldown": 2.5, "priority": 1 },
+      "dead":        { "files": ["dead_quit"], "priority": 9 },
+      "room_clear":  { "files": ["clear_hard", "clear_tired"], "cooldown": 6, "chance": 0.6, "priority": 2 },
+      "floor_clear": { "files": ["floor_clear"], "priority": 8 },
+      "boss":        { "files": ["boss_angry"], "priority": 7 },
+      "guard":       { "files": ["guard_mask"], "cooldown": 8, "priority": 1 },
+      "tool_pen":    { "files": ["tool_pen"], "cooldown": 1, "priority": 3 },
+      "tool_eraser": { "files": ["tool_eraser"], "cooldown": 1, "priority": 3 }
+    }
+  }
 };

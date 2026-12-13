@@ -500,6 +500,9 @@ def dim_far_arm(body, d, pal, dk):
     return out
 
 
+CROTCH = 0.5  # 가랑이(바지로 이어진 부분)가 엉덩이~발 길이에서 차지하는 비율
+
+
 def compose(base, d, pose, ph, pal, dk):
     """서 있는 칸(base)에서 자세를 만든다. 몸(머리 · 몸통 · 팔)과 다리를 나눠 옮긴다."""
     if pose == 'idle':
@@ -661,6 +664,19 @@ def compose(base, d, pose, ph, pal, dk):
                 row = out[hip].copy()
                 m = (row >= 0) & (out[hip - k] < 0)
                 out[hip - k][m] = row[m]
+    # 가랑이: 걷기 · 뛰기에서 두 다리가 벌어져도 엉덩이부터 다리 길이의 CROTCH만큼은 바지로 이어 붙인다
+    # (틈이 후드 밑단에서 바로 시작하면 다리가 몸에서 떨어져 매달린 것처럼 보이고 뒤 배경이 비친다). 이은 칸은 바지의 한 단계 어두운 색
+    if pose in ('walk', 'run') and d != 2:
+        ys = np.nonzero((out >= 0).any(1))[0]
+        depth = int(round((ys[-1] - hip) * CROTCH)) if len(ys) else 0
+        for y in range(max(0, hip + bob - 1), min(S, hip + depth)):
+            xs = np.nonzero(out[y] >= 0)[0]
+            if len(xs) < 2:
+                continue
+            vals, cnts = np.unique(out[y][xs], return_counts=True)
+            fill = int(dk[int(vals[np.argmax(cnts)])])
+            seg = out[y, xs[0]:xs[-1] + 1]
+            seg[seg < 0] = fill
     # 몸: 위로/아래로 옮기고, 뛸 때는 앞으로 기울인다(위로 갈수록 더)
     for y in range(hip):
         dx = int(round(lean * sgn * (hip - y) / hip)) if lean else 0

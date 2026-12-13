@@ -1,6 +1,6 @@
 // 일반 적. 종류는 behavior 6종(charge/shooter/flyer/splitter/burrower/summoner)과 수치 조합으로만 늘린다.
 // 4단계: splitter(쓰러지면 child로 나뉨) · burrower(모래 속을 다니다 튀어나와 원형탄)를 더했다.
-// 땍꾸의 여정: 원고 1화 적은 팬 캐릭터(assets/ref/fans.webp). 이름은 팬 닉네임.
+// 땍꾸는 마감중: 원고 1화 적은 팬 캐릭터(assets/ref/fans.webp). 이름은 팬 닉네임.
 // 5단계: summoner(제자리에서 child를 interval마다 소환, 최대 max_children)를 더했다.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.enemies = [

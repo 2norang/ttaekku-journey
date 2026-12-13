@@ -56,6 +56,21 @@ GAME_DATA.config = {
   "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 170, "life": 0.5, "radius": 11, "damage_mult": 1.3, "pierce": 3, "knockback": 170 },
   "deadline_lines": { "damage_mult": 3.5, "knockback": 140, "fx_time": 0.8 },
   "item_slots": 3,
+  "donations": {
+    "every": [13, 21], "first_delay": 6,
+    "video_time": 5.5, "spin_time": 1.8, "result_time": 1.6,
+    "amounts": [1000, 2000, 5000, 10000, 50000],
+    "videos": ["ㅋㅋㅋ 고양이 영상", "마감송 30초", "땍꾸 레전드 모음", "응원 영상", "원고 하는 법(?)"],
+    "roulette": [
+      { "label": "연사 2배", "stat": "fire_rate", "mult": 2, "time": 10, "good": true },
+      { "label": "공격력 1.5배", "stat": "attack", "mult": 1.5, "time": 10, "good": true },
+      { "label": "체력 +1", "heal": 1, "good": true },
+      { "label": "이동 빨라짐", "stat": "speed", "mult": 1.4, "time": 8, "good": true },
+      { "label": "이동 느려짐", "stat": "speed", "mult": 0.6, "time": 6, "good": false },
+      { "label": "꽝", "good": false }
+    ],
+    "manager": ["도배 채팅 정리했습니다", "영상 후원은 잠깐 막아 둘게요", "땍꾸님 원고 집중 부탁드립니다", "룰렛은 마감 끝나고 돌려요!", "후원 감사합니다. 원고는 계속됩니다"]
+  },
   "tools": [
     { "id": "pen", "label": "펜", "desc": "기본 펜촉 연사", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 },
     { "id": "eraser", "label": "지우개", "desc": "가까이 넓게 지우기", "rate": 0.85, "dmg": 0.7, "speed": 0.85, "range": 0.45, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 1.8 },

@@ -102,7 +102,7 @@
   }
   // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
   const UI_IMG = { title: 'assets/ui/title_bg.png?v=2', hub: 'assets/ui/hub_bg.png?v=2', mug: 'assets/ui/mugshot.png',
-    logo: 'assets/ui/title_logo.png', sub: 'assets/ui/title_sub.png', press: 'assets/ui/title_press.png' };
+    logo: 'assets/ui/title_logo.png?v=2', sub: 'assets/ui/title_sub.png?v=2', press: 'assets/ui/title_press.png' };
   setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
   function drawBg(key, dim) {
     const img = sprite(UI_IMG[key]);
@@ -461,7 +461,7 @@
       cartridge: null, cartT: 0, cartForm: null, fusion: null, slots: new Array(C.item_slots).fill(null), buffs: [],
       deadline: WORLD.deadline ? C.deadline.start_hours : null, late: false
     };
-    mode = 'run'; result = null; deathT = 0; choiceMenu = null;
+    mode = 'run'; result = null; deathT = 0; choiceMenu = null; resetDono();
     screenEl.style.display = 'none';
     player = {
       x: FCX, y: FCY,
@@ -513,7 +513,7 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
-    talk = null; chatLog = []; renderTalk(); tut = null; cutIn = null;
+    talk = null; chatLog = []; renderTalk(); tut = null; cutIn = null; resetDono();
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
@@ -594,6 +594,7 @@
   }
   // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
   const CHAT_REACT = {
+    dono: ['후원 감사합니다!', 'ㅋㅋㅋ 또 왔다', '집중 깨짐 ㅋㅋ', '원고는요?'],
     hit: ['ㅋㅋㅋ 맞음', '아 아프겠다', '피해요 피해!!', '체력 조심요', 'ㄷㄷ'],
     kill: ['나이스', 'ㄱㄱ', '깔끔', '지우개 장인', '오 시원하다'],
     boss: ['보스다!!', 'ㄷㄷㄷ 크다', '마감 보스 ㅋㅋ', '이거 깰 수 있나요?'],
@@ -606,11 +607,116 @@
     const now = performance.now() / 1000, last = chatLog[chatLog.length - 1];
     if (last && last.sys && last.text === text && now - last.t0 < 1) return; // 같은 줄 반복은 한 번만
     chatLog.push({ sys: true, kind, text, t0: now });
-    const pool = CHAT_REACT[kind], chance = { hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1, save: 0.5 }[kind] || 0;
+    const pool = CHAT_REACT[kind], chance = { dono: 0.7, hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1, save: 0.5 }[kind] || 0;
+    if (kind === 'clear' && Math.random() < 0.35) { const L = C.donations.manager; chatLog.push({ who: '매니저', text: L[Math.floor(Math.random() * L.length)], t0: now + 0.6 }); }
     if (pool && Math.random() < chance) {
       chatLog.push({ who: CHAT_NICKS[Math.floor(Math.random() * CHAT_NICKS.length)], viewer: true, text: pool[Math.floor(Math.random() * pool.length)], t0: now + 0.35 });
     }
     if (chatLog.length > 40) chatLog = chatLog.slice(-40);
+  }
+  // ---------- 택청자 후원: 영상 도네이션(화면 일부를 가림) · 룰렛 후원(돌려서 효과) ----------
+  // 싸우는 방에서만 가끔 온다. 대사 중에는 멈춘다
+  let dono = { next: 0, video: null, wheel: null };
+  function resetDono() { dono = { next: C.donations.first_delay, video: null, wheel: null }; }
+  function donoNick() { return CHAT_NICKS[Math.floor(Math.random() * CHAT_NICKS.length)]; }
+  function donoAmount() { const A = C.donations.amounts; return A[Math.floor(Math.random() * A.length)].toLocaleString(); }
+  function updateDono(dt) {
+    const D2 = C.donations;
+    if (dono.video && (dono.video.t -= dt) <= 0) dono.video = null;
+    if (dono.wheel) {
+      const w = dono.wheel; w.t += dt;
+      if (!w.done && w.t >= D2.spin_time) { w.done = true; applyRoulette(w.pick); }
+      if (w.t >= D2.spin_time + D2.result_time) dono.wheel = null;
+    }
+    const fight = roomState.spawned && !roomState.cleared && enemies.length > 0;
+    if (!fight || dono.video || dono.wheel) return;
+    if ((dono.next -= dt) > 0) return;
+    dono.next = D2.every[0] + Math.random() * (D2.every[1] - D2.every[0]);
+    const who = donoNick(), amt = donoAmount();
+    if (Math.random() < 0.5) {
+      const corners = [[0, 0], [1, 0], [0, 1], [1, 1]], [cx, cy] = corners[Math.floor(Math.random() * 4)];
+      dono.video = { t: D2.video_time, max: D2.video_time, who, amt, cx, cy, title: D2.videos[Math.floor(Math.random() * D2.videos.length)] };
+      chatEvent(`${who}님 영상 후원 ${amt}원: ${dono.video.title}`, 'dono');
+    } else {
+      dono.wheel = { t: 0, pick: Math.floor(Math.random() * D2.roulette.length), who, amt, done: false };
+      chatEvent(`${who}님 룰렛 후원 ${amt}원! 돌립니다`, 'dono');
+    }
+  }
+  function applyRoulette(i) {
+    const r = C.donations.roulette[i];
+    if (r.stat) run.buffs.push({ id: 'roulette', stat: r.stat, mult: r.mult, t: r.time, max: r.time });
+    if (r.heal) player.hp = Math.min(maxHp(), player.hp + r.heal);
+    chatEvent(`룰렛 결과: ${r.label}${r.time ? ` (${r.time}초)` : ''}`, r.good ? 'clear' : 'warn');
+    floatText(player.x, player.y - 46, r.label, r.good ? '#fde68a' : '#fca5a5');
+    if (r.good) SFX.item(); else SFX.uiError();
+  }
+  function drawDono() {
+    if (!dono.video && !dono.wheel) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    const v = dono.video;
+    if (v) { // 영상 후원 창: 화면 구석을 크게 가린다. 빨간 제목줄 · 움직이는 '영상' · 아래 재생 막대
+      const w = Math.round(VP.w * 0.46), h = Math.round(VP.h * 0.42), pop = Math.min(1, (v.max - v.t) * 6, v.t * 6);
+      const x = v.cx ? VP.x + VP.w - w - 6 : VP.x + 6, y = (v.cy ? VP.y + VP.h - h - 6 : VP.y + 20) + Math.round((1 - pop) * 20);
+      ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+      ctx.fillStyle = PX.selLine; ctx.fillRect(x, y, w, 15);
+      pxText(`▶ 영상 후원 · ${v.who}님 ${v.amt}원`, x + 4, y + 1, PX.white, true);
+      const vy = y + 15, vh = h - 15 - 8, t = performance.now() / 1000;
+      ctx.fillStyle = '#111827'; ctx.fillRect(x, vy, w, vh);
+      const cols = ['#f472b6', '#60a5fa', '#facc15', '#34d399', '#a78bfa'];
+      for (let i = 0; i < 7; i++) { // 영상 속 장면: 줄무늬가 흐르고 글자가 통통
+        ctx.fillStyle = cols[i % cols.length];
+        const bx = x + ((i * 47 + Math.floor(t * 60)) % (w + 40)) - 40;
+        ctx.fillRect(bx, vy + 6 + (i * 13) % Math.max(1, vh - 16), 34, 8);
+      }
+      const big = v.title, bw = pxWidth(big, true) * 2, bob = Math.floor(t * 4) % 2;
+      pxText(big, x + Math.round((w - bw) / 2), vy + Math.round(vh / 2) - 12 - bob * 2, PX.white, true, 2);
+      ctx.fillStyle = '#3f3f46'; ctx.fillRect(x, y + h - 8, w, 8);
+      ctx.fillStyle = PX.selLine; ctx.fillRect(x, y + h - 8, Math.round(w * (1 - v.t / v.max)), 8);
+    }
+    const wl = dono.wheel;
+    if (wl) { // 룰렛: 가운데 위. 칸 6개가 돌다가 멈추고, 결과 글자
+      const D2 = C.donations, n = D2.roulette.length, R = 38, cx = VP.x + Math.round(VP.w / 2), cy = VP.y + 52 + R;
+      const k = Math.min(1, wl.t / D2.spin_time), ease = 1 - Math.pow(1 - k, 3);
+      const target = -Math.PI / 2 - (wl.pick + 0.5) * (Math.PI * 2 / n) + Math.PI * 2 * 5;
+      const ang = target * ease;
+      ctx.fillStyle = PX.line; ctx.beginPath(); ctx.arc(cx, cy, R + 3, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < n; i++) {
+        ctx.fillStyle = D2.roulette[i].good ? (i % 2 ? '#fde68a' : '#fef3c7') : (i % 2 ? '#fecaca' : '#e5e7eb');
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ang + i * Math.PI * 2 / n, ang + (i + 1) * Math.PI * 2 / n); ctx.closePath(); ctx.fill();
+        const mid = ang + (i + 0.5) * Math.PI * 2 / n;
+        ctx.fillStyle = PX.ink; ctx.fillRect(Math.round(cx + Math.cos(mid) * R * 0.62) - 2, Math.round(cy + Math.sin(mid) * R * 0.62) - 2, 4, 4);
+      }
+      ctx.fillStyle = PX.selLine; // 위쪽 바늘
+      for (let i = 0; i < 6; i++) ctx.fillRect(cx - 5 + i, cy - R - 6 + i, 11 - i * 2, 1);
+      const head = `${wl.who}님 룰렛 ${wl.amt}원`, hw = pxWidth(head, true) + 10;
+      ctx.fillStyle = PX.selLine; ctx.fillRect(cx - Math.round(hw / 2), cy - R - 26, hw, 15);
+      pxText(head, cx - Math.round(hw / 2) + 5, cy - R - 25, PX.white, true);
+      if (wl.done) {
+        const r = D2.roulette[wl.pick], s = `${r.label}${r.time ? ` ${r.time}초` : ''}!`, sw = pxWidth(s, true) * 2 + 12;
+        const rx = cx + R + 10; // 결과: 룰렛 오른쪽(아래의 땍꾸를 가리지 않게)
+        ctx.fillStyle = PX.line; ctx.fillRect(rx - 1, cy - 15, sw + 2, 30);
+        ctx.fillStyle = r.good ? '#fde68a' : '#fecaca'; ctx.fillRect(rx, cy - 14, sw, 28);
+        pxText(s, rx + 6, cy - 12, PX.ink, true, 2);
+      }
+    }
+    ctx.restore();
+  }
+  // 머리 위 닉네임: 팬(적)은 닉네임, 보스는 노랑, 땍꾸는 빨강. 화면 픽셀(1:1)로, 검은 외곽선
+  function drawNameTags() {
+    ctx.save(); ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    const tag = (wx, topY, s, c) => {
+      const sx = Math.round(VIEW.cx + (wx - cam.x) * VIEW.z), sy = Math.round(VIEW.cy + (topY - cam.y) * VIEW.z) - PXF.line - 2;
+      const w = pxWidth(s, true), x = sx - Math.round(w / 2);
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) pxText(s, x + dx, sy + dy, PX.line, true);
+      pxText(s, x, sy, c, true);
+    };
+    for (const e of enemies) {
+      if (e.spawnT > 0 || e.hidden || e.dead) continue;
+      const size = e.def.size * (e.sizeMult || 1);
+      tag(e.x, e.y - size - (e.h || 0) - 7, enemyName(e), e.isBoss ? '#fde047' : PX.white);
+    }
+    if (player && !player.dead) tag(player.x, player.y - AVATAR_SIZE - (player.h || 0) + 2, '땍꾸', '#f87171');
+    ctx.restore();
   }
   function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
   function renderTalk() {
@@ -717,13 +823,18 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
-      const name = m.sys ? '' : m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
+      const name = m.sys ? '' : m.who === '매니저' ? `<span class="blue"><b>매니저</b></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
       const mh = lay.y + 3;
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
       const dy = yy + slide;
       if (i === chatLog.length - 1 && talk) { ctx.fillStyle = PX.sel; ctx.fillRect(x + 1, dy - 1, w - 2, mh); }
+      if (m.who === '매니저') { // 매니저: 파란 1px 테두리 상자
+        ctx.fillStyle = '#eff6ff'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
+        ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
+      }
       for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { y: o.y + dy }));
     }
     ctx.restore();
@@ -773,6 +884,7 @@
   function doorsOpen() { return roomState.cleared && enemies.length === 0; }
 
   function enterRoom(id, fromDir) {
+    if (typeof dono !== 'undefined') { dono.video = null; dono.next = Math.max(dono.next, C.donations.first_delay); } // 새 방: 영상 창은 닫고 숨 돌릴 틈
     room = floor.map.rooms[id];
     roomState = floor.state[id];
     roomState.visited = roomState.known = true;
@@ -3162,6 +3274,7 @@
         if (tag === 'B') { s2.bold = true; if (st.color === PX.dim) s2.color = PX.ink; }
         if (cl.contains('dim') || cl.contains('tag')) s2.color = PX.dim;
         if (cl.contains('red')) s2.color = PX.red;
+        if (cl.contains('blue')) s2.color = '#1d4ed8';
         if (cl.contains('big')) { s2.big = true; s2.bold = true; }
         if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
         if (cl.contains('foot')) s2.color = st.color;
@@ -3516,6 +3629,7 @@
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
+      updateDono(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }
@@ -3538,6 +3652,8 @@
     drawSkillFx();
     drawStorm();
     ctx.restore();
+    drawNameTags();
+    drawDono();
     drawHud();
     if (talk) { // 대화 중: 화면을 어둡게 하고 채팅만 밝게 · 굵은 빨간 테로 강조
       ctx.fillStyle = 'rgba(12,10,9,0.62)'; ctx.fillRect(0, 0, W, H);
@@ -3570,6 +3686,6 @@
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }
   };
 })();

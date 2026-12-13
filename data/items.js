@@ -89,7 +89,7 @@ GAME_DATA.items = [
   {"id": "bond_taeo", "name": "태오의 조개껍데기", "type": "passive", "partner": "taeo", "tags": ["bond"], "desc": "유대 게이지 +10%. 짝 파트너의 물건과 함께면 동기화 합체", "color": "#f9a8d4", "effects": [{"type": "bond", "mult": 1.1}]},
   {"id": "bond_haru", "name": "하루의 풍선끈", "type": "passive", "partner": "haru", "tags": ["bond"], "desc": "유대 게이지 +10%. 짝 파트너의 물건과 함께면 동기화 합체", "color": "#f9a8d4", "effects": [{"type": "bond", "mult": 1.1}]},
   {"id": "bond_ria", "name": "리아의 손거울", "type": "passive", "partner": "ria", "tags": ["bond"], "desc": "유대 게이지 +10%. 짝 파트너의 물건과 함께면 동기화 합체", "color": "#f9a8d4", "effects": [{"type": "bond", "mult": 1.1}]},
-  // 땍꾸의 여정: 방송 · 원고 장비 (set ttaekku: 원고 1화에서는 이것만 나온다)
+  // 땍꾸는 마감중: 방송 · 원고 장비 (set ttaekku: 원고 1화에서는 이것만 나온다)
   {"id": "fox_headband", "name": "여우 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "bond"], "desc": "방송 필수. 몰입 +20%. 대시하면 뒤로 여우불 3발", "color": "#e2623a", "effects": [{"type": "bond", "mult": 1.2}, {"type": "headband", "gimmick": "fox"}]},
   {"id": "cat_headband", "name": "고양이 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast"], "desc": "냥. 이동 +10%. 대시를 곧바로 한 번 더 쓸 수 있다", "color": "#4f4c5c", "effects": [{"type": "stat", "stat": "speed", "mult": 1.1}, {"type": "headband", "gimmick": "cat"}]},
   {"id": "rabbit_headband", "name": "토끼 귀 머리띠", "type": "passive", "set": "ttaekku", "tags": ["broadcast", "purify"], "desc": "깡충. 대시가 높이 뛰기로 바뀌고 착지할 때 주변을 친다", "color": "#f29bb5", "effects": [{"type": "invuln", "add": 0.1}, {"type": "headband", "gimmick": "rabbit"}]},

@@ -69,7 +69,7 @@ GAME_DATA.config = {
       { "label": "이동 느려짐", "stat": "speed", "mult": 0.6, "time": 6, "good": false },
       { "label": "꽝", "good": false }
     ],
-    "manager_names": ["비옹", "주황문어"],
+    "manager_names": ["목버드", "비옹"],
     "manager": ["도배 채팅 정리했습니다", "영상 후원은 잠깐 막아 둘게요", "땍꾸님 원고 집중 부탁드립니다", "룰렛은 마감 끝나고 돌려요!", "후원 감사합니다. 원고는 계속됩니다"]
   },
   "tools": [
@@ -77,6 +77,7 @@ GAME_DATA.config = {
     { "id": "eraser", "label": "지우개", "desc": "가까이 넓게 지우기", "rate": 0.85, "dmg": 0.7, "speed": 0.85, "range": 0.45, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 1.8 },
     { "id": "brush", "label": "붓", "desc": "마우스로 끌어서 먹선을 긋는다. 선에 닿은 적은 피해(방향키로는 펜처럼 쏜다)", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
+  "boss_warning": { "time": 1.8 },
   "brush": { "cooldown": 1.2, "max_len": 420, "life": 1.2, "width": 4, "dmg_mult": 1.4, "tick": 0.35 },
 
   "enemy": {

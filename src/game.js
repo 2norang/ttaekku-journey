@@ -213,6 +213,7 @@
     door: () => beep(260, 0.12, 'square', 0.4, 390),
     item: () => { beep(660, 0.1, 'square', 0.5); setTimeout(() => beep(990, 0.18, 'square', 0.5), 90); },
     bossPhase: () => beep(120, 0.5, 'sawtooth', 0.8, 400),
+    warning: () => { for (let i = 0; i < 4; i++) setTimeout(() => beep(i % 2 ? 520 : 700, 0.22, 'square', 0.35), i * 300); },
     // 메뉴: 짧고 높은 단말기 삑 소리. 이동은 한 번, 결정은 두 번 올라가는 소리, 뒤로는 내려가는 소리
     uiMove: () => beep(1760, 0.03, 'square', 0.22),
     uiSelect: () => { beep(1568, 0.05, 'square', 0.3); setTimeout(() => beep(2093, 0.08, 'square', 0.3), 55); },
@@ -436,7 +437,7 @@
 
   // ---------- 상태 ----------
   // run: 한 판 전체. floor: 지금 층. room: 지금 방.
-  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, flashT = 0, fadeT = 0;
+  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, flashT = 0, fadeT = 0, warnT = 0;
   let evoMenu = null; // { cands, sel }
   let choiceMenu = null; // 이벤트 선택지 { ev, sel }
   let hitThisRoom = false;
@@ -633,7 +634,7 @@
   let talk = null, lectureT = 0;
   // 땍꾸는 채팅을 치지 않는다: 땍꾸 대사는 방송에서 말하듯 머리 위 말풍선. 채팅창은 시청자 · 후원 · 매니저만.
   // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, '매니저 ○○'은 파란 상자, 그 밖의 이름은 후원 메시지 상자로 올라온다
-  const CHAT_NICKS = ['롤루랄라', '먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
+  const CHAT_NICKS = ['먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
   let chatLog = [];
   const isMgr = who => typeof who === 'string' && (who === '매니저' || who.startsWith('매니저 '));
   function chatPush(who, text) {
@@ -775,7 +776,8 @@
       const size = e.def.size * (e.sizeMult || 1);
       tag(e.x, e.y - size - (e.h || 0) - 7, enemyName(e), e.isBoss ? '#fde047' : PX.white);
     }
-    if (player && !player.dead) tag(player.x, player.y - AVATAR_SIZE - (player.h || 0) + 2, '땍꾸', '#f87171');
+    const band = player && run.items.some(x => ITEM[x] && ITEM[x].effects.some(ef => ef.type === 'headband'));
+    if (player && !player.dead) tag(player.x, player.y - AVATAR_SIZE - (player.h || 0) + 2 - (band ? 4 : 0), '땍꾸', '#f87171'); // 머리띠 귀 위로
     ctx.restore();
   }
   function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
@@ -1879,7 +1881,7 @@
   function spawnBoss(def) {
     const scale = 1 + floor.index * C.dungeon.boss_hp_per_floor;
     const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
-    e.isBoss = true; voice('boss');
+    e.isBoss = true; voice('boss'); warnT = C.boss_warning.time; SFX.warning();
     e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
     e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
     e.name = def.phases[0].name || def.name;
@@ -2304,7 +2306,7 @@
   function renderEvoMenu() {
     const { cands, sel } = evoMenu;
     const cards = cands.map((c, i) => {
-      const m = MON[c.formId], a = ATTR[m.attribute];
+      const m = MON[c.formId];
       const routes = c.reasons.map(r => {
         const lbl = C.route_labels[r.route];
         if (r.route === 'normal') return `<div class="ok">${lbl} 루트 — 늘 열림</div>`;
@@ -2312,7 +2314,7 @@
       }).join('');
       return `<div class="card ${i === sel ? 'sel' : ''} ${c.available ? '' : 'locked'}">
         <div class="name">${m.name}</div>
-        <div class="sub">${C.stage_labels[m.stage]} · ${attrBadge(m.attribute)} ${elemBadge(m.element)} · ${C.move_skills[m.move_skill].label}</div>
+        <div class="sub">${C.stage_labels[m.stage]} · ${C.move_skills[m.move_skill].label}</div>
         <div class="sub">${C.specials[m.special.name].label}</div>
         <div class="sub">용량 <b>${playerCapacity(m)}${C.capacity.unit}</b> (지금 ${playerCapacity(player.baseForm)}${C.capacity.unit})</div>
         ${routes}
@@ -2696,6 +2698,63 @@
     const expr = p.guarding || p.shoutT > 0 || p.exprT > 0 && p.expr === 'angry' ? 'angry' : p.exprT > 0 ? p.expr : 'normal';
     return avatarRow(PARTNER.avatar, pose, fr, expr);
   }
+  // 머리띠: 먹은 머리띠를 움직이는 땍꾸 머리 위에 그린다. 칸(80×80)마다 머리 꼭대기 · 폭을 그림에서 재서(숨쉬기 · 걷기로 오르내려도 붙어 있게)
+  // 칸 1px = 화면 1px(땍꾸는 40으로 그리고 화면 2배). 귀 모양은 머리띠마다, 색은 아이템 색 + 어두운 테두리 + 안쪽 밝은 색
+  const headCache = {};
+  function headMetric(img, cell, row, frame) {
+    const k = row + ':' + frame;
+    if (headCache[k] !== undefined) return headCache[k];
+    let out = null;
+    try {
+      const cv = document.createElement('canvas'); cv.width = cell; cv.height = cell;
+      const g = cv.getContext('2d'); g.drawImage(img, frame * cell, row * cell, cell, cell, 0, 0, cell, cell);
+      const a = g.getImageData(0, 0, cell, cell).data, op = (x, y) => a[(y * cell + x) * 4 + 3] > 0;
+      let top = -1;
+      for (let y = 0; y < cell && top < 0; y++) { let n = 0; for (let x = 0; x < cell; x++) if (op(x, y)) n++; if (n >= 4) top = y; }
+      if (top >= 0) {
+        const yy = top + 6; let l = -1, r = -1;
+        for (let x = 0; x < cell; x++) if (op(x, yy)) { if (l < 0) l = x; r = x; }
+        out = { top, l, r };
+      }
+    } catch (e) { out = null; }
+    return (headCache[k] = out);
+  }
+  const EARS = { // 귀 한 쪽: 줄마다 [왼쪽 끝, 폭](밑동 가운데 기준, 위로)
+    fox: [[-4, 9], [-4, 8], [-3, 7], [-3, 6], [-2, 5], [-2, 4], [-1, 3], [-1, 2], [0, 1]],
+    cat: [[-4, 8], [-3, 7], [-3, 6], [-2, 5], [-2, 4], [-1, 2]],
+    rabbit: [[-2, 5], [-3, 6], [-3, 6], [-3, 6], [-3, 6], [-3, 6], [-3, 6], [-3, 6], [-3, 6], [-2, 5], [-2, 4], [-1, 2]],
+    bolt: [[-1, 3], [0, 3], [1, 3], [2, 3], [-1, 6], [-2, 3], [-1, 3], [0, 3], [1, 2]]
+  };
+  function drawHeadband(p, sz) {
+    const id = run.items.find(x => ITEM[x] && ITEM[x].effects.some(ef => ef.type === 'headband'));
+    if (!id || !PARTNER.avatar) return;
+    const kind = ITEM[id].effects.find(ef => ef.type === 'headband').gimmick, shape = EARS[kind];
+    const img = sprite(PARTNER.avatar), meta = AVATAR_SHEET[PARTNER.avatar];
+    if (!img || !meta || !shape) return;
+    const sf = Core.spriteFrame(p.look.x, p.look.y), cell = meta.cell, m = headMetric(img, cell, playerRow(p), sf.frame);
+    if (!m) return;
+    const u = sz / cell, x0 = p.x - sz / 2, y0 = p.y - sz - (p.h || 0);
+    const X = cx => sf.flip ? x0 + (cell - cx) * u : x0 + cx * u; // 칸 좌표 → 세계(뒤집으면 좌우 반전)
+    const px = (cx, cy, w, h, c) => { ctx.fillStyle = c; const a = X(cx), b = X(cx + w); ctx.fillRect(Math.min(a, b), y0 + cy * u, Math.abs(b - a), h * u); };
+    const col = ITEM[id].color, dark = '#1c1917', inner = kind === 'rabbit' || kind === 'cat' ? '#f9a8d4' : kind === 'bolt' ? '#fef08a' : '#fde68a';
+    const w = m.r - m.l, cx = Math.round((m.l + m.r) / 2), side = sf.frame === 2, base = m.top + 5;
+    // 띠: 머리 꼭대기에서 3줄 아래, 머리 폭만큼(외곽선 1칸 + 색 2칸)
+    px(m.l + 1, base - 1, w - 1, 1, dark); px(m.l + 1, base, w - 1, 2, col);
+    const ears = kind === 'bolt' ? [cx + Math.round(w * 0.22)] : side ? [cx - Math.round(w * 0.12), cx + Math.round(w * 0.12)] : [cx - Math.round(w * 0.28), cx + Math.round(w * 0.28)];
+    ears.forEach((ex, n) => {
+      const far = side && n === 0; // 옆모습: 뒤쪽 귀는 어둡게 조금 뒤로
+      for (let i = 0; i < shape.length; i++) {
+        const [l, ww] = shape[i], y = base - 1 - i;
+        px(ex + l - 1, y, ww + 2, 1, dark);
+      }
+      px(ex + shape[shape.length - 1][0], base - 1 - shape.length, shape[shape.length - 1][1], 1, dark);
+      for (let i = 0; i < shape.length; i++) {
+        const [l, ww] = shape[i], y = base - 1 - i;
+        px(ex + l, y, ww, 1, far ? '#57534e' : col);
+        if (ww >= 4 && i < shape.length - 2 && kind !== 'bolt') px(ex + l + 1 + (ww >= 6 ? 1 : 0), y, Math.max(1, ww - (ww >= 6 ? 4 : 2)), 1, far ? '#78716c' : inner);
+      }
+    });
+  }
   function setExpr(e, t) { if (player) { player.expr = e; player.exprT = t; } }
   function drawPlayer() {
     const p = player, f = p.form, sz = PARTNER.avatar ? AVATAR_SIZE : f.size;
@@ -2717,6 +2776,7 @@
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
     drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h, row: playerRow(p) });
+    drawHeadband(p, sz);
     if (p.guarding) drawPanelGuard(p, sz);
     if (p.shoutT > 0) { // 외치기 직전: 입 앞에 삐침 세 줄
       const d = p.shoutDir, hx = Math.round(p.x + d.x * 9), hy = Math.round(p.y - 22 + d.y * 4);
@@ -3401,6 +3461,19 @@
     return c;
   }
   function pxAdv(ch) { const i = PXF_AT[ch]; return i == null ? PXF.cw - 1 : PXF.adv[i]; }
+  // 보스 등장: 판이 붉게 깜빡이고(0.3초마다 켜고 끔) 가운데 위아래로 WARNING 띠. 흰 글자 · 검은 테두리, 2배 크기
+  function drawWarning() {
+    if (warnT <= 0 || mode !== 'run') return;
+    const on = Math.floor(warnT / 0.3) % 2 === 0;
+    ctx.save(); ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    if (on) { ctx.fillStyle = 'rgba(220,38,38,0.28)'; ctx.fillRect(VP.x, VP.y, VP.w, VP.h); }
+    const z = 2, txt = 'WARNING  WARNING', tw = pxWidth(txt, true) * z, cy = Math.round(VP.y + VP.h / 2 - 40);
+    for (const yy of [cy - 14, cy + PXF.line * z + 6]) { ctx.fillStyle = on ? '#dc2626' : '#7f1d1d'; ctx.fillRect(VP.x, yy, VP.w, 4); }
+    ctx.fillStyle = 'rgba(17,24,39,0.82)'; ctx.fillRect(VP.x, cy - 10, VP.w, PXF.line * z + 16);
+    const x0 = Math.round(VP.x + (VP.w - tw) / 2);
+    pxText(txt, x0, cy, on ? '#fef2f2' : '#f87171', true, z);
+    ctx.restore();
+  }
   function pxWidth(str, bold) { let w = 0; for (const ch of str) w += pxAdv(ch); return w + (bold && str ? 1 : 0); }
   function pxText(str, x, y, color, bold, scale) {
     const sh = fontSheet(color), z = scale || 1;
@@ -3822,6 +3895,7 @@
       for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t -= dt; if (splashes[i].t <= 0) splashes.splice(i, 1); }
       if (msgT > 0 && msgT < 9000) { msgT -= dt; if (msgT <= 0) msgEl.textContent = ''; }
     }
+    if (warnT > 0) warnT -= dt;
     if (flashT > 0) flashT -= dt; // 대사 연출의 번쩍임도 대화 중에 사라진다
     if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
 
@@ -3853,6 +3927,7 @@
     drawSayBubble();
     drawTalkHint();
     drawCursor();
+    drawWarning();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();

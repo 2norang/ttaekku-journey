@@ -668,7 +668,7 @@
   }
   function applyRoulette(i) {
     const r = C.donations.roulette[i];
-    if (r.stat) run.buffs.push({ id: 'roulette', stat: r.stat, mult: r.mult, t: r.time, max: r.time });
+    if (r.stat) run.buffs.push({ id: 'roulette', name: `룰렛 ${r.label}`, stat: r.stat, mult: r.mult, t: r.time, max: r.time });
     if (r.heal) player.hp = Math.min(maxHp(), player.hp + r.heal);
     chatEvent(`룰렛 결과: ${r.label}${r.time ? ` (${r.time}초)` : ''}`, r.good ? 'clear' : 'warn');
     floatText(player.x, player.y - 46, r.label, r.good ? '#fde68a' : '#fca5a5');
@@ -3216,7 +3216,7 @@
     const mod = run.items.find(id => ITEM[id].type === 'module');
     if (mod) parts.push(ITEM[mod].name);
     if (run.cartT > 0) parts.push(`${MON[run.cartForm].name} ${run.cartT.toFixed(0)}초`);
-    for (const b of run.buffs) parts.push(`${ITEM[b.id].name} ${Math.ceil(b.t)}초`);
+    for (const b of run.buffs) parts.push(`${b.name || (ITEM[b.id] && ITEM[b.id].name) || '버프'} ${Math.ceil(b.t)}초`); // 룰렛 버프는 아이템이 아니다
     if (run.fusion) parts.push(`융합 ${MON[run.fusion].name}`);
     if (syncReady()) parts.push('합체 가능');
     return parts.length ? ' · ' + parts.join(' · ') : '';

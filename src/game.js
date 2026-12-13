@@ -632,9 +632,10 @@
   // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
   let talk = null, lectureT = 0;
   // 땍꾸는 채팅을 치지 않는다: 땍꾸 대사는 방송에서 말하듯 머리 위 말풍선. 채팅창은 시청자 · 후원 · 매니저만.
-  // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, 그 밖의 이름(보스 = 시청자)은 후원 메시지 상자로 올라온다
-  const CHAT_NICKS = ['먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
+  // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, '매니저 ○○'은 파란 상자, 그 밖의 이름은 후원 메시지 상자로 올라온다
+  const CHAT_NICKS = ['롤루랄라', '먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
   let chatLog = [];
+  const isMgr = who => typeof who === 'string' && (who === '매니저' || who.startsWith('매니저 '));
   function chatPush(who, text) {
     const now = performance.now() / 1000;
     if (who === '채팅') {
@@ -642,7 +643,7 @@
         let hsh = 0; for (const ch of t) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
         chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12 });
       });
-    } else chatLog.push({ who, text, t0: now, dono: who !== '매니저' });
+    } else chatLog.push({ who, text, t0: now, dono: !isMgr(who) });
     if (chatLog.length > 40) chatLog = chatLog.slice(-40);
   }
   // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
@@ -661,7 +662,7 @@
     if (last && last.sys && last.text === text && now - last.t0 < 1) return; // 같은 줄 반복은 한 번만
     chatLog.push({ sys: true, kind, text, t0: now });
     const pool = CHAT_REACT[kind], chance = { dono: 0.7, hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1, save: 0.5 }[kind] || 0;
-    if (kind === 'clear' && Math.random() < 0.35) { const L = C.donations.manager; chatLog.push({ who: '매니저', text: L[Math.floor(Math.random() * L.length)], t0: now + 0.6 }); }
+    if (kind === 'clear' && Math.random() < 0.35) { const L = C.donations.manager, N = C.donations.manager_names; chatLog.push({ who: '매니저 ' + N[Math.floor(Math.random() * N.length)], text: L[Math.floor(Math.random() * L.length)], t0: now + 0.6 }); }
     if (pool && Math.random() < chance) {
       chatLog.push({ who: CHAT_NICKS[Math.floor(Math.random() * CHAT_NICKS.length)], viewer: true, text: pool[Math.floor(Math.random() * pool.length)], t0: now + 0.35 });
     }
@@ -911,7 +912,7 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
-      const name = m.sys ? '' : m.who === '매니저' ? `<span class="blue"><b>매니저</b></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const name = m.sys ? '' : isMgr(m.who) ? `<span class="blue"><b>${m.who}</b></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
       const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
       const mh = lay.y + 3;
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
@@ -923,7 +924,7 @@
         ctx.fillStyle = '#ca8a04'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
         ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
       }
-      if (m.who === '매니저') { // 매니저: 파란 1px 테두리 상자
+      if (isMgr(m.who)) { // 매니저: 파란 1px 테두리 상자
         ctx.fillStyle = '#eff6ff'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
         ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
         ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);

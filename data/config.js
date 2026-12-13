@@ -69,6 +69,7 @@ GAME_DATA.config = {
       { "label": "이동 느려짐", "stat": "speed", "mult": 0.6, "time": 6, "good": false },
       { "label": "꽝", "good": false }
     ],
+    "manager_names": ["비옹", "주황문어"],
     "manager": ["도배 채팅 정리했습니다", "영상 후원은 잠깐 막아 둘게요", "땍꾸님 원고 집중 부탁드립니다", "룰렛은 마감 끝나고 돌려요!", "후원 감사합니다. 원고는 계속됩니다"]
   },
   "tools": [

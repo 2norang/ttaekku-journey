@@ -500,6 +500,10 @@ def dim_far_arm(body, d, pal, dk):
     return out
 
 
+KNEE_T = 0.55    # 무릎 자리(엉덩이~발목 사이 비율)
+HEEL = 3        # 옆모습 든 발 뒤꿈치 들기
+KNEE_SIDE = 6   # 옆모습에서 든 다리 무릎이 앞으로 나가는 칸
+KNEE_DIAG = 2   # 반측면
 CROTCH = 0.5  # 가랑이(바지로 이어진 부분)가 엉덩이~발 길이에서 차지하는 비율
 
 
@@ -573,7 +577,7 @@ def compose(base, d, pose, ph, pal, dk):
             if 0 <= ny < S and 0 <= x < S and ny >= hip - 2:
                 out[ny, x] = dk[v] if dim else v
 
-    def step_leg(src, L, sh, dim, inward=0):
+    def step_leg(src, L, sh, dim, inward=0, knee=0, heel=0):
         # 걷기 다리: 돌리지 않고 줄마다 정수 칸만큼 비스듬히 민다(엉덩이 0 → 발목 sh). 신발은 모양 그대로 sh만큼.
         # 발을 들 때는 허벅지~정강이 줄을 L줄만큼 촘촘히 줄여 엉덩이는 붙어 있고 발만 올라간다
         pts = {(y, x): src[y, x] for y in range(hip, S) for x in range(S) if src[y, x] >= 0}
@@ -582,12 +586,20 @@ def compose(base, d, pose, ph, pal, dk):
         ground = max(y for y, x in pts)
         shoe = ground - 5
         Lg = max(1, shoe - hip)
+        sx = [x for (y, x) in pts if y >= shoe] or [0]
+        s0, s1 = min(sx), max(sx)
         for (y, x), v in sorted(pts.items()):
             if y >= shoe:
-                ny, dx = y - L, sh
+                # 든 발(뒤로 차는 발)은 뒤꿈치를 heel칸 들어 발끝이 아래로(발이 평평하게 뜬 채 겹쳐 보이지 않게)
+                back = (s1 - x) / max(1, s1 - s0) if sgn > 0 else (x - s0) / max(1, s1 - s0)
+                ny, dx = y - L - int(round(heel * back)), sh
             else:
                 t = (y - hip) / Lg
-                ny, dx = hip + int(round((y - hip) * (Lg - L) / Lg)), int(round(sh * t))
+                # 무릎: 든 다리는 허벅지가 앞으로 나가고(엉덩이 0 → 무릎 knee) 정강이가 발 쪽으로 돌아온다(무릎 knee → 발목 0).
+                # 무릎이 늘 몸이 향한 쪽으로 접혀 뒤로 꺾여 보이지 않는다
+                kt = KNEE_T
+                bump = knee * (t / kt if t < kt else (1 - t) / (1 - kt))
+                ny, dx = hip + int(round((y - hip) * (Lg - L) / Lg)), int(round(sh * t + bump))
             dx = dx * sgn + (inward if y >= hip + Lg // 2 else 0)
             if 0 <= ny < S and 0 <= x + dx < S:
                 out[ny, x + dx] = dk[v] if dim else v
@@ -596,7 +608,7 @@ def compose(base, d, pose, ph, pal, dk):
         # 4칸: 0 닿기(왼발 앞) · 1 지나가기(오른발 듦) · 2 닿기(오른발 앞) · 3 지나가기(왼발 듦)
         nl = [0, 0, 0, 4][ph]; fl = [0, 4, 0, 0][ph]
         if d == 2:  # 옆: 닿기는 앞뒤로 벌리고, 지나가기는 드는 발을 뒤로 조금 · 높이(신발이 겹쳐 두 겹으로 보이지 않게)
-            nsh = [7, 1, -7, -3][ph]; fsh = [-7, -3, 7, 1][ph]
+            nsh = [7, 2, -7, -9][ph]; fsh = [-7, -9, 7, 2][ph]
             nl = [0, 0, 0, 5][ph]; fl = [0, 5, 0, 0][ph]
         elif d in (1, 3):  # 반측면: 다리가 X자로 꼬이지 않게 늘 화면 왼쪽 다리는 왼쪽, 오른쪽 다리는 오른쪽으로 벌린다
             w = [3, 0, 4, 0][ph]
@@ -607,8 +619,10 @@ def compose(base, d, pose, ph, pal, dk):
             step_leg(far, fl, 0, False, -1 if fl else 0)
             step_leg(near, nl, 0, False, 1 if nl else 0)
         else:
-            step_leg(far, fl, fsh, True)
-            step_leg(near, nl, nsh, False)
+            kn = KNEE_SIDE if d == 2 else KNEE_DIAG
+            hl = HEEL if d == 2 else 0
+            step_leg(far, fl, fsh, True, knee=kn if fl else 0, heel=hl if fl else 0)
+            step_leg(near, nl, nsh, False, knee=kn if nl else 0, heel=hl if nl else 0)
         if bob < 0:
             for k in range(1, -bob + 1):
                 row = out[hip].copy()

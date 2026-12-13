@@ -321,7 +321,7 @@ GAME_DATA.config = {
     "item_2":      ["Digit2", "Numpad2"],
     "item_3":      ["Digit3", "Numpad3"],
     "map":         ["Tab"],
-    "pause":       ["Escape", "KeyP"],
+    "pause":       ["KeyP"],
     "restart":     ["KeyR"],
     "mute":        ["KeyM"],
     "debug_bond":  ["KeyB"],

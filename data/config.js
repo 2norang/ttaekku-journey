@@ -56,6 +56,11 @@ GAME_DATA.config = {
   "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 170, "life": 0.5, "radius": 11, "damage_mult": 1.3, "pierce": 3, "knockback": 170 },
   "deadline_lines": { "damage_mult": 3.5, "knockback": 140, "fx_time": 0.8 },
   "item_slots": 3,
+  "tools": [
+    { "id": "pen", "label": "펜", "desc": "기본 펜촉 연사", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 },
+    { "id": "eraser", "label": "지우개", "desc": "가까이 넓게 지우기", "rate": 0.85, "dmg": 0.7, "speed": 0.85, "range": 0.45, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 1.8 },
+    { "id": "brush", "label": "붓", "desc": "느리지만 굵은 먹 한 획", "rate": 0.42, "dmg": 2.6, "speed": 0.8, "range": 1.1, "radius": 1.3, "count": 0, "spread": 0, "pierce": 2, "kb": 1.4 }
+  ],
 
   "enemy": {
     "hit_radius_ratio": 0.3,

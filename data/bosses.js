@@ -508,9 +508,9 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "blank_terror", "name": "가량", "world": 0, "role": "mid",
+    "id": "blank_terror", "name": "비디피아", "world": 0, "role": "mid",
     "hp": 36, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 20,
-    "code_family": "noise", "sprite": "assets/sprites/boss_gayang.png", "color": "#f1f5f9",
+    "code_family": "noise", "sprite": "assets/sprites/boss_bdpia.png", "color": "#f1f5f9",
     "phases": [
       {
         "hp_from": 1.0, "attribute": "guard", "element": "light",
@@ -521,7 +521,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "name": "가량 · 텅 빈 콘티 칸", "attribute": "mixed", "element": "light", "size_mult": 1.15,
+        "hp_from": 0.5, "name": "비디피아 · 텅 빈 콘티 칸", "attribute": "mixed", "element": "light", "size_mult": 1.15,
         "patterns": [
           {"type": "ring", "count": 10, "speed": 80, "repeat": 2, "gap": 0.3, "wait": 1.2},
           {"type": "charge", "telegraph": 0.5, "speed": 160, "time": 0.5, "wait": 0.9},
@@ -603,12 +603,12 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "deadline_demon", "name": "노랑", "world": 0, "role": "world",
+    "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "world",
     "hp": 110, "size": 48, "speed": 24, "contact_damage": 1, "capacity": 80,
-    "code_family": "noise", "sprite": "assets/sprites/boss_norang.png", "color": "#dc2626",
+    "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",
     "phases": [
       {
-        "hp_from": 1.0, "name": "노랑 · D-1", "attribute": "mixed", "element": "fire",
+        "hp_from": 1.0, "name": "이노랑 · D-1", "attribute": "mixed", "element": "fire",
         "patterns": [
           {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
           {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 1.0},
@@ -616,7 +616,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.66, "name": "노랑 · 마감 3시간 전", "attribute": "corrupt", "element": "thunder",
+        "hp_from": 0.66, "name": "이노랑 · 마감 3시간 전", "attribute": "corrupt", "element": "thunder",
         "patterns": [
           {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 22, "damage": 1, "wait": 1.1},
           {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 0.9},
@@ -624,7 +624,7 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.33, "name": "노랑 · 업로드 10분 전", "attribute": "corrupt", "element": "dark", "size_mult": 1.25,
+        "hp_from": 0.33, "name": "이노랑 · 업로드 10분 전", "attribute": "corrupt", "element": "dark", "size_mult": 1.25,
         "patterns": [
           {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.0},
           {"type": "ring", "count": 18, "speed": 100, "repeat": 2, "gap": 0.3, "wait": 1.0},

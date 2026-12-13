@@ -3639,7 +3639,6 @@
     pollActions();
     if (pressed('mute')) { muted = !muted; showMsg(muted ? '소리 끔' : '소리 켬', 0.8); }
     if (mode !== 'run') { frameScreens(dt); requestAnimationFrame(frame); return; }
-    if (pressed('restart') && !player.dead) { endRun('abandon'); requestAnimationFrame(frame); return; }
     if (pressed('debug_hitbox')) showHitbox = !showHitbox;
     if (pressed('debug_bond') && player.tempT <= 0) player.bond = C.bond.max;
     if (pressed('debug_codes')) { run.debugCodes = true; showMsg('(테스트) 이번 런만 소스 코드 해금', 1); }
@@ -3647,7 +3646,7 @@
     if (pressed('pause') && !player.dead && !evoMenu && !choiceMenu && !talk) {
       paused = !paused;
       if (paused) SFX.uiSelect(); else SFX.uiBack();
-      showMsg(paused ? `일시정지<br><span style="font-size:0.6em">시드 ${run.seed}</span>` : '', paused ? 9999 : 0);
+      msgEl.innerHTML = paused ? `일시정지<br><span style="font-size:0.6em">P를 다시 누르면 계속</span>` : ''; msgT = paused ? 9999 : 0; // 채팅에는 올리지 않는다
     }
 
     const mapOpen = held('map') && !evoMenu && !choiceMenu;

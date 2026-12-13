@@ -375,6 +375,11 @@
       if (typeof last.partner === 'string') s.last.partner = last.partner;
       if (typeof last.world === 'number') s.last.world = last.world;
       if (typeof last.difficulty === 'string') s.last.difficulty = last.difficulty;
+      // 중간 저장(Ctrl+S): 그 층 처음부터 다시 시작할 수 있게 남겨 둔 런 상태
+      const cp = raw.checkpoint;
+      if (cp && typeof cp === 'object' && typeof cp.floorIndex === 'number' && typeof cp.world === 'number' && typeof cp.form === 'string') {
+        s.checkpoint = JSON.parse(JSON.stringify(cp));
+      }
       return s;
     },
     // 런 결과: { floorsCleared, bossesKilled, clear, codes, kills:{적id:n}, forms:[id], fragmentsBonus }

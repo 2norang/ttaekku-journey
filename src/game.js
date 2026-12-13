@@ -149,6 +149,38 @@
       o.start(t); o.stop(t + dur);
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
+  // 땍꾸 목소리(assets/voice, TTS 녹음을 다듬은 것): 상황 이름 → 파일 여러 개 중 하나.
+  // 한 번에 한 목소리만(우선순위가 높으면 끊고 튼다), 상황마다 쉬는 간격이 있다. M(소리 끔)이면 안 난다
+  const VOICE = C.voice || { clips: {}, volume: 0 };
+  const voiceBuf = {};
+  let voiceNow = null, voiceEnd = 0;
+  const voiceLast = {};
+  function loadVoices() {
+    if (!audio) return;
+    for (const list of Object.values(VOICE.clips)) for (const f of list.files) {
+      if (voiceBuf[f] !== undefined) continue;
+      voiceBuf[f] = null;
+      fetch('assets/voice/' + f + '.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(buf => { voiceBuf[f] = buf; }).catch(() => {});
+    }
+  }
+  function voice(name) {
+    const v = VOICE.clips[name];
+    if (muted || !v) return;
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      loadVoices();
+      const t = audio.currentTime, pri = v.priority || 0;
+      if (voiceLast[name] != null && t - voiceLast[name] < (v.cooldown || 0)) return;
+      if (v.chance != null && Math.random() > v.chance) return;
+      if (voiceNow && t < voiceEnd) { if (pri <= voiceNow.pri) return; try { voiceNow.src.stop(); } catch (e) { /* 이미 끝남 */ } }
+      const f = v.files[Math.floor(Math.random() * v.files.length)], buf = voiceBuf[f];
+      if (!buf) return; // 아직 못 읽었으면 이번엔 건너뛴다
+      const src = audio.createBufferSource(), g = audio.createGain();
+      src.buffer = buf; g.gain.value = VOICE.volume;
+      src.connect(g).connect(audio.destination); src.start(t);
+      voiceNow = { src, pri }; voiceEnd = t + buf.duration; voiceLast[name] = t;
+    } catch (e) { /* 목소리는 없어도 된다 */ }
+  }
   // 숨소리: 걸러 낸 잡음. 들이쉴 때는 점점 커지는 높은 "습", 내쉴 때는 확 퍼졌다 잦아드는 낮은 "후"
   function breath(dur, f0, f1, vol, inhale) {
     if (muted) return;
@@ -213,6 +245,8 @@
     mouse.on = mouse.sx >= VP.x && mouse.sx < VP.x + VP.w && mouse.sy >= VP.y && mouse.sy < VP.y + VP.h;
   }
   addEventListener('mousemove', mouseAt);
+  const wakeAudio = () => { try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); loadVoices(); } catch (e) { /* 소리는 없어도 된다 */ } };
+  addEventListener('keydown', wakeAudio, { once: true }); addEventListener('mousedown', wakeAudio, { once: true });
   addEventListener('mousedown', e => { mouseAt(e); if (mode !== 'run' || !mouse.on) return; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
   addEventListener('contextmenu', e => { if (mode === 'run') e.preventDefault(); });
@@ -1046,6 +1080,7 @@
 
   function onRoomCleared() {
     roomState.cleared = true; setExpr('smile', 1.4);
+    voice(room.type === 'boss' ? 'floor_clear' : 'room_clear');
     chatEvent(hitThisRoom ? '방 정리 완료' : '방 정리 완료 · 무피격!', 'clear');
     SFX.door();
     if (!hitThisRoom && player.tempT <= 0 && room.type === 'normal') {
@@ -1630,6 +1665,7 @@
     player.invuln = C.player.invuln_time + run.mods.invuln_add + (calm ? calm.add : 0);
     hitThisRoom = true;
     SFX.hurt();
+    if (player.hp > 0) voice('hurt');
     const faith = virtue('revive_once');
     if (player.hp <= 0 && faith && !run.revived) {
       run.revived = true;
@@ -1643,7 +1679,7 @@
     if (player.hp <= 0) {
       player.dead = true;
       deathT = 1.6;
-      chatEvent('땍꾸가 쓰러졌습니다', 'dead');
+      chatEvent('땍꾸가 쓰러졌습니다', 'dead'); voice('dead');
       showMsg('쓰러졌습니다<br><span style="font-size:0.6em">작업실로 돌아갑니다</span>', 9999);
     }
   }
@@ -1669,7 +1705,9 @@
     const G = C.guard;
     if (p.guardHp == null) { p.guardHp = G.max; p.guardBreak = 0; p.guardRest = 0; }
     p.guardBreak = Math.max(0, p.guardBreak - dt);
+    const wasGuard = p.guarding;
     p.guarding = held('guard') && p.guardBreak <= 0 && !(p.dashT > 0) && !(p.flyT > 0);
+    if (p.guarding && !wasGuard) voice('guard');
     if (p.guarding) { speed *= G.speed_mult; p.guardRest = G.regen_delay; }
     else if ((p.guardRest -= dt) <= 0) p.guardHp = Math.min(G.max, p.guardHp + G.regen * dt);
     if (p.guardFlash > 0) p.guardFlash -= dt;
@@ -1765,7 +1803,7 @@
 
     if (run.cartT > 0) { run.cartT -= dt; if (run.cartT <= 0) { run.cartForm = null; showMsg('카트리지가 다 닳았습니다', 1); } }
     for (let k = 0; k < C.tools.length; k++) if (pressed('item_' + (k + 1)) && p.tool !== k) { // 숫자로 도구 바꾸기
-      p.tool = k; p.toolSwapped = true; SFX.item();
+      p.tool = k; p.toolSwapped = true; SFX.item(); voice('tool_' + C.tools[k].id);
       floatText(p.x, p.y - 46, C.tools[k].label, '#fde68a');
     }
     for (let i = run.buffs.length - 1; i >= 0; i--) if ((run.buffs[i].t -= dt) <= 0) run.buffs.splice(i, 1);
@@ -1852,7 +1890,7 @@
   function spawnBoss(def) {
     const scale = 1 + floor.index * C.dungeon.boss_hp_per_floor;
     const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
-    e.isBoss = true;
+    e.isBoss = true; voice('boss');
     e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
     e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
     e.name = def.phases[0].name || def.name;
@@ -3844,6 +3882,6 @@
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state }; }
   };
 })();

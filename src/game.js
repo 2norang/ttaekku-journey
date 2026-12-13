@@ -643,6 +643,12 @@
       chatEvent(`${who}님 룰렛 후원 ${amt}원! 돌립니다`, 'dono');
     }
   }
+  // 대사 · 진화 · 선택 메뉴가 열리면 후원 창은 바로 끝낸다(돌던 룰렛은 결과만 적용). 창이 남아 게임이 멈춘 것처럼 보이지 않게
+  function closeDono() {
+    if (dono.wheel && !dono.wheel.done) applyRoulette(dono.wheel.pick);
+    dono.video = null; dono.wheel = null;
+    dono.next = Math.max(dono.next, C.donations.first_delay);
+  }
   function applyRoulette(i) {
     const r = C.donations.roulette[i];
     if (r.stat) run.buffs.push({ id: 'roulette', stat: r.stat, mult: r.mult, t: r.time, max: r.time });
@@ -810,6 +816,15 @@
       if (ww > 0) { ctx.fillStyle = PX.white; ctx.fillRect(tx + i, y + h + pop + i, ww, 1); }
     }
     for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + x + 6, o.r[1] + y + 4 + pop, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + x + 6, y: o.y + y + 4 + pop }));
+  }
+  // 대사 중 게임 화면 오른쪽 아래: 넘기기 안내(깜빡이는 ▶). 채팅 쪽만 보면 놓치기 쉬워서
+  function drawTalkHint() {
+    if (!talk) return;
+    const s = `Enter ▶ 다음 (${talk.i + 1}/${talk.lines.length})   Esc 건너뛰기`;
+    const w = pxWidth(s, true) + 16, x = VP.x + VP.w - w - 8, y = VP.y + VP.h - 24; // 오른쪽 아래(왼쪽 아래는 방송 제목 띠)
+    ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1, w + 2, 17);
+    ctx.fillStyle = Math.floor(performance.now() / 500) % 2 ? PX.selLine : '#991b1b'; ctx.fillRect(x, y, w, 15);
+    pxText(s, x + 8, y + 1, PX.white, true);
   }
   let chatRect = null;
   function drawChat(x, y, w, h) {
@@ -3636,6 +3651,7 @@
     }
 
     const mapOpen = held('map') && !evoMenu && !choiceMenu;
+    if ((talk || evoMenu || choiceMenu) && (dono.video || dono.wheel)) closeDono();
     if (talk) {
       updateTalk();
     } else if (evoMenu) {
@@ -3692,6 +3708,7 @@
     }
     drawTalkFx();
     drawSayBubble();
+    drawTalkHint();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();

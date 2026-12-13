@@ -343,6 +343,7 @@
         b.life = o.life; b.r = o.r; b.dmg = o.dmg; b.attr = o.attr; b.el = o.el;
         b.friendly = o.friendly; b.pierce = o.pierce || 0; b.big = !!o.big;
         b.homing = o.homing || 0; b.kb = o.kb || 1; b.stay = !!o.stay;
+        b.src = o.friendly ? null : (o.src || enemyName(curEnemy));
         b.bounces = (o.bounces || 0) + mirrorBounces();
         b.hits.length = 0;
         return b;
@@ -377,7 +378,7 @@
     if (floaters.length > 40) floaters.shift();
   }
   let msgT = 0;
-  function showMsg(text, dur) { msgEl.innerHTML = text; msgT = dur; }
+  function showMsg(text, dur) { msgEl.innerHTML = text; msgT = dur; chatEvent(String(text).replace(/<br>/g, ' ').replace(/<[^>]+>/g, '')); }
 
   // ---------- 상태 ----------
   // run: 한 판 전체. floor: 지금 층. room: 지금 방.
@@ -547,7 +548,26 @@
         chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12 });
       });
     } else chatLog.push({ who, text, t0: now });
-    if (chatLog.length > 30) chatLog = chatLog.slice(-30);
+    if (chatLog.length > 40) chatLog = chatLog.slice(-40);
+  }
+  // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
+  const CHAT_REACT = {
+    hit: ['ㅋㅋㅋ 맞음', '아 아프겠다', '피해요 피해!!', '체력 조심요', 'ㄷㄷ'],
+    kill: ['나이스', 'ㄱㄱ', '깔끔', '지우개 장인', '오 시원하다'],
+    boss: ['보스다!!', 'ㄷㄷㄷ 크다', '마감 보스 ㅋㅋ', '이거 깰 수 있나요?'],
+    clear: ['클리어 ㄱㅅ', '다음 방 가즈아', '무피격 가능?'],
+    dead: ['아…', 'ㅠㅠ 다시 가요', '마감 실패?', '괜찮아요 다시!']
+  };
+  function chatEvent(text, kind) {
+    if (!text || mode !== 'run') return;
+    const now = performance.now() / 1000, last = chatLog[chatLog.length - 1];
+    if (last && last.sys && last.text === text && now - last.t0 < 1) return; // 같은 줄 반복은 한 번만
+    chatLog.push({ sys: true, kind, text, t0: now });
+    const pool = CHAT_REACT[kind], chance = { hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1 }[kind] || 0;
+    if (pool && Math.random() < chance) {
+      chatLog.push({ who: CHAT_NICKS[Math.floor(Math.random() * CHAT_NICKS.length)], viewer: true, text: pool[Math.floor(Math.random() * pool.length)], t0: now + 0.35 });
+    }
+    if (chatLog.length > 40) chatLog = chatLog.slice(-40);
   }
   function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
   function renderTalk() {
@@ -620,7 +640,9 @@
     }
     ctx.restore();
   }
+  let chatRect = null;
   function drawChat(x, y, w, h) {
+    chatRect = [x, y, w, h];
     // 흰 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
     ctx.fillStyle = PX.selLine; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = PX.white; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
@@ -651,8 +673,8 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
-      const name = m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(`${name} ${m.text}`), ix, 0, iw);
+      const name = m.sys ? '' : m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
       const mh = lay.y + 3;
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
@@ -808,6 +830,7 @@
 
   function onRoomCleared() {
     roomState.cleared = true; setExpr('smile', 1.4);
+    chatEvent(hitThisRoom ? '방 정리 완료' : '방 정리 완료 · 무피격!', 'clear');
     SFX.door();
     if (!hitThisRoom && player.tempT <= 0 && room.type === 'normal') {
       player.bond = Math.min(C.bond.max, player.bond + C.bond.room_clear_no_hit * run.mods.bond);
@@ -1306,9 +1329,10 @@
     if (p.guardHp < 1) { p.guardBreak = C.guard.break_time; p.guardHp = 0; showMsg('방어가 풀렸어요!', 0.9); }
     return true;
   }
-  function hurtPlayer(dmg) {
+  function hurtPlayer(dmg, by) {
     if (player.invuln > 0 || player.dead || player.dashT > 0 || evoMenu || choiceMenu) return;
     player.hp = Math.max(0, player.hp - dmg); setExpr('angry', 0.7);
+    chatEvent(`${by ? by + '의 공격!' : '공격받음!'} 체력 -${+dmg.toFixed(1)}`, 'hit');
     const calm = virtue('calm_invuln');
     player.invuln = C.player.invuln_time + run.mods.invuln_add + (calm ? calm.add : 0);
     hitThisRoom = true;
@@ -1326,6 +1350,7 @@
     if (player.hp <= 0) {
       player.dead = true;
       deathT = 1.6;
+      chatEvent('땍꾸가 쓰러졌습니다', 'dead');
       showMsg('쓰러졌습니다<br><span style="font-size:0.6em">작업실로 돌아갑니다</span>', 9999);
     }
   }
@@ -1534,6 +1559,7 @@
     e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
     e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
     e.name = def.phases[0].name || def.name;
+    chatEvent(`보스 ${e.name} 등장!`, 'boss');
     e.patternIdx = 0; e.waitT = 1.2; e.act = null;
     e.spawnT = 0.8;
     enemies.push(e);
@@ -1705,7 +1731,7 @@
         A.t -= dt;
         if (A.t <= 0) {
           const safe = A.safe.some(s => Math.hypot(player.x - s.x, player.y - s.y) < pat.safe_radius);
-          if (!safe && player.flyT <= 0) hurtPlayer(pat.damage);
+          if (!safe && player.flyT <= 0) hurtPlayer(pat.damage, enemyName(e));
           flashT = 0.12; SFX.bossPhase();
           e.act = null; e.waitT = pat.wait;
         }
@@ -1770,7 +1796,7 @@
       } else if (pat.type === 'slam') {
         A.t -= dt;
         if (A.t <= 0) {
-          if (Math.hypot(player.x - A.x, player.y - A.y) < pat.radius + C.player.hit_radius && player.flyT <= 0) hurtPlayer(pat.damage);
+          if (Math.hypot(player.x - A.x, player.y - A.y) < pat.radius + C.player.hit_radius && player.flyT <= 0) hurtPlayer(pat.damage, enemyName(e));
           splashes.push({ x: A.x, y: A.y, r: pat.radius * 0.6, t: 0.18, color: '#ef4444' });
           SFX.hurt();
           e.x = A.x; e.y = A.y;
@@ -1782,9 +1808,12 @@
 
   function enemyRadius(e) { return e.def.size * (e.sizeMult || 1) * C.enemy.hit_radius_ratio; }
 
+  let curEnemy = null; // 지금 움직이는 적(쏜 탄 · 몸통 박치기에 이름을 붙인다)
+  function enemyName(e) { return e ? (e.name || e.def.name) : null; }
   function updateEnemies(dt) {
     for (const e of enemies) {
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
+      curEnemy = e;
       AI[e.def.behavior](e, dt);
       e.x += e.kx * dt; e.y += e.ky * dt;
       e.kx *= Math.pow(0.001, dt); e.ky *= Math.pow(0.001, dt);
@@ -1795,7 +1824,7 @@
       // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
       const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
       if (!player.dead && !overGround && !e.hidden && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
-        if (!(player.invuln > 0) && guardBlock(e)) player.invuln = 0.3; else hurtPlayer(e.def.contact_damage);
+        if (!(player.invuln > 0) && guardBlock(e)) player.invuln = 0.3; else hurtPlayer(e.def.contact_damage, enemyName(e));
       }
     }
     for (let i = 0; i < enemies.length; i++) {
@@ -1851,6 +1880,7 @@
 
   function killEnemy(e) {
     e.dead = true;
+    chatEvent(`${enemyName(e)} ${e.isBoss ? '격파!' : '처치'}`, e.isBoss ? 'boss' : 'kill');
     SFX.kill();
     const P = e.def.params;
     if (e.def.behavior === 'splitter' && P && P.child) { // 분열: 작은 젤리로 나뉜다
@@ -1916,7 +1946,7 @@
         const gr = player.guarding && player.guardHp >= 1 ? C.guard.block_radius : 0;
         if (Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r + gr) {
           b.active = false;
-          if (!guardBlock()) hurtPlayer(b.dmg);
+          if (!guardBlock()) hurtPlayer(b.dmg, b.src);
         }
       }
     }
@@ -2570,7 +2600,7 @@
         if (h.rise) { const pool = (WORLD.floors[Math.max(0, floor.index - 1)] || floor.theme).enemies; const k = spawnEnemy(pool[Math.floor(Math.random() * pool.length)], { x: h.x, y: h.y }); k.spawnT = 0.4; }
         SFX.hurt();
       } else if (!h.warn && h.t <= 0) holes.splice(i, 1);
-      else if (!h.warn && player.flyT <= 0 && player.dashT <= 0 && Math.hypot(player.x - h.x, (player.y - h.y) * 1.6) < h.cfg.hole_radius) hurtPlayer(h.cfg.damage);
+      else if (!h.warn && player.flyT <= 0 && player.dashT <= 0 && Math.hypot(player.x - h.x, (player.y - h.y) * 1.6) < h.cfg.hole_radius) hurtPlayer(h.cfg.damage, '구멍');
     }
     if ((gimmick() !== 'collapse' && gimmick() !== 'ink') || room.type !== 'normal' || roomState.cleared || !enemies.length) return;
     const HC = holeCfg();
@@ -3448,13 +3478,22 @@
     drawSkillFx();
     drawStorm();
     ctx.restore();
-    drawTalkFx();
     drawHud();
+    if (talk) { // 대화 중: 화면을 어둡게 하고 채팅만 밝게 · 굵은 빨간 테로 강조
+      ctx.fillStyle = 'rgba(12,10,9,0.62)'; ctx.fillRect(0, 0, W, H);
+      if (chatRect) {
+        const [x, y, w, h] = chatRect;
+        ctx.fillStyle = PX.selLine; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
+        drawChat(x, y, w, h);
+      }
+    }
+    drawTalkFx();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();
     updatePanel(mapOpen);
     updateInfo();
+    infoEl.style.opacity = talk ? '0.3' : ''; // HTML 글자도 같이 어둡게
     requestAnimationFrame(frame);
   }
 

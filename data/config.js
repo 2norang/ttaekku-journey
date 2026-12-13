@@ -74,9 +74,9 @@ GAME_DATA.config = {
   "tools": [
     { "id": "pen", "label": "펜", "desc": "기본 펜촉 연사", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 },
     { "id": "eraser", "label": "지우개", "desc": "가까이 넓게 지우기", "rate": 0.85, "dmg": 0.7, "speed": 0.85, "range": 0.45, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 1.8 },
-    { "id": "lasso", "label": "올가미", "desc": "마우스로 시청자를 빙 둘러 그리면 한 번에 선택 · 삭제(방향키로는 펜처럼 쏜다)", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
+    { "id": "brush", "label": "붓", "desc": "마우스로 끌어서 먹선을 긋는다. 선에 닿은 적은 피해(방향키로는 펜처럼 쏜다)", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
-  "lasso": { "cooldown": 3, "max_len": 760, "min_area": 500, "dmg_mult": 7, "boss_mult": 2.5, "fx_time": 0.35, "slow": 0.4 },
+  "brush": { "cooldown": 1.2, "max_len": 420, "life": 1.2, "width": 4, "dmg_mult": 1.4, "tick": 0.35 },
 
   "enemy": {
     "hit_radius_ratio": 0.3,
@@ -340,11 +340,12 @@ GAME_DATA.config = {
   "voice": {
     "volume": 0.8,
     "clips": {
-      "hurt":        { "files": ["hurt_a"], "cooldown": 2.5, "priority": 1 },
+      "hurt":        { "files": ["hurt_a"], "priority": 6 },
       "dead":        { "files": ["dead_quit"], "priority": 9 },
       "room_clear":  { "files": ["clear_hard", "clear_tired"], "cooldown": 6, "chance": 0.6, "priority": 2 },
       "floor_clear": { "files": ["floor_clear"], "priority": 8 },
       "boss":        { "files": ["boss_angry"], "priority": 7 },
+      "shout":       { "files": ["boss_angry"], "priority": 5 },
       "guard":       { "files": ["guard_mask"], "cooldown": 8, "priority": 1 },
       "tool_pen":    { "files": ["tool_pen"], "cooldown": 1, "priority": 3 },
       "tool_eraser": { "files": ["tool_eraser"], "cooldown": 1, "priority": 3 }

@@ -120,6 +120,13 @@ test('파트너 8명, 정규 루트는 모두 정점형(4단계)에서 끝남', 
   const M = Object.fromEntries(D.monsters.map(m => [m.id, m]));
   D.partners.forEach(p => { const f = p.routes.normal.forms; eq(M[f[f.length - 1]].stage, 4, p.id); });
 });
+test('중간 저장(checkpoint)은 저장을 다시 읽어도 남고, 깨진 값은 버린다', () => {
+  const M = Core.Meta;
+  const s = M.normalize({ checkpoint: { world: 0, floorIndex: 2, form: 'x', items: ['a'], hp: 3 } });
+  eq(s.checkpoint.floorIndex, 2); eq(s.checkpoint.items[0], 'a');
+  ok(!M.normalize({ checkpoint: { world: 0 } }).checkpoint, '층 번호 없는 저장은 버림');
+  ok(!M.newSave().checkpoint, '새 저장에는 없음');
+});
 test('덕목 8가지가 모두 다름', () => eq(new Set(D.partners.map(p => p.virtue_passive.id)).size, 8));
 test('파트너 해금: 월드 진입 · 이벤트 표시', () => {
   const Meta = Core.Meta, s = Meta.newSave();

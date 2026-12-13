@@ -199,6 +199,7 @@
   const justPressed = {};
   const shootOrder = [];
   addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') { e.preventDefault(); if (!e.repeat) saveCheckpoint(); return; } // 브라우저 '페이지 저장' 대신 게임 저장
     keys.add(e.code);
     if (!e.repeat) tapped.add(e.code);
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
@@ -407,6 +408,32 @@
   function randomSeed() { return Math.floor(Math.random() * 1e9) >>> 0; }
 
   // opts: { partner, world, difficulty }. 없으면 지난번 고른 것.
+  // ---------- 중간 저장(Ctrl+S) ----------
+  // 층(라운드)마다 한 번만. 쓰러진 뒤 작업실에서 '이어하기'를 고르면 저장한 층의 처음부터, 저장할 때의 체력 · 장비 · 도구로 다시 시작
+  function saveCheckpoint() {
+    if (mode !== 'run' || !run || !player || player.dead) return;
+    if (run.savedFloor === run.floorIndex) { chatEvent('이 층에서는 이미 저장했어요 (층마다 한 번)', 'warn'); SFX.uiError(); return; }
+    run.savedFloor = run.floorIndex;
+    save.checkpoint = {
+      partner: PARTNER.id, world: WORLD.id, difficulty: run.difficulty, seed: run.seed, floorIndex: run.floorIndex,
+      hp: player.hp, form: player.baseForm.id, route: player.route, bond: player.bond, tool: player.tool || 0,
+      items: run.items.slice(), codes: Object.assign({}, run.codes), bits: run.bits, keys: run.keys,
+      forms: run.forms.slice(), deadline: run.deadline, floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled
+    };
+    writeSave(); SFX.item();
+    chatEvent(`저장 완료! 쓰러지면 ${WORLD.floors[run.floorIndex].name}부터 다시`, 'save');
+    msgEl.innerHTML = '저장했습니다'; msgT = 1.2;
+  }
+  function resumeCheckpoint() {
+    const cp = save.checkpoint;
+    if (!cp) return;
+    newRun(cp.seed, { partner: cp.partner, world: cp.world, difficulty: cp.difficulty, resume: cp });
+  }
+  function checkpointLabel() {
+    const cp = save.checkpoint, w = cp && D.worlds.find(x => x.id === cp.world);
+    return w && w.floors[cp.floorIndex] ? `${w.name} · ${cp.floorIndex + 1}층 ${w.floors[cp.floorIndex].name}` : '';
+  }
+
   function newRun(seed, opts) {
     helpEl.style.visibility = '';
     const o = Object.assign({}, save.last, opts || {});
@@ -447,7 +474,20 @@
     };
     paused = false; evoMenu = null; evoEl.style.display = 'none';
     floaters.length = 0; splashes.length = 0;
-    startFloor(0);
+    const cp = o.resume;
+    if (cp && MON[cp.form] && WORLD.floors[cp.floorIndex]) { // 이어하기: 저장한 층 처음부터
+      run.items = cp.items.filter(id => ITEM[id]);
+      run.mods = Core.itemMods(run.items, ITEM, modOpts());
+      run.tags = Core.itemTags(run.items, ITEM);
+      run.pool = run.pool.filter(id => !run.items.includes(id));
+      Object.assign(run, { codes: cp.codes || {}, bits: cp.bits || 0, keys: cp.keys || 0, forms: cp.forms || run.forms,
+        deadline: cp.deadline, floorsCleared: cp.floorsCleared || 0, bossesKilled: cp.bossesKilled || 0, savedFloor: cp.floorIndex });
+      player.baseForm = player.form = MON[cp.form]; player.route = cp.route || 'normal';
+      player.bond = cp.bond || 0; player.tool = cp.tool || 0;
+      player.hp = Math.min(maxHp(), Math.max(0.5, cp.hp));
+      startFloor(cp.floorIndex);
+      chatEvent(`이어하기: ${WORLD.floors[cp.floorIndex].name}부터 다시`, 'save');
+    } else startFloor(0);
     showMsg(stageTitle(), 1.6);
   }
 
@@ -489,6 +529,7 @@
     const before = unlockSnapshot();
     const out = Core.Meta.commitRun(save, res, Object.assign({}, C.meta.fragments, { virtue: C.virtue }));
     save = out.save;
+    if (how === 'clear' && save.checkpoint && save.checkpoint.world === WORLD.id) delete save.checkpoint; // 끝까지 깼으면 중간 저장은 지운다
     // 트루 엔딩: 마지막 월드를 깼고, 8명 모두 깨고 각성까지 마쳤으면 (한 번)
     if (how === 'clear' && WORLD.ending === 'final' && !save.flags.ending_true && Core.Meta.trueReady(save, D.partners)) {
       endingId = 'true'; save.flags.ending_true = true;
@@ -557,14 +598,15 @@
     kill: ['나이스', 'ㄱㄱ', '깔끔', '지우개 장인', '오 시원하다'],
     boss: ['보스다!!', 'ㄷㄷㄷ 크다', '마감 보스 ㅋㅋ', '이거 깰 수 있나요?'],
     clear: ['클리어 ㄱㅅ', '다음 방 가즈아', '무피격 가능?'],
-    dead: ['아…', 'ㅠㅠ 다시 가요', '마감 실패?', '괜찮아요 다시!']
+    dead: ['아…', 'ㅠㅠ 다시 가요', '마감 실패?', '괜찮아요 다시!'],
+    save: ['세이브 ㄱㅅ', '저장 습관 굿', '이제 안심']
   };
   function chatEvent(text, kind) {
     if (!text || mode !== 'run') return;
     const now = performance.now() / 1000, last = chatLog[chatLog.length - 1];
     if (last && last.sys && last.text === text && now - last.t0 < 1) return; // 같은 줄 반복은 한 번만
     chatLog.push({ sys: true, kind, text, t0: now });
-    const pool = CHAT_REACT[kind], chance = { hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1 }[kind] || 0;
+    const pool = CHAT_REACT[kind], chance = { hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1, save: 0.5 }[kind] || 0;
     if (pool && Math.random() < chance) {
       chatLog.push({ who: CHAT_NICKS[Math.floor(Math.random() * CHAT_NICKS.length)], viewer: true, text: pool[Math.floor(Math.random() * pool.length)], t0: now + 0.35 });
     }
@@ -676,7 +718,7 @@
       const m = chatLog[i];
       if (m.t0 > now) continue;
       const name = m.sys ? '' : m.viewer ? `<span class="dim">${m.who}</span>` : m.who === '땍꾸' ? `<span class="red"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
+      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
       const mh = lay.y + 3;
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
@@ -2715,11 +2757,22 @@
         ctx.globalAlpha = 1;
         continue;
       }
-      if (r === room) { ctx.fillStyle = big ? '#ffffff' : HUDC.ink; ctx.fillRect(x, y, cw, ch); }
+      if (r === room) {
+        ctx.fillStyle = big ? '#ffffff' : HUDC.ink; ctx.fillRect(x, y, cw, ch);
+      }
       else if (st.visited) { ctx.fillStyle = big ? '#9ca3af' : HUDC.ink_soft; ctx.fillRect(x, y, cw, ch); }
       else { ctx.strokeStyle = big ? '#6b7280' : HUDC.ink_soft; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1); }
       const c = C.room_colors[r.type];
       if (c) { ctx.fillStyle = c; ctx.fillRect(x + Math.floor(cw / 2) - 1, y + Math.floor(ch / 2) - 1, 3, 3); }
+    }
+    // 내 위치: 지금 방 칸 안에서 땍꾸가 있는 자리에 빨간 점(깜빡)
+    const me = map.rooms.find(r => r === room);
+    if (me && player) {
+      const x = ox + me.x * (cw + gap), y = oy + me.y * (ch + gap), d = big ? 3 : 2;
+      const fx = (player.x - FLOOR.x0) / (FLOOR.x1 - FLOOR.x0), fy = (player.y - FLOOR.y0) / (FLOOR.y1 - FLOOR.y0);
+      const px = x + Math.round(Math.max(0, Math.min(1, fx)) * (cw - d)), py = y + Math.round(Math.max(0, Math.min(1, fy)) * (ch - d));
+      ctx.fillStyle = '#0c0a09'; ctx.fillRect(px - 1, py - 1, d + 2, d + 2);
+      ctx.fillStyle = Math.floor(performance.now() / 300) % 2 ? '#ef4444' : '#fca5a5'; ctx.fillRect(px, py, d, d);
     }
   }
 
@@ -2976,7 +3029,8 @@
   }
 
   // ---------- 캐시 섬 거점 · 타이틀 · 결과 ----------
-  const HUB_MAIN = [
+  const HUB_MAIN_ALL = [
+    { id: 'continue', label: '이어하기', sub: () => `${checkpointLabel()}부터 (Ctrl+S로 저장한 곳)` },
     { id: 'go', label: '원정 떠나기', sub: () => {
       const sp = setupPick();
       return `${sp.partner.child} / ${sp.world.name} / ${sp.diff.label}`;
@@ -2986,6 +3040,7 @@
     { id: 'options', label: '설정', sub: () => '적 탄 속도 · 피격 판정 · 자동 사격' },
     { id: 'wipe', label: '기록 지우기', sub: () => '저장을 처음으로' }
   ];
+  function hubMain() { return HUB_MAIN_ALL.filter(m => m.id !== 'continue' || checkpointLabel()); }
   // 원정 준비: 열린 파트너 · 월드 · 난이도 중에서 고른다 (save.last에 남긴다)
   // 고를 수 있는 것: 땍꾸 팬게임에 맞는 파트너(땍꾸)와 월드(원고 · 땍꾸 아이템 세트)만. 나머지 옛 데이터는 고르는 목록에서 뺀다
   const FAN_PARTNERS = D.partners.filter(p => p.child === '땍꾸');
@@ -3271,7 +3326,7 @@
     const h = hub;
     let body = '';
     if (h.page === 'main') {
-      body = HUB_MAIN.map((m, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">${m.label}
+      body = hubMain().map((m, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">${m.label}
         <span class="dim">${m.id === 'wipe' && h.wipeArm ? '한 번 더 누르면 지웁니다' : m.sub()}</span></div>`).join('');
       body = `<div class="ptitle">땍꾸의 작업실</div>${body}
         <div class="dim foot">원정 ${save.runs}회 · 클리어 ${save.clears}회 · ↑↓ 고르기 · Enter 결정</div>`;
@@ -3310,7 +3365,7 @@
 
   function updateHub() {
     const h = hub, k = menuKeys();
-    const n = h.page === 'main' ? HUB_MAIN.length : h.page === 'upgrade' ? HUB.upgrades.length
+    const n = h.page === 'main' ? hubMain().length : h.page === 'upgrade' ? HUB.upgrades.length
       : h.page === 'setup' ? 4 : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
     if (k.up) { h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
     if (k.down) { h.sel = (h.sel + 1) % n; h.wipeArm = false; }
@@ -3318,8 +3373,9 @@
     if (k.back && h.page !== 'main') { h.page = 'main'; h.sel = 0; }
     if (k.ok) {
       if (h.page === 'main') {
-        const id = HUB_MAIN[h.sel].id;
+        const id = hubMain()[h.sel].id;
         if (id === 'go') { h.page = 'setup'; h.sel = 3; }
+        if (id === 'continue') { resumeCheckpoint(); return; }
         if (['options', 'upgrade', 'dex'].includes(id)) { h.page = id; h.sel = 0; }
         if (id === 'wipe') {
           if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; beep(200, 0.3, 'sawtooth', 0.5, 60); }

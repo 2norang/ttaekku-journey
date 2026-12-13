@@ -421,7 +421,7 @@ ARM_Y = (31, 59)           # 어깨 ~ 손 끝
 SIDE_ARM = ((39, 33), (41, 56), 3.2)  # 옆모습 팔: 어깨, 손, 굵기
 
 
-def swing_arms(body, d, sw, sgn, pal):
+def swing_arms(body, d, sw, sgn, pal, walk=False):
     """팔을 어깨를 축으로 통째로 흔든다(팔꿈치에서 꺾지 않음). sw: +면 화면 왼쪽 팔이 앞으로(-면 반대)."""
     y0, y1 = ARM_Y
     L = y1 - y0
@@ -444,6 +444,11 @@ def swing_arms(body, d, sw, sgn, pal):
                 for (y, x), v in sorted(pts.items()):
                     ny = y - int(round(A * (y - y0) / L))
                     moved[(ny, x)] = v
+            elif walk:  # 걷기 반측면: 돌리면 날개처럼 벌어져서, 팔을 비스듬히 밀고(손 쪽일수록 더) 앞 팔은 살짝 짧게
+                moved = {}
+                for (y, x), v in sorted(pts.items()):
+                    t = (y - y0) / L
+                    moved[(y - int(round((2.0 if s * sgn > 0 else 0.5) * abs(s) * t)), x + int(round(3 * s * sgn * t)))] = v
             else:  # 앞옆 · 뒤옆: 어깨를 축으로 앞뒤로 돌린다
                 top = [x for (y, x) in pts if y <= y0 + 3] or [x for (y, x) in pts]
                 pivot = (sum(top) / len(top), y0 + 1)
@@ -549,7 +554,7 @@ def compose(base, d, pose, ph, pal, dk):
     elif pose == 'run':
         swing = [1, 0.4, -1, -0.4][ph] * 1.6
     if swing:
-        body = swing_arms(body, d, swing, sgn, pal)
+        body = swing_arms(body, d, swing, sgn, pal, walk=pose == 'walk')
     body = dim_far_arm(body, d, pal, dk)
     out = np.full((S, S), -1, int)
 
@@ -565,7 +570,48 @@ def compose(base, d, pose, ph, pal, dk):
             if 0 <= ny < S and 0 <= x < S and ny >= hip - 2:
                 out[ny, x] = dk[v] if dim else v
 
-    if pose == 'crouch':
+    def step_leg(src, L, sh, dim, inward=0):
+        # 걷기 다리: 돌리지 않고 줄마다 정수 칸만큼 비스듬히 민다(엉덩이 0 → 발목 sh). 신발은 모양 그대로 sh만큼.
+        # 발을 들 때는 허벅지~정강이 줄을 L줄만큼 촘촘히 줄여 엉덩이는 붙어 있고 발만 올라간다
+        pts = {(y, x): src[y, x] for y in range(hip, S) for x in range(S) if src[y, x] >= 0}
+        if not pts:
+            return
+        ground = max(y for y, x in pts)
+        shoe = ground - 5
+        Lg = max(1, shoe - hip)
+        for (y, x), v in sorted(pts.items()):
+            if y >= shoe:
+                ny, dx = y - L, sh
+            else:
+                t = (y - hip) / Lg
+                ny, dx = hip + int(round((y - hip) * (Lg - L) / Lg)), int(round(sh * t))
+            dx = dx * sgn + (inward if y >= hip + Lg // 2 else 0)
+            if 0 <= ny < S and 0 <= x + dx < S:
+                out[ny, x + dx] = dk[v] if dim else v
+
+    if pose == 'walk':
+        # 4칸: 0 닿기(왼발 앞) · 1 지나가기(오른발 듦) · 2 닿기(오른발 앞) · 3 지나가기(왼발 듦)
+        nl = [0, 0, 0, 4][ph]; fl = [0, 4, 0, 0][ph]
+        if d == 2:  # 옆: 닿기는 앞뒤로 벌리고, 지나가기는 드는 발을 뒤로 조금 · 높이(신발이 겹쳐 두 겹으로 보이지 않게)
+            nsh = [7, 1, -7, -3][ph]; fsh = [-7, -3, 7, 1][ph]
+            nl = [0, 0, 0, 5][ph]; fl = [0, 5, 0, 0][ph]
+        elif d in (1, 3):  # 반측면: 다리가 X자로 꼬이지 않게 늘 화면 왼쪽 다리는 왼쪽, 오른쪽 다리는 오른쪽으로 벌린다
+            w = [3, 0, 4, 0][ph]
+            nsh, fsh = -w * sgn, w * sgn
+        else:
+            nsh = fsh = 0
+        if d in (0, 4):  # 앞 · 뒤: 드는 발이 1칸 안쪽으로(몸 밑으로 지나감)
+            step_leg(far, fl, 0, False, -1 if fl else 0)
+            step_leg(near, nl, 0, False, 1 if nl else 0)
+        else:
+            step_leg(far, fl, fsh, True)
+            step_leg(near, nl, nsh, False)
+        if bob < 0:
+            for k in range(1, -bob + 1):
+                row = out[hip].copy()
+                m = (row >= 0) & (out[hip - k] < 0)
+                out[hip - k][m] = row[m]
+    elif pose == 'crouch':
         # 앉기: 다리를 짧게 접고(무릎이 옆으로) 몸을 내린다
         keep = 8  # 발 쪽 줄은 그대로
         top = list(range(hip, S - keep))

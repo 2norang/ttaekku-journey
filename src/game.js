@@ -2189,6 +2189,50 @@
   }
 
   // 그림자: 납작한 도트 타원(가장자리 계단, 번짐 없음) 두 겹 — 바깥은 옅게, 발 밑 가운데는 진하게
+  // 첫 방 바닥에 페인트로 칠한 조작법: 키캡 그림 + 짧은 글. 바닥보다 한 단 어두운 한 가지 색(반투명 없음)
+  function drawFloorGuide() {
+    if (!run || run.floorIndex !== 0 || room.type !== 'start') return;
+    const z = VIEW.z, c = shade(floor.theme.tiles.floor[0], -0.24);
+    const x0 = FLOOR.x0 * z + 14, y0 = FLOOR.y0 * z + 34, x1 = FLOOR.x1 * z - 14, y1 = FLOOR.y1 * z - 12;
+    ctx.save(); ctx.scale(1 / z, 1 / z); // 화면 픽셀 단위(1:1)로 그린다
+    const key = (x, y, w, s) => { // 키캡: 2px 테 + 아래 두께 2px 더
+      ctx.fillStyle = c;
+      ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, 20); ctx.fillRect(x + w - 2, y, 2, 20); ctx.fillRect(x, y + 18, w, 4);
+      pxText(s, x + Math.round((w - pxWidth(s, true)) / 2), y + 3, c, true);
+      return x + w;
+    };
+    const arrow = (x, y, d) => { // 방향키 안의 작은 도트 화살표(7×4)
+      for (let i = 0; i < 4; i++) {
+        const a = 3 - i, b = i * 2 + 1;
+        if (d === 'u') ctx.fillRect(x + a, y + i, b, 1); else if (d === 'd') ctx.fillRect(x + a, y + 3 - i, b, 1);
+        else if (d === 'l') ctx.fillRect(x + i, y + a - 2, 1, b); else ctx.fillRect(x + 3 - i, y + a - 2, 1, b);
+      }
+    };
+    const label = (s, x, y) => pxText(s, x, y, c, true);
+    // 왼쪽 위: WASD 이동
+    key(x0 + 24, y0, 22, 'W'); key(x0, y0 + 24, 22, 'A'); key(x0 + 24, y0 + 24, 22, 'S'); key(x0 + 48, y0 + 24, 22, 'D');
+    label('이동', x0 + 78, y0 + 28);
+    // 오른쪽 위: 방향키 펜 쏘기
+    const ax = x1 - 70;
+    for (const [dx, dy, d] of [[24, 0, 'u'], [0, 24, 'l'], [24, 24, 'd'], [48, 24, 'r']]) {
+      key(ax + dx, y0 + dy, 22, '');
+      ctx.fillStyle = c; arrow(ax + dx + 8, y0 + dy + 8, d);
+    }
+    label('펜 쏘기', ax - 8 - pxWidth('펜 쏘기', true), y0 + 28);
+    // 왼쪽 아래: Shift 숨기 · Space 대시
+    let x = key(x0, y1 - 48, 44, 'Shift'); label('숨어 막기', x + 8, y1 - 44);
+    x = key(x0, y1 - 22, 76, 'Space'); label('지우개 대시', x + 8, y1 - 18);
+    // 오른쪽 아래: Q 외침 · F 먹물 · E 집중선, 1 2 3 아이템
+    const row = (items, y) => {
+      const wOf = it => 22 + 4 + pxWidth(it[1], true);
+      let xx = x1 - items.reduce((a, it) => a + wOf(it), 0) - (items.length - 1) * 10;
+      for (const [k, t] of items) { const e = key(xx, y, 22, k); label(t, e + 4, y + 4); xx += wOf([k, t]) + 10; }
+    };
+    row([['Q', '외침'], ['F', '먹물'], ['E', '집중선']], y1 - 48);
+    row([['1', ''], ['2', ''], ['3', '아이템']], y1 - 22);
+    ctx.restore();
+  }
+
   function drawShadow(x, y, w) {
     const cx = Math.round(x), cy = Math.round(y) + 1;
     const ring = (rx, ry) => {
@@ -2901,20 +2945,21 @@
   const HUB_MAIN = [
     { id: 'go', label: '원정 떠나기', sub: () => {
       const sp = setupPick();
-      return `${sp.partner.child} · ${MON[sp.partner.start_monster].name} / ${sp.world.name} / ${sp.diff.label}`;
+      return `${sp.partner.child} / ${sp.world.name} / ${sp.diff.label}`;
     } },
     { id: 'upgrade', label: '영구 강화', sub: () => `기록 조각 ${save.fragments}` },
     { id: 'dex', label: '도감', sub: () => `소스 코드 · 형태 · 적` },
-    { id: 'talk', label: '아카이브 할멈', sub: () => '이야기 듣기' },
-    { id: 'virtue', label: '덕목 각성', sub: () => `각성 ${Object.keys(save.awakened).length}/8 · 마지막 월드 클리어 ${Object.keys(save.finalClears).length}/8` },
     { id: 'options', label: '설정', sub: () => '적 탄 속도 · 피격 판정 · 자동 사격' },
     { id: 'wipe', label: '기록 지우기', sub: () => '저장을 처음으로' }
   ];
   // 원정 준비: 열린 파트너 · 월드 · 난이도 중에서 고른다 (save.last에 남긴다)
+  // 고를 수 있는 것: 땍꾸 팬게임에 맞는 파트너(땍꾸)와 월드(원고 · 땍꾸 아이템 세트)만. 나머지 옛 데이터는 고르는 목록에서 뺀다
+  const FAN_PARTNERS = D.partners.filter(p => p.child === '땍꾸');
+  const FAN_WORLDS = D.worlds.filter(w => w.item_set === 'ttaekku');
   function setupLists() {
     return {
-      partners: D.partners.filter(p => Core.Meta.isUnlocked(save, p.unlock)),
-      worlds: D.worlds.filter(w => Core.Meta.isUnlocked(save, w.unlock)),
+      partners: FAN_PARTNERS.filter(p => Core.Meta.isUnlocked(save, p.unlock)),
+      worlds: FAN_WORLDS.filter(w => Core.Meta.isUnlocked(save, w.unlock)),
       diffs: Object.keys(C.difficulty).filter(id => Core.Meta.difficultyUnlocked(save, C.difficulty[id]))
     };
   }
@@ -3121,20 +3166,7 @@
     };
   }
 
-  function nextTalkLine() {
-    const L = HUB.lines;
-    let line;
-    if (save.talk < L.first.length) line = L.first[save.talk];
-    else {
-      const ok = k => k === 'after_ending' ? !!save.flags.ending_normal : k === 'after_true' ? !!save.flags.ending_true : Core.Meta.worldCleared(save, Number(k.slice(-1)));
-      const pool = L.default.concat(save.clears > 0 ? L.after_clear : [],
-        ...['after_world1', 'after_world2', 'after_ending', 'after_world4', 'after_world5', 'after_world6', 'after_world7', 'after_true'].filter(k => L[k] && ok(k)).map(k => L[k]));
-      line = pool[(save.talk - L.first.length) % pool.length];
-    }
-    save.talk++;
-    writeSave();
-    return line;
-  }
+
 
   // ---------- 도감 ----------
   // 왼쪽: 목록(형태 → 적 → 보스), 오른쪽: 고른 항목의 자세한 내용. 못 본 것은 ？？？
@@ -3220,36 +3252,24 @@
         <div class="dim foot">Enter 사기 · Esc 돌아가기</div>`;
     } else if (h.page === 'dex') {
       renderDex(); return;
-    } else if (h.page === 'virtue') {
-      body = D.partners.map((p, i) => {
-        const have = save.virtue[p.id] || 0, aw = save.awakened[p.id], fin = save.finalClears[p.id];
-        return `<div class="opt ${i === h.sel ? 'sel' : ''}">${p.child} · ${p.virtue} <b>${aw ? '각성' : `조각 ${have}/${C.virtue.awaken_cost}`}</b>
-          <span class="dim">${fin ? '휴지통 바다 클리어' : '휴지통 바다 아직'}${aw ? ' · 유대 게이지를 가득 채우고 출발' : ''}</span></div>`;
-      }).join('');
-      body = `<div class="ptitle">덕목 각성 · 클리어할 때마다 그 아이의 덕목 조각 +${C.virtue.per_clear} (휴지통 바다 +${C.virtue.per_clear + C.virtue.final_bonus})</div>${body}
-        <div class="dim foot">트루 엔딩: 8명 모두 휴지통 바다 클리어 + 8개 덕목 각성 · Enter 각성 · Esc 돌아가기</div>`;
     } else if (h.page === 'setup') {
       const sp = setupPick(), L = setupLists();
-      const lockedP = D.partners.filter(p => !L.partners.includes(p)).map(p => `${p.child}(${unlockText(p.unlock)})`);
-      const lockedW = D.worlds.filter(w => !L.worlds.includes(w)).map(w => `${w.name}(${w.unlock.world_clear_all ? w.unlock.world_clear_all.map(n => D.worlds[n].name).join(' · ') : D.worlds[w.unlock.world_clear].name} 클리어)`);
+      const lockedP = FAN_PARTNERS.filter(p => !L.partners.includes(p)).map(p => `${p.child}(${unlockText(p.unlock)})`);
+      const lockedW = FAN_WORLDS.filter(w => !L.worlds.includes(w)).map(w => `${w.name}(${w.unlock.world_clear_all ? w.unlock.world_clear_all.map(n => D.worlds[n].name).join(' · ') : D.worlds[w.unlock.world_clear].name} 클리어)`);
       const lockedD = Object.entries(C.difficulty).filter(([id]) => !L.diffs.includes(id)).map(([, d]) => `${d.label}(${C.difficulty[d.unlock.clear_on].label}로 클리어)`);
-      const sm = MON[sp.partner.start_monster];
       const rows = [
-        ['파트너', `${sp.partner.child} · ${sm.name}`, `덕목 ${sp.partner.virtue} · ${C.virtue_labels[sp.partner.virtue_passive.id]}`, lockedP],
+        ['파트너', sp.partner.child, C.virtue_labels[sp.partner.virtue_passive.id], lockedP],
         ['월드', sp.world.name, `${ATTR[sp.world.main_attribute].label} 속성이 많음 · ${C.gimmick_labels[sp.world.gimmick]}`, lockedW],
         ['난이도', sp.diff.label, sp.diff.desc, lockedD],
         ['출발', '', 'Enter', []]
       ];
       body = `<div class="ptitle">원정 준비</div>` + rows.map((r, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">
-        ${r[0]} ${r[1] ? `<b>◀ ${r[1]} ▶</b>` : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span></div>`).join('') +
+        ${r[0]} ${r[1] ? ([L.partners, L.worlds, L.diffs][i].length > 1 ? `<b>◀ ${r[1]} ▶</b>` : `<b>${r[1]}</b>`) : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span></div>`).join('') +
         `<div class="dim foot">↑↓ 줄 · ←→ 바꾸기 · Enter 출발 · Esc 돌아가기</div>`;
     } else if (h.page === 'options') {
       body = `<div class="ptitle">설정 (접근성)</div>` + OPTION_IDS.map((id, i) => `<div class="opt ${i === h.sel ? 'sel' : ''}">
         ${C.options[id].label} <b>${save.options[id] ? '켬' : '끔'}</b></div>`).join('') +
         `<div class="dim foot">Enter 켜고 끄기 · Esc 돌아가기</div>`;
-    } else if (h.page === 'talk') {
-      body = `<div class="ptitle">아카이브 할멈</div><div class="talk">${h.line}</div>
-        <div class="dim foot">Enter 다음 이야기 · Esc 돌아가기</div>`;
     }
     screenShow('hub', body);
   }
@@ -3257,7 +3277,7 @@
   function updateHub() {
     const h = hub, k = menuKeys();
     const n = h.page === 'main' ? HUB_MAIN.length : h.page === 'upgrade' ? HUB.upgrades.length
-      : h.page === 'setup' ? 4 : h.page === 'virtue' ? D.partners.length : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
+      : h.page === 'setup' ? 4 : h.page === 'options' ? OPTION_IDS.length : h.page === 'dex' ? dexEntries().length : 1;
     if (k.up) { h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
     if (k.down) { h.sel = (h.sel + 1) % n; h.wipeArm = false; }
     if (h.page === 'setup' && h.sel < 3 && (k.left || k.right)) cycleSetup(h.sel, k.left ? -1 : 1);
@@ -3266,8 +3286,7 @@
       if (h.page === 'main') {
         const id = HUB_MAIN[h.sel].id;
         if (id === 'go') { h.page = 'setup'; h.sel = 3; }
-        if (['options', 'upgrade', 'dex', 'virtue'].includes(id)) { h.page = id; h.sel = 0; }
-        if (id === 'talk') { h.page = 'talk'; h.line = nextTalkLine(); }
+        if (['options', 'upgrade', 'dex'].includes(id)) { h.page = id; h.sel = 0; }
         if (id === 'wipe') {
           if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; beep(200, 0.3, 'sawtooth', 0.5, 60); }
           else h.wipeArm = true;
@@ -3275,11 +3294,7 @@
       } else if (h.page === 'upgrade') {
         const out = Core.Meta.buy(save, HUB.upgrades[h.sel]);
         if (out.ok) { save = out.save; writeSave(); SFX.item(); } else SFX.uiError();
-      } else if (h.page === 'virtue') {
-        const out = Core.Meta.awaken(save, D.partners[h.sel].id, C.virtue.awaken_cost);
-        if (out.ok) { save = out.save; writeSave(); SFX.evolve(); } else SFX.uiError();
-      } else if (h.page === 'talk') h.line = nextTalkLine();
-      else if (h.page === 'setup') { newRun(randomSeed()); return; }
+      } else if (h.page === 'setup') { newRun(randomSeed()); return; }
       else if (h.page === 'options') { const id = OPTION_IDS[h.sel]; save.options[id] = !save.options[id]; writeSave(); }
     }
     renderHub();
@@ -3425,6 +3440,7 @@
     applyTalkFx();
     beginWorldView();
     drawRoom();
+    drawFloorGuide();
     if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();
     drawWorld();

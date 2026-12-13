@@ -205,6 +205,19 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'Tab'].includes(e.code)) e.preventDefault();
   });
   addEventListener('keyup', e => keys.delete(e.code));
+  // 마우스(펜 태블릿도 마우스로 들어온다): 왼쪽 = 펜 쏘기(커서 쪽), 오른쪽 = 올가미. 캔버스 픽셀 좌표로 바꿔 둔다
+  const mouse = { sx: 0, sy: 0, on: false, left: false, right: false };
+  function mouseAt(e) {
+    const r = canvas.getBoundingClientRect();
+    mouse.sx = (e.clientX - r.left) * canvas.width / r.width; mouse.sy = (e.clientY - r.top) * canvas.height / r.height;
+    mouse.on = mouse.sx >= VP.x && mouse.sx < VP.x + VP.w && mouse.sy >= VP.y && mouse.sy < VP.y + VP.h;
+  }
+  addEventListener('mousemove', mouseAt);
+  addEventListener('mousedown', e => { mouseAt(e); if (mode !== 'run' || !mouse.on) return; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
+  addEventListener('mouseup', e => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
+  addEventListener('contextmenu', e => { if (mode === 'run') e.preventDefault(); });
+  addEventListener('blur', () => { mouse.left = mouse.right = false; });
+  const mouseWorld = () => ({ x: cam.x + (mouse.sx - VIEW.cx) / VIEW.z, y: cam.y + (mouse.sy - VIEW.cy) / VIEW.z });
   addEventListener('blur', () => keys.clear());
 
   let pad = null, padPrevDpad = [false, false, false, false];
@@ -266,6 +279,10 @@
     }
     let x = (held('shoot_right') ? 1 : 0) - (held('shoot_left') ? 1 : 0);
     let y = (held('shoot_down') ? 1 : 0) - (held('shoot_up') ? 1 : 0);
+    if (!x && !y && mouse.left && curTool().id !== 'lasso' && player) { // 마우스: 커서 쪽 아무 각도로
+      const m = mouseWorld(), dx = m.x - player.x, dy = m.y - (player.y - 8), n = Math.hypot(dx, dy);
+      if (n > 2) return { x: dx / n, y: dy / n };
+    }
     let dz = 0;
     if (pad) {
       const ax = pad.axes[2] || 0, ay = pad.axes[3] || 0;
@@ -513,7 +530,7 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
-    talk = null; chatLog = []; renderTalk(); tut = null; cutIn = null; resetDono();
+    talk = null; chatLog = []; renderTalk(); tut = null; cutIn = null; resetDono(); lasso = null; lassoFx = null;
     if (mode !== 'run') return;
     const res = {
       floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, clear: how === 'clear',
@@ -597,7 +614,7 @@
   const CHAT_REACT = {
     dono: ['후원 감사합니다!', 'ㅋㅋㅋ 또 왔다', '집중 깨짐 ㅋㅋ', '원고는요?'],
     hit: ['ㅋㅋㅋ 맞음', '아 아프겠다', '피해요 피해!!', '체력 조심요', 'ㄷㄷ'],
-    kill: ['나이스', 'ㄱㄱ', '깔끔', '지우개 장인', '오 시원하다'],
+    kill: ['아 지워졌다 ㅋㅋ', '방송으로 복귀함', '나이스', '깔끔', '픽셀 해제 ㅋㅋ', '올가미 장인'],
     boss: ['보스다!!', 'ㄷㄷㄷ 크다', '마감 보스 ㅋㅋ', '이거 깰 수 있나요?'],
     clear: ['클리어 ㄱㅅ', '다음 방 가즈아', '무피격 가능?'],
     dead: ['아…', 'ㅠㅠ 다시 가요', '마감 실패?', '괜찮아요 다시!'],
@@ -890,8 +907,9 @@
   // ---------- 튜토리얼: 첫 스테이지(콘티)에서 조작을 하나씩, 해 보면 넘어간다 ----------
   const TUT = [
     { text: '일단 걸어 볼까요? <b>WASD</b>로 움직여요.', done: s => s.moved > 60 },
-    { text: '<b>방향키</b> 쪽으로 그어서 낙서를 지워요. 지금은 펜이에요.', done: () => player.fireCd > 0 },
-    { text: '<b>1</b> 펜 · <b>2</b> 지우개 · <b>3</b> 붓. 지우개는 가까이 넓게, 붓은 느리지만 굵게.', done: () => !!player.toolSwapped },
+    { text: '<b>마우스 왼쪽</b>을 누르면 커서 쪽으로 펜이 나가요(방향키도 돼요).', done: () => player.fireCd > 0 },
+    { text: '<b>마우스 오른쪽</b>을 누른 채 빙 둘러 그리고 떼면 올가미! 고리 안 픽셀 시청자를 한 번에 지워요.', done: () => !!player.lassoUsed },
+    { text: '<b>1</b> 펜 · <b>2</b> 지우개 · <b>3</b> 올가미. 지우개는 가까이 넓게, 올가미는 왼쪽 버튼으로도 그려요.', done: () => !!player.toolSwapped },
     { text: '<b>Shift</b>를 꾹 누르면 퀵마스크! 분홍 마스크가 덮인 곳은 탄이 못 들어와요. 3번 버텨요.', done: () => !!player.guarding },
     { text: '<b>Q</b>는 외침 말풍선. "으악!" 말풍선이 날아가 낙서를 밀쳐요.', done: () => player.meleeCd > 0 },
     { text: '<b>Space</b>는 대시. 지나가는 길의 탄을 지워요.', done: () => player.dashT > 0 },
@@ -925,6 +943,7 @@
   function doorsOpen() { return roomState.cleared && enemies.length === 0; }
 
   function enterRoom(id, fromDir) {
+    lasso = null;
     if (typeof dono !== 'undefined') { dono.video = null; dono.next = Math.max(dono.next, C.donations.first_delay); } // 새 방: 영상 창은 닫고 숨 돌릴 틈
     room = floor.map.rooms[id];
     roomState = floor.state[id];
@@ -1462,6 +1481,92 @@
     SFX.shoot();
   }
 
+  // ---------- 올가미(오른쪽 버튼, 또는 3번 도구로 왼쪽 버튼): 누른 채 시청자를 빙 둘러 그리고 떼면 고리 안을 선택 · 삭제 ----------
+  let lasso = null, lassoFx = null;
+  function updateLasso(dt) {
+    const p = player, L = C.lasso;
+    p.lassoCd = Math.max(0, (p.lassoCd || 0) - dt);
+    if (lassoFx && (lassoFx.t -= dt) <= 0) lassoFx = null;
+    const btn = mouse.right || (mouse.left && curTool().id === 'lasso');
+    if (btn && !lasso && p.lassoCd <= 0 && !p.guarding) lasso = { pts: [], len: 0 };
+    if (lasso && btn) {
+      const m = mouseWorld(), last = lasso.pts[lasso.pts.length - 1];
+      const d = last ? Math.hypot(m.x - last.x, m.y - last.y) : 0;
+      if (!last || (d >= 3 && lasso.len + d <= L.max_len)) { lasso.pts.push(m); lasso.len += d; }
+    } else if (lasso && !btn) { closeLasso(); }
+  }
+  function closeLasso() {
+    const L = C.lasso, pts = lasso.pts; lasso = null;
+    let area = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) area += (pts[j].x + pts[i].x) * (pts[j].y - pts[i].y);
+    area = Math.abs(area) / 2;
+    if (pts.length < 6 || area < L.min_area) return; // 너무 작은 고리는 그냥 지나간다(쿨타임 안 씀)
+    const inside = (x, y) => { // 짝홀 규칙
+      let c = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const a = pts[i], b = pts[j];
+        if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) c = !c;
+      }
+      return c;
+    };
+    let n = 0;
+    for (const e of enemies) {
+      if (e.dead || e.spawnT > 0 || e.hidden || !inside(e.x, e.y - 4)) continue;
+      damageEnemy(e, baseDamage() * (e.isBoss ? L.boss_mult : L.dmg_mult), player.form.attribute, 0, 0, playerElement());
+      n++;
+    }
+    player.lassoCd = L.cooldown; player.lassoUsed = true;
+    lassoFx = { pts, t: L.fx_time, n };
+    floatText(player.x, player.y - 46, n ? `선택 ${n} → 삭제!` : '빈 선택', n ? '#fde68a' : '#d4d4d4');
+    if (n) { SFX.special(); chatEvent(`올가미 선택 ${n}명 삭제`, 'kill'); } else SFX.uiBack();
+  }
+  const lassoPats = {};
+  function lassoPattern(c) {
+    if (!lassoPats[c]) { const k = document.createElement('canvas'); k.width = k.height = 2; const g = k.getContext('2d'); g.fillStyle = c; g.fillRect(0, 0, 1, 1); g.fillRect(1, 1, 1, 1); lassoPats[c] = ctx.createPattern(k, 'repeat'); }
+    return lassoPats[c];
+  }
+  // 올가미 선: 화면 픽셀(1:1) 점선이 흘러가는 '선택 개미'. 떼면 잠깐 분홍으로 채운다
+  function drawLasso() {
+    const src = lasso ? lasso.pts : lassoFx ? lassoFx.pts : null;
+    if (!src || src.length < 2) return;
+    const S = src.map(q => [Math.round(VIEW.cx + (q.x - cam.x) * VIEW.z), Math.round(VIEW.cy + (q.y - cam.y) * VIEW.z)]);
+    ctx.save(); ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    if (!lasso) {
+      ctx.fillStyle = lassoPattern(Math.floor(lassoFx.t * 20) % 2 ? '#ec4899' : '#f9a8d4'); // 체크 망점(반투명 없이 안이 비쳐 보이게)
+      ctx.beginPath(); ctx.moveTo(S[0][0], S[0][1]); for (const [x, y] of S) ctx.lineTo(x, y); ctx.closePath(); ctx.fill();
+    }
+    const off = Math.floor(performance.now() / 60); let k = 0;
+    const dot = (x, y) => { ctx.fillStyle = ((k++ + off) >> 2) % 2 ? PX.white : PX.line; ctx.fillRect(x, y, 2, 2); };
+    const seg = (a, b) => { // 두 점 사이를 정수 칸으로
+      const n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+      for (let i = 0; i < n; i++) dot(Math.round(a[0] + (b[0] - a[0]) * i / n), Math.round(a[1] + (b[1] - a[1]) * i / n));
+    };
+    for (let i = 1; i < S.length; i++) seg(S[i - 1], S[i]);
+    if (!lasso || S.length > 4) seg(S[S.length - 1], S[0]); // 닫히는 줄(그리는 중에도 미리 보이게)
+    if (lasso) { // 남은 잉크 막대
+      const k2 = 1 - lasso.len / C.lasso.max_len, [mx, my] = S[S.length - 1];
+      ctx.fillStyle = PX.line; ctx.fillRect(mx + 8, my + 8, 22, 4);
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(mx + 9, my + 9, Math.round(20 * k2), 2);
+    }
+    ctx.restore();
+  }
+  // 펜촉 커서: 판 안에서만(시스템 커서는 숨긴다). 올가미 도구일 때는 고리 모양
+  function drawCursor() {
+    const show = mode === 'run' && mouse.on && !talk && !evoMenu && !choiceMenu;
+    canvas.style.cursor = show ? 'none' : '';
+    if (!show) return;
+    const x = Math.round(mouse.sx), y = Math.round(mouse.sy), las = curTool().id === 'lasso' || mouse.right;
+    const px = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x + a, y + b, w, h); };
+    if (las) { // 작은 고리 + 꼬리
+      for (const [a, b] of [[-3, -5], [-1, -6], [1, -6], [3, -5], [4, -3], [3, -1], [1, 0], [-1, 0], [-3, -1], [-4, -3]]) { px(a - 1, b - 1, 4, 4, PX.line); }
+      for (const [a, b] of [[-3, -5], [-1, -6], [1, -6], [3, -5], [4, -3], [3, -1], [1, 0], [-1, 0], [-3, -1], [-4, -3]]) { px(a, b, 2, 2, PX.white); }
+      px(0, 0, 2, 5, PX.line);
+    } else { // 십자 + 가운데 점
+      px(-6, -1, 5, 3, PX.line); px(2, -1, 5, 3, PX.line); px(-1, -6, 3, 5, PX.line); px(-1, 2, 3, 5, PX.line);
+      px(-5, 0, 4, 1, PX.white); px(2, 0, 4, 1, PX.white); px(0, -5, 1, 4, PX.white); px(0, 2, 1, 4, PX.white);
+      px(0, 0, 1, 1, PX.red);
+    }
+  }
   // 궁극기 마감 집중선 (E): 방 안의 보이는 적 모두에게 큰 피해, 바깥으로 밀어낸다
   function useSpecial() {
     const f = player.form, L = C.deadline_lines;
@@ -1622,7 +1727,8 @@
     if (mv.x) p.facing = Math.sign(mv.x);
     if (mv.x || mv.y) p.look = { x: mv.x, y: mv.y };
 
-    const manual = shootInput(), dir = manual || autoAim();
+    updateLasso(dt);
+    const manual = lasso ? null : shootInput(), dir = manual || (lasso ? null : autoAim());
     const shotPat = C.shot_patterns[shotId()];
     p.fireCd -= dt;
     if (shotPat.charge_time && manual) { // 충전형: 누르는 동안 모으고, 떼면 쏜다
@@ -2071,7 +2177,7 @@
 
   function killEnemy(e) {
     e.dead = true;
-    chatEvent(`${enemyName(e)} ${e.isBoss ? '격파!' : '처치'}`, e.isBoss ? 'boss' : 'kill');
+    chatEvent(e.isBoss ? `${enemyName(e)} 픽셀 해제! 방송으로 복귀` : `${enemyName(e)} 지움 → 채팅으로 복귀`, e.isBoss ? 'boss' : 'kill');
     SFX.kill();
     const P = e.def.params;
     if (e.def.behavior === 'splitter' && P && P.child) { // 분열: 작은 젤리로 나뉜다
@@ -2433,13 +2539,16 @@
     // 왼쪽 위: WASD 이동
     key(x0 + 24, y0, 22, 'W'); key(x0, y0 + 24, 22, 'A'); key(x0 + 24, y0 + 24, 22, 'S'); key(x0 + 48, y0 + 24, 22, 'D');
     label('이동', x0 + 78, y0 + 28);
-    // 오른쪽 위: 방향키 펜 쏘기
-    const ax = x1 - 70;
-    for (const [dx, dy, d] of [[24, 0, 'u'], [0, 24, 'l'], [24, 24, 'd'], [48, 24, 'r']]) {
-      key(ax + dx, y0 + dy, 22, '');
-      ctx.fillStyle = c; arrow(ax + dx + 8, y0 + dy + 8, d);
-    }
-    label('펜 쏘기', ax - 8 - pxWidth('펜 쏘기', true), y0 + 28);
+    // 오른쪽 위: 마우스 왼쪽 = 펜 쏘기, 오른쪽 = 올가미(마우스 그림: 몸통 + 누른 쪽 칠함)
+    const mouseIcon = (mx, my, side) => {
+      ctx.fillStyle = c;
+      ctx.fillRect(mx + 2, my, 14, 2); ctx.fillRect(mx, my + 2, 2, 18); ctx.fillRect(mx + 16, my + 2, 2, 18); ctx.fillRect(mx + 2, my + 20, 14, 2);
+      ctx.fillRect(mx + 8, my + 2, 2, 8); ctx.fillRect(mx + 2, my + 10, 14, 2);
+      if (side === 'l') ctx.fillRect(mx + 2, my + 2, 6, 8); else ctx.fillRect(mx + 10, my + 2, 6, 8);
+    };
+    const mx0 = x1 - 150;
+    mouseIcon(mx0, y0 + 2, 'l'); label('펜 쏘기', mx0 + 24, y0 + 6);
+    mouseIcon(mx0, y0 + 28, 'r'); label('올가미(둘러 그리기)', mx0 + 24, y0 + 32);
     // 왼쪽 아래: Shift 숨기 · Space 대시
     let x = key(x0, y1 - 48, 44, 'Shift'); label('퀵마스크 막기', x + 8, y1 - 44);
     x = key(x0, y1 - 22, 76, 'Space'); label('대시', x + 8, y1 - 18);
@@ -2450,7 +2559,7 @@
       for (const [k, t] of items) { const e = key(xx, y, 22, k); label(t, e + 4, y + 4); xx += wOf([k, t]) + 10; }
     };
     row([['Q', '외침'], ['F', '먹물'], ['E', '집중선']], y1 - 48);
-    row([['1', '펜'], ['2', '지우개'], ['3', '붓']], y1 - 22);
+    row([['1', '펜'], ['2', '지우개'], ['3', '올가미']], y1 - 22);
     ctx.restore();
   }
 
@@ -2978,6 +3087,7 @@
     else if (kind === 'stamp') { r(0, 0, 10, 1); r(0, 9, 10, 1); r(0, 0, 1, 10); r(9, 0, 1, 10); r(2, 2, 2, 6); r(6, 2, 2, 6); r(3, 4, 4, 2); }
     else if (kind === 'pen') { for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 1); r(0, 9, 1, 1); r(7, 0, 3, 2); }
     else if (kind === 'bucket') { r(2, 3, 7, 6); r(3, 1, 5, 1); r(2, 1, 1, 2); r(8, 1, 1, 2); r(9, 5, 1, 3); }
+    else if (kind === 'lasso') { r(2, 0, 6, 1); r(0, 1, 2, 1); r(8, 1, 2, 1); r(0, 2, 1, 3); r(9, 2, 1, 3); r(0, 5, 2, 1); r(8, 5, 2, 1); r(2, 6, 6, 1); r(3, 7, 1, 2); r(2, 9, 1, 1); }
     else if (kind === 'brush') { r(7, 0, 3, 3); for (let i = 0; i < 4; i++) r(4 + i - 1, 6 - i, 2, 1); r(0, 6, 4, 2); r(1, 8, 3, 1); r(0, 9, 2, 1); }
     else if (kind === 'dash') { for (let i = 0; i < 4; i++) { r(i, i + 1, 2, 1); r(i, 8 - i, 2, 1); r(i + 4, i + 1, 2, 1); r(i + 4, 8 - i, 2, 1); } }
     else if (kind === 'bolt') { r(5, 0, 3, 2); r(4, 2, 3, 2); r(2, 4, 6, 2); r(4, 6, 2, 2); r(3, 8, 2, 2); }
@@ -3037,7 +3147,7 @@
     // 도구 1 · 2 · 3: 펜 · 지우개 · 붓 (지금 든 도구는 밝게)
     const sy0 = UI.top + 4 + tools.length * 21 + 5;
     ctx.fillStyle = CSP.line; ctx.fillRect(3, sy0 - 3, 20, 1);
-    C.tools.forEach((tl, i) => drawTool(3, sy0 + i * 21, { icon: tl.id, key: String(i + 1), ready: true, cd: 0, active: (p.tool || 0) === i }));
+    C.tools.forEach((tl, i) => { const cd = tl.id === 'lasso' ? (p.lassoCd || 0) / C.lasso.cooldown : 0; drawTool(3, sy0 + i * 21, { icon: tl.id, key: String(i + 1), ready: cd <= 0, cd, active: (p.tool || 0) === i }); });
     // 오른쪽: 내비게이터(지도)
     const rx = W - UI.right + 3, rw = UI.right - 6;
     cspBox(rx, UI.top + 3, rw, 70);
@@ -3664,8 +3774,9 @@
       updateStorm(dt);
       updateDeadline(dt);
       updateCollapse(dt);
-      updateEnemies(dt);
-      updateBullets(dt);
+      const slow = lasso ? C.lasso.slow : 1; // 올가미를 그리는 동안: 적 · 탄이 느려진다(선택 집중)
+      updateEnemies(dt * slow);
+      updateBullets(dt * slow);
       updateLobs(dt);
       updateSkillFx(dt);
       if (lectureT > 0) lectureT -= dt;
@@ -3695,6 +3806,7 @@
     drawStorm();
     ctx.restore();
     drawNameTags();
+    drawLasso();
     drawDono();
     drawHud();
     if (talk && !talk.say) { // 시청자 채팅을 볼 때: 화면을 어둡게 하고 채팅만 밝게 · 굵은 빨간 테로 강조
@@ -3708,6 +3820,7 @@
     drawTalkFx();
     drawSayBubble();
     drawTalkHint();
+    drawCursor();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();
@@ -3731,6 +3844,6 @@
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }
   };
 })();

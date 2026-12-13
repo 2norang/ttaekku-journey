@@ -2615,6 +2615,14 @@
   function drawBody(x, footY, size, color, attr, label, opts) {
     const img = sprite(opts.sprite);
     const cy = footY - size / 2 - (opts.h || 0);
+    if (img && opts.anim != null && img.width === img.height * 4) { // 가로 4칸 움직임 시트(매니저 보스): 0 서기 · 1 걸음 · 2 힘 모으기 · 3 공격
+      const fw = img.height;
+      ctx.save();
+      if (opts.facing < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
+      ctx.drawImage(img, opts.anim * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      ctx.restore();
+      return;
+    }
     if (img) {
       // 가로 5칸 시트면 보는 방향에 맞는 칸(8방향 = 5칸 + 왼쪽 3칸 뒤집기), 한 장이면 좌우만 뒤집기
       const meta = AVATAR_SHEET[opts.sprite];
@@ -2836,7 +2844,8 @@
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
     drawBody(e.x, e.y, size, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
-      { sprite: def.sprite, facing: player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h });
+      { sprite: def.sprite, facing: player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
+        anim: e.isBoss ? (warn ? 2 : A ? 3 : Math.floor(time * 3) % 2) : null });
     ctx.globalAlpha = 1;
     if (e.bug) {
       ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.4 * Math.sin(time * 8)})`; ctx.lineWidth = 1;

@@ -404,7 +404,7 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
     if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
   }
 });
-test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 매니저 노랑', () => {
+test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 매니저 이노랑', () => {
   const f = D.worlds[0].floors;
   eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');
   eq(f.map(x => x.gimmick).join(','), 'none,eraser,ink,layer,deadline');

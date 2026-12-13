@@ -59,6 +59,7 @@
   const FLOOR = { x0: RX + T, y0: RY + T, x1: RX + RW - T, y1: RY + RH - T };
   const FCX = (FLOOR.x0 + FLOOR.x1) / 2, FCY = (FLOOR.y0 + FLOOR.y1) / 2;
   const DOOR_HALF = C.dungeon.door_width / 2;
+  const SIDE_DOOR_RISE = 14; // 옆벽 문이 바닥에서 위로 서 보이는 높이
   // 클립 스튜디오 같은 작업 화면: 위 메뉴줄 · 왼쪽 도구 팔레트 · 오른쪽 내비게이터/레이어/강좌 · 아래 상태줄.
   // 가운데 캔버스에 방을 정수배(2배)로 그리고, 방이 캔버스보다 크면 땍꾸를 따라 화면이 움직인다.
   const UI = { top: 14, left: 26, right: 124, bottom: 12 };
@@ -81,7 +82,8 @@
     ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
     ctx.imageSmoothingEnabled = false; // 확대할 때 도트가 번지지 않게(번지면 움직일 때 가장자리가 어른거림)
     updateCamera();
-    ctx.translate(Math.round(VIEW.cx), Math.round(VIEW.cy));
+    const [shx, shy] = talkShake(); // 대사 연출의 화면 흔들림(정수 픽셀)
+    ctx.translate(Math.round(VIEW.cx) + shx, Math.round(VIEW.cy) + shy);
     ctx.scale(VIEW.z, VIEW.z);
     ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
   }
@@ -550,7 +552,73 @@
   function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
   function renderTalk() {
     talkEl.style.display = 'none';
-    if (talk) chatPush(talk.lines[talk.i][0], talk.lines[talk.i][1]);
+    if (!talk) { if (player && player.exprT > 900) setExpr('normal', 0); return; }
+    const [who, text, cue] = talk.lines[talk.i];
+    chatPush(who, text);
+    talk.t0 = performance.now() / 1000;
+    if (cue && cue.expr) setExpr(cue.expr, 999);
+    if (cue && cue.fx === 'arrive') flashT = 0.33; // 빨려 들어간 뒤: 하얗게 번쩍하고 원고 파일 안
+  }
+  // 대사에 붙은 연출(fx): live 방송 화면 · suck 화면이 빨려 듦 · arrive 도착해서 두리번 · ready 준비
+  function talkFx() { const cue = talk && talk.lines[talk.i][2]; return cue ? cue.fx : null; }
+  function talkFxT() { return talk ? performance.now() / 1000 - talk.t0 : 0; }
+  function applyTalkFx() {
+    const fx = talkFx(), t = talkFxT();
+    if (!player || !fx) return;
+    if (fx === 'live' || fx === 'ready') player.look = { x: 0, y: 1 }; // 카메라(시청자)를 본다
+    if (fx === 'suck') player.look = { x: 0, y: -1 }; // 뒤(화면)를 돌아본다
+    if (fx === 'arrive') player.look = { x: [1, 1, -1, -1, 0][Math.floor(t / 0.55) % 5], y: 1 }; // 두리번
+  }
+  function talkShake() {
+    if (talkFx() !== 'suck') return [0, 0];
+    const t = talkFxT(), a = Math.min(3, 1 + Math.floor(t * 2));
+    return [Math.round(Math.sin(t * 53) * a), Math.round(Math.cos(t * 41) * a * 0.6)];
+  }
+  function drawTalkFx() {
+    const fx = talkFx(), t = talkFxT();
+    if (!fx) return;
+    ctx.save(); ctx.beginPath(); ctx.rect(VP.x, VP.y, VP.w, VP.h); ctx.clip();
+    if (fx === 'suck') { // 화면 가장자리부터 검게 말려 들어가고, 붉은 · 검은 테가 가운데로 빨려 든다
+      const k = Math.min(1, t / 1.6), band = Math.round(Math.min(VP.w, VP.h) * 0.28 * k);
+      ctx.fillStyle = '#0c0a09';
+      ctx.fillRect(VP.x, VP.y, VP.w, band); ctx.fillRect(VP.x, VP.y + VP.h - band, VP.w, band);
+      ctx.fillRect(VP.x, VP.y, band, VP.h); ctx.fillRect(VP.x + VP.w - band, VP.y, band, VP.h);
+      const maxIn = Math.min(VP.w, VP.h) / 2;
+      for (let i = 0; i < 6; i++) {
+        const d = Math.round((i / 6 + t * 0.7) % 1 * maxIn);
+        if (d < band) continue;
+        ctx.fillStyle = i % 2 ? '#b91c1c' : '#0c0a09';
+        const x0 = VP.x + d, y0 = VP.y + Math.round(d * VP.h / VP.w), ww = VP.w - d * 2, hh = VP.h - Math.round(d * VP.h / VP.w) * 2;
+        if (ww < 8 || hh < 8) continue;
+        ctx.fillRect(x0, y0, ww, 2); ctx.fillRect(x0, y0 + hh - 2, ww, 2); ctx.fillRect(x0, y0, 2, hh); ctx.fillRect(x0 + ww - 2, y0, 2, hh);
+      }
+    }
+    if (fx === 'live' || fx === 'suck') { // 방송 화면: LIVE 배지 · 시청자 수 · 아래 제목 띠. 빨려 들 때는 지직거린다
+      const glitch = fx === 'suck' ? Math.round(Math.sin(t * 37) * 4) : 0;
+      if (!(fx === 'suck' && Math.floor(t * 12) % 3 === 0)) {
+        const bx = VP.x + 8 + glitch, by = VP.y + 8;
+        const lw = pxWidth('LIVE', true) + 16;
+        ctx.fillStyle = PX.selLine; ctx.fillRect(bx, by, lw, 15);
+        ctx.fillStyle = PX.white; ctx.fillRect(bx + 4, by + 6, 4, 3); ctx.fillRect(bx + 5, by + 5, 2, 5);
+        pxText('LIVE', bx + 11, by + 1, PX.white, true);
+        const v = `시청 ${(1024 + Math.floor(t * 3)).toLocaleString()}명`, vw = pxWidth(v) + 8;
+        ctx.fillStyle = '#0c0a09'; ctx.fillRect(bx + lw + 2, by, vw, 15);
+        pxText(v, bx + lw + 6, by + 1, PX.white);
+        const title = '땍꾸 · 원고 1화 마감 방송', sub = '마감까지 48:00:00', tw = Math.max(pxWidth(title, true), pxWidth(sub)) + 16;
+        const tx = VP.x + 8 - glitch, ty = VP.y + VP.h - 40;
+        ctx.fillStyle = PX.selLine; ctx.fillRect(tx, ty, tw, 32);
+        ctx.fillStyle = PX.white; ctx.fillRect(tx + 1, ty + 1, tw - 2, 30);
+        ctx.fillStyle = PX.selLine; ctx.fillRect(tx + 1, ty + 1, 4, 30);
+        pxText(title, tx + 10, ty + 2, PX.ink, true);
+        pxText(sub, tx + 10, ty + 16, PX.dim);
+      }
+    }
+    if (fx === 'arrive') { // 머리 위 ?! 가 통통
+      const p = player, s = '?!', bob = Math.floor(t * 4) % 2;
+      const sx = Math.round(VIEW.cx + (p.x - cam.x) * VIEW.z), sy = Math.round(VIEW.cy + (p.y - AVATAR_SIZE * 0.9 - cam.y) * VIEW.z) - 24 - bob * 2;
+      pxText(s, sx - pxWidth(s, true), sy, PX.red, true, 2);
+    }
+    ctx.restore();
   }
   function drawChat(x, y, w, h) {
     // 흰 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
@@ -2099,24 +2167,39 @@
       let x, y, w, h;
       if (dir === 'up') { x = FCX - DOOR_HALF; y = RY - WALL_UP + 4; w = DOOR_HALF * 2; h = T + WALL_UP - 4; }
       else if (dir === 'down') { x = FCX - DOOR_HALF; y = FLOOR.y1; w = DOOR_HALF * 2; h = T; }
-      else if (dir === 'left') { x = RX; y = FCY - DOOR_HALF; w = T; h = DOOR_HALF * 2; }
-      else { x = FLOOR.x1; y = FCY - DOOR_HALF; w = T; h = DOOR_HALF * 2; }
+      // 옆벽 문: 벽 두께만큼 열린 문틀이 바닥에서 위로 서 있다(위 문과 같은 높이감). 바닥에 닿는 자리는 통로 폭 그대로
+      else if (dir === 'left') { x = RX; y = FCY - DOOR_HALF - SIDE_DOOR_RISE; w = T; h = DOOR_HALF * 2 + SIDE_DOOR_RISE; }
+      else { x = FLOOR.x1; y = FCY - DOOR_HALF - SIDE_DOOR_RISE; w = T; h = DOOR_HALF * 2 + SIDE_DOOR_RISE; }
       ctx.fillStyle = shade(frame.startsWith('#') ? frame : '#888888', -0.35); ctx.fillRect(x - 2, y - 1, w + 4, h + 4);
       ctx.fillStyle = frame; ctx.fillRect(x - 2, y - 2, w + 4, h + 3);
       const dg = ctx.createLinearGradient(x, y, x, y + h);
       dg.addColorStop(0, shade(th.door, 0.15)); dg.addColorStop(1, shade(th.door, -0.3));
       ctx.fillStyle = dg; ctx.fillRect(x, y, w, h);
+      if (dir === 'left' || dir === 'right') { // 옆문: 안쪽 문설주(벽 두께) 한 줄 · 바닥 문턱
+        const inner = dir === 'left' ? x + w - 3 : x;
+        ctx.fillStyle = shade(frame.startsWith('#') ? frame : '#888888', -0.2); ctx.fillRect(inner, y, 3, h);
+        ctx.fillStyle = th.floor[0]; ctx.fillRect(x, y + h - 3, w, 3);
+      }
       if (!open) { // 잠긴 문: 창살
         ctx.fillStyle = '#9ca3af';
-        if (w > h) for (let i = 3; i < w; i += 5) ctx.fillRect(x + i, y, 2, h);
-        else for (let i = 3; i < h; i += 5) ctx.fillRect(x, y + i, w, 2);
+        if (dir === 'up' || dir === 'down') for (let i = 3; i < w; i += 5) ctx.fillRect(x + i, y, 2, h);
+        else for (let i = 3; i < h - 3; i += 5) ctx.fillRect(x, y + i, w, 2);
       }
     }
   }
 
+  // 그림자: 납작한 도트 타원(가장자리 계단, 번짐 없음) 두 겹 — 바깥은 옅게, 발 밑 가운데는 진하게
   function drawShadow(x, y, w) {
-    ctx.fillStyle = 'rgba(0,0,0,0.35)';
-    ctx.beginPath(); ctx.ellipse(x, y, w / 2, w / 5, 0, 0, Math.PI * 2); ctx.fill();
+    const cx = Math.round(x), cy = Math.round(y) + 1;
+    const ring = (rx, ry) => {
+      for (let dy = -ry; dy <= ry; dy++) {
+        const hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
+        if (hw > 0) ctx.fillRect(cx - hw, cy + dy, hw * 2, 1);
+      }
+    };
+    const rx = Math.max(3, Math.round(w / 2)), ry = Math.max(1, Math.round(w / 9));
+    ctx.fillStyle = 'rgba(28,25,23,0.16)'; ring(rx, ry);
+    ctx.fillStyle = 'rgba(28,25,23,0.2)'; ring(Math.max(2, Math.round(rx * 0.62)), Math.max(1, ry - 1));
   }
 
   function drawBody(x, footY, size, color, attr, label, opts) {
@@ -2195,8 +2278,8 @@
   function idlePose(path) {
     const m = AVATAR_SHEET[path];
     if (!m || m.rows.breath == null) return ['idle', 0];
-    const bt = time % 7.4;
-    return [bt < 0.12 || (bt > 3.7 && bt < 3.82) || (bt > 4.0 && bt < 4.12) ? 'blink' : 'breath', Math.floor(time * 2.5) % 6];
+    const t = performance.now() / 1000, bt = t % 7.4; // 실제 시계: 대화로 게임이 멈춰도 숨은 쉰다
+    return [bt < 0.12 || (bt > 3.7 && bt < 3.82) || (bt > 4.0 && bt < 4.12) ? 'blink' : 'breath', Math.floor(t * 2.5) % 6];
   }
   function idleRow(path, expr) { const [pose, fr] = idlePose(path); return avatarRow(path, pose, fr, expr); }
   function playerRow(p) {
@@ -2216,7 +2299,7 @@
     // 무적 시간: 캐릭터를 지웠다 그렸다 하면 깜빡거려 보여서, 반투명으로만 표시한다
     const ghost = p.invuln > 0 ? 0.55 + 0.15 * Math.sin(time * 18) : 1;
     ctx.globalAlpha = ghost;
-    drawShadow(p.x, p.y, sz * (p.h > 2 ? 0.5 : 0.65));
+    drawShadow(p.x, p.y, sz * 0.56 * (1 - Math.min(0.45, (p.h || 0) / 30))); // 뜨면 그림자가 작아진다
     if (p.tempT > 0) {
       ctx.strokeStyle = `rgba(253,230,138,${0.5 + 0.5 * Math.sin(time * 12)})`;
       ctx.lineWidth = 1;
@@ -2705,7 +2788,7 @@
     // 강좌 패널
     const ty = ly + 74;
     drawChat(rx, ty, rw, H - UI.bottom - ty - 3); // 실시간 채팅(대사 · 강좌)
-    if (tut) { // 튜토리얼 말상자: 캔버스 위쪽
+    if (tut && !talk) { // 튜토리얼 말상자(대사 중에는 숨김): 캔버스 위쪽
       ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(VP.x + 9, VP.y + 7, VP.w - 16, 18);
       ctx.fillStyle = tut.okT > 0 ? '#dcfce7' : '#fffbeb'; ctx.fillRect(VP.x + 7, VP.y + 5, VP.w - 16, 18);
       ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.strokeRect(VP.x + 7.5, VP.y + 5.5, VP.w - 17, 17);
@@ -2762,7 +2845,7 @@
       { l: rx + 23, t: ly + 26, s: '몰입', c: 'tiny ttl' },
       { l: rx + 23, t: ly + 41, s: `BIT ${run.bits} · KEY ${run.keys}`, c: 'tiny' },
       { l: rx + 23, t: ly + 55.5, s: `아이템 ${run.items.length}${slotText()}`, c: 'tiny' },
-      { l: VP.x + 11, t: VP.y + 7.5, s: tut ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' },
+      { l: VP.x + 11, t: VP.y + 7.5, s: tut && !talk ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' },
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
     const html = rows.filter(r => r.s).map(r =>
@@ -3334,11 +3417,12 @@
       for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t <= 0) floaters.splice(i, 1);
       for (let i = splashes.length - 1; i >= 0; i--) { splashes[i].t -= dt; if (splashes[i].t <= 0) splashes.splice(i, 1); }
       if (msgT > 0 && msgT < 9000) { msgT -= dt; if (msgT <= 0) msgEl.textContent = ''; }
-      if (flashT > 0) flashT -= dt;
     }
+    if (flashT > 0) flashT -= dt; // 대사 연출의 번쩍임도 대화 중에 사라진다
     if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
 
     ctx.fillStyle = '#121218'; ctx.fillRect(0, 0, W, H);
+    applyTalkFx();
     beginWorldView();
     drawRoom();
     if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
@@ -3348,6 +3432,7 @@
     drawSkillFx();
     drawStorm();
     ctx.restore();
+    drawTalkFx();
     drawHud();
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }

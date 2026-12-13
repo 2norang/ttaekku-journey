@@ -509,8 +509,8 @@ GAME_DATA.bosses = [
   },
   {
     "id": "blank_terror", "name": "가량", "world": 0, "role": "mid",
-    "hp": 36, "size": 40, "speed": 26, "contact_damage": 1, "capacity": 20,
-    "code_family": "noise", "sprite": "assets/sprites/blank_terror.png", "color": "#f1f5f9",
+    "hp": 36, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 20,
+    "code_family": "noise", "sprite": "assets/sprites/boss_gayang.png", "color": "#f1f5f9",
     "phases": [
       {
         "hp_from": 1.0, "attribute": "guard", "element": "light",
@@ -532,8 +532,8 @@ GAME_DATA.bosses = [
   },
   {
     "id": "tangle_lump", "name": "차세인", "world": 0, "role": "mid",
-    "hp": 44, "size": 40, "speed": 30, "contact_damage": 1, "capacity": 28,
-    "code_family": "damaged", "sprite": "assets/sprites/tangle_lump.png", "color": "#6b7280",
+    "hp": 44, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 28,
+    "code_family": "damaged", "sprite": "assets/sprites/boss_chasein.png", "color": "#6b7280",
     "phases": [
       {
         "hp_from": 1.0, "attribute": "corrupt", "element": "wind",
@@ -555,13 +555,14 @@ GAME_DATA.bosses = [
   },
   {
     "id": "shaky_hand", "name": "너굴", "world": 0, "role": "mid",
-    "hp": 52, "size": 40, "speed": 28, "contact_damage": 1, "capacity": 36,
-    "code_family": "damaged", "sprite": "assets/sprites/shaky_hand.png", "color": "#1f2937",
+    "hp": 52, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 36,
+    "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "phases": [
       {
         "hp_from": 1.0, "attribute": "logic", "element": "dark",
         "patterns": [
           {"type": "aimed_spread", "count": 5, "spread_deg": 10, "speed": 110, "wait": 1.0},
+          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 1, "wait": 1.0},
           {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9},
           {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.2}
         ]
@@ -570,6 +571,7 @@ GAME_DATA.bosses = [
         "hp_from": 0.5, "name": "너굴 · 번진 펜선", "attribute": "corrupt", "element": "dark", "size_mult": 1.15,
         "patterns": [
           {"type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 0.9},
+          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 1.0},
           {"type": "aimed_spread", "count": 7, "spread_deg": 8, "speed": 120, "wait": 0.9},
           {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9}
         ]
@@ -577,23 +579,24 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "layer_knot", "name": "목버드", "world": 0, "role": "mid",
-    "hp": 60, "size": 40, "speed": 26, "contact_damage": 1, "capacity": 44,
-    "code_family": "noise", "sprite": "assets/sprites/layer_knot.png", "color": "#a78bfa",
+    "id": "layer_knot", "name": "주황문어", "world": 0, "role": "mid",
+    "hp": 60, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 44,
+    "code_family": "noise", "sprite": "assets/sprites/boss_jumun.png", "color": "#a78bfa",
     "phases": [
       {
         "hp_from": 1.0, "attribute": "mixed", "element": "water",
         "patterns": [
           {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.2},
-          {"type": "summon", "enemy": "paint_drop", "count": 1, "max_adds": 2, "wait": 1.0},
+          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 1.0},
           {"type": "aimed_spread", "count": 5, "spread_deg": 12, "speed": 105, "wait": 1.0}
         ]
       },
       {
-        "hp_from": 0.5, "name": "목버드 · 레이어 병합 실패", "attribute": "guard", "element": "light", "size_mult": 1.15,
+        "hp_from": 0.5, "name": "주황문어 · 레이어 병합 실패", "attribute": "guard", "element": "light", "size_mult": 1.15,
         "patterns": [
           {"type": "bounce_ring", "count": 12, "speed": 90, "bounces": 2, "wait": 1.1},
           {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.2},
+          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 4, "wait": 0.9},
           {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.0}
         ]
       }
@@ -601,8 +604,8 @@ GAME_DATA.bosses = [
   },
   {
     "id": "deadline_demon", "name": "노랑", "world": 0, "role": "world",
-    "hp": 110, "size": 56, "speed": 24, "contact_damage": 1, "capacity": 80,
-    "code_family": "noise", "sprite": "assets/sprites/deadline_demon.png", "color": "#dc2626",
+    "hp": 110, "size": 48, "speed": 24, "contact_damage": 1, "capacity": 80,
+    "code_family": "noise", "sprite": "assets/sprites/boss_norang.png", "color": "#dc2626",
     "phases": [
       {
         "hp_from": 1.0, "name": "노랑 · D-1", "attribute": "mixed", "element": "fire",

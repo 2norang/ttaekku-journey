@@ -255,42 +255,56 @@ def inorang(f):
     p.outline(); return p.img()
 
 
-# ---------- 비디피아: 하얀 둥근 얼굴에 검은 선 · 휘갈긴 머리 · 큰 동그란 눈 · 메롱 ----------
+# ---------- 비디피아: 흰 바탕 · 검은 선 낙서체 남자 얼굴(프로필 썸네일 assets/ref/vidipia_ref.png) ----------
+# 부스스한 곱슬 머리(흰 머리에 검은 선), 굵은 앞머리 선, 붙어 있는 동그란 큰 눈(검은 눈동자 + 비스듬한 흰 반사), 오른쪽 귀, 메롱
 def bdpia(f):
     o = pose_off(f); p = Pix(48, 48)
-    wht, wht_d, wht_l = hexc('#f4f4f5'), hexc('#d4d4d8'), WHITE
+    wht, wht_d, wht_l = hexc('#f4f5f7'), hexc('#d9dce1'), WHITE
     b = o['bob']
-    # 작은 몸 · 발
-    p.ell(24, 40 + b, 8 + o['sq'], 5, wht, wht_d)
+    # 몸: 흰 티 · 검은 선, 발
+    p.ell(24, 41 + b * 0.5, 8 + o['sq'], 4.5, wht, wht_d)
+    p.ink([(24, 38 + b), (24, 39 + b)])  # 티 가운데 선
     for sx in (-1, 1):
-        p.ell(24 + sx * 4, 45 - (1 if o['step'] and sx < 0 else 0), 2.5, 1.5, wht, wht_d)
-    if f == 3:
-        p.ell(35, 35 + b, 3, 2, wht, wht_d)
-    # 큰 둥근 머리
-    hy = 21 + b
-    p.ell(24, hy, 17 + o['sq'], 16 - o['sq'] * 0.5, wht, wht_d, wht_l, shade=0.6)
-    # 휘갈긴 머리카락(검은 선 고리들)
-    curl = [(13, 13), (14, 11), (16, 10), (18, 11), (18, 13), (16, 14), (19, 8), (21, 7), (23, 7), (25, 8), (24, 10), (22, 10),
-            (27, 7), (29, 6), (31, 7), (32, 9), (30, 10), (33, 11), (35, 12), (36, 14), (34, 15), (12, 16), (36, 17)]
-    p.ink([(x, y + b + (1 if f == 3 and x % 2 else 0)) for x, y in curl])
-    # 앞머리 선
-    p.ink([(x, hy - 5 + (x % 4 == 0)) for x in range(15, 34)])
-    # 큰 동그란 눈 두 개(가운데로 붙음) — 테두리 + 큰 검은 눈동자
-    for sx in (-1, 1):
-        ex = 24 + sx * 4
-        p.ell(ex, hy + 1, 4, 4, WHITE)
-        for (dx, dy) in [(-3, -2), (-2, -3), (-1, -4), (0, -4), (1, -4), (2, -3), (3, -2), (4, -1), (4, 0), (4, 1), (3, 2), (2, 3), (1, 4), (0, 4), (-1, 4), (-2, 3), (-3, 2), (-4, 1), (-4, 0), (-4, -1)]:
-            p.ink([(ex + dx, hy + 1 + dy)])
-        pe = 1 if f == 2 else 0  # 힘 모을 때 눈동자가 가운데로 몰림
-        p.ell(ex - sx * pe, hy + 1.5, 2.2, 2.4, K)
-        p.put(ex - sx * pe - 1, hy, WHITE)
-    # 볼 선 · 메롱
-    p.ink([(12, hy + 6), (13, hy + 7), (35, hy + 7), (36, hy + 6)])
-    p.ink([(x, hy + 8) for x in range(20, 29)])
-    tl = 3 if f == 3 else 2
-    p.ell(25, hy + 9 + tl / 2, 2, tl / 2 + 1, hexc('#f472b6'))
-    p.ink([(23, hy + 9), (23, hy + 10), (27, hy + 9), (27, hy + 10)])
-    p.outline(); return p.img()
+        p.ell(24 + sx * 4, 45.5 - (1 if o['step'] and sx < 0 else 0), 2.5, 1.5, wht, wht_d)
+    if f == 3:  # 공격: 오른팔을 들어 손가락질
+        p.ell(35, 36 + b, 3, 2, wht, wht_d); p.ink([(38, 35 + b), (39, 34 + b)])
+    hy = 20 + b
+    # 귀(오른쪽) — 머리보다 먼저(얼굴이 덮는다)
+    p.ell(39 + o['sq'], hy + 4, 3.2, 4, wht, wht_d)
+    # 머리 · 얼굴(한 덩어리, 아래가 조금 넓은 얼굴)
+    p.ell(23, hy + 1, 16 + o['sq'], 14 - o['sq'] * 0.5, wht, wht_d, wht_l, shade=0.66)
+    # 부스스한 머리: 위쪽에 겹친 둥근 덩이들(외곽선이 울퉁불퉁해진다)
+    for (x, y, r) in [(10, hy - 6, 4.5), (15, hy - 10, 5), (22, hy - 12, 5.2), (29, hy - 11, 5), (35, hy - 7, 4.5), (8, hy - 1, 3.5)]:
+        p.ell(x, y + (1 if f == 3 and x > 20 else 0), r, r, wht, wht_d)
+    p.outline()  # 여기까지 바깥 외곽선, 아래는 안쪽 선
+    # 귀 안 선
+    p.ink([(40, hy + 3), (40, hy + 4), (39, hy + 5)])
+    # 머리 덩이 사이 곱슬 선
+    for pts in [[(13, hy - 7), (14, hy - 8), (16, hy - 8)], [(20, hy - 9), (22, hy - 10), (24, hy - 9)], [(28, hy - 8), (30, hy - 9), (31, hy - 8)], [(34, hy - 4), (35, hy - 5)]]:
+        p.ink(pts)
+    # 굵은 앞머리 선(2줄, 물결) + 이마로 내려온 곱슬 두 가닥
+    for x in range(9, 37):
+        y = hy - 3 + (1 if x % 6 in (2, 3) else 0)
+        p.ink([(x, y), (x, y + 1)] if 13 <= x <= 33 else [(x, y)])
+    p.ink([(17, hy - 1), (18, hy), (17, hy + 1), (16, hy)])
+    p.ink([(27, hy - 1), (28, hy), (29, hy - 1)])
+    # 큰 눈 두 개(붙어 있음): 검은 테 → 검은 눈동자 → 비스듬한 흰 반사
+    pe = 1 if f == 2 else 0
+    for k, ex in enumerate((19, 27)):
+        ey = hy + 4
+        p.ell(ex, ey, 4.2, 4.2, K)
+        p.ell(ex, ey, 3.2, 3.2, WHITE)
+        p.ell(ex + (pe if k == 0 else -pe), ey + 0.5, 2.6, 2.6, K)
+        p.put(ex - 1 + (pe if k == 0 else -pe), ey - 1, WHITE); p.put(ex + (pe if k == 0 else -pe), ey - 2, WHITE)
+    # 입: 왼쪽 짧은 선 + 가운데 메롱(분홍 혀, 가운데 선)
+    p.ink([(12, hy + 10), (13, hy + 11), (14, hy + 11), (15, hy + 11)])
+    p.ink([(x, hy + 11) for x in range(20, 27)])
+    tl = 4 if f == 3 else 3
+    p.rect(21, hy + 12, 26, hy + 12 + tl, hexc('#f9a8d4'))
+    p.ink([(20, hy + 12 + y) for y in range(tl)] + [(26, hy + 12 + y) for y in range(tl)] + [(x, hy + 12 + tl) for x in range(21, 26)])
+    p.ink([(23, hy + 13), (23, hy + 12 + tl - 1)])
+    p.put(23, hy + 14, hexc('#f472b6'))
+    return p.img()
 
 
 # ---------- 나체: 회색 · 민트 상자 로봇(안테나 · 네모 얼굴판 · 가슴 칸 · 집게손) 24×24 ----------

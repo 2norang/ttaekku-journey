@@ -19,9 +19,11 @@ GAME_DATA.partners = [
     "unlock": null,
     "routes": {
       "normal":   { "forms": ["flareback", "volcano", "corona_drake"], "tags": {},                    "code_unlock": null },
-      "variant":  { "forms": ["flareback", "bluefuse"],                "tags": { "machine": 2, "thunder": 1 }, "code_unlock": { "family": "machine", "count": 40 } },
-      "overload": { "forms": ["flareback", "thermal_run"],             "tags": { "damaged": 3 },      "code_unlock": { "family": "damaged", "count": 30 } }
-    }
+      "variant":  { "forms": ["flareback", "bluefuse"],                "tags": { "gear": 2 },         "code_unlock": null },
+      "overload": { "forms": ["flareback", "thermal_run"],             "tags": { "caffeine": 2 },     "code_unlock": null }
+    },
+    "route_labels": { "normal": "펜선", "variant": "디지털", "overload": "각성" },
+    "stage_labels": { "1": "신인", "2": "연재", "3": "작업 스타일", "4": "장인" }
     },
   {
     "id": "daon",

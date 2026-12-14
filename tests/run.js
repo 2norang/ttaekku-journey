@@ -87,7 +87,7 @@ test('메타: 월드 0을 깨면 프로스 · 패킷 사막 · 하드가 열림'
 });
 test('메타: 난이도 배율로 기록 조각이 늘어남', () => eq(Core.Meta.fragmentsFor({ floorsCleared: 2, fragmentMult: 1.5 }, D.config.meta.fragments), Math.round(2 * D.config.meta.fragments.per_floor * 1.5)));
 test('메타: 3단계 저장의 클리어 수를 월드 0 기본으로 옮김', () => eq(Core.Meta.normalize({ clears: 2 }).clearsBy['0:normal'], 2));
-test('메타: 코드로 열린 루트 목록', () => eq(Core.Meta.codeRoutes(D.partners, { machine: 40, noise: 40 }).join(','), 'hangyeol:variant,daon:variant'));
+test('메타: 코드로 열린 루트 목록', () => eq(Core.Meta.codeRoutes(D.partners, { machine: 40, noise: 40 }).join(','), 'daon:variant'));
 test('메타: 오늘의 시드는 같은 날 같음', () => eq(Core.Meta.dailySeed(new Date(2026, 11, 11)), Core.Meta.dailySeed(new Date(2026, 11, 11, 23))));
 
 console.log('근접 판정');
@@ -237,16 +237,17 @@ test('플레어백: 후보 3개 (볼카노 · 블루퓨즈 · 써멀런)', () =>
   const c = EvolutionResolver.resolve(partner, 'flareback', {}, {});
   eq(c.map(x => x.formId).sort().join(','), 'bluefuse,thermal_run,volcano');
 });
-test('플레어백: 코드가 없으면 변이·폭주는 잠김', () => {
+test('연재 땍꾸: 태그가 모자라면 디지털 브러시 · 각성 작가는 잠김', () => {
   const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3, damaged: 3 }, {});
   eq(c.find(x => x.formId === 'bluefuse').available, false);
   eq(c.find(x => x.formId === 'thermal_run').available, false);
   eq(c.find(x => x.formId === 'volcano').available, true);
 });
-test('플레어백: 기계 태그 2 · 번개 1 + 기계 코드 40이면 블루퓨즈 열림, 정규도 그대로 열림', () => {
-  const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 2, thunder: 1 }, { machine: 40 });
+test('연재 땍꾸: 장비 태그 2면 디지털 브러시, 카페인 2면 각성 작가가 열림(코드 없이), 깔끔 펜선도 그대로', () => {
+  const c = EvolutionResolver.resolve(partner, 'flareback', { gear: 2, caffeine: 2 }, {});
   const b = c.find(x => x.formId === 'bluefuse');
   eq(b.available, true); eq(b.route, 'variant');
+  eq(c.find(x => x.formId === 'thermal_run').available, true);
   eq(c.find(x => x.formId === 'volcano').available, true);
 });
 test('정규 루트는 어떤 태그·코드에서도 늘 열림', () => {
@@ -383,9 +384,9 @@ test('영구 강화 효과가 런 보너스로', () => {
 });
 test('진화 조건 코드 = 저장 + 이번 런', () => { const t = Meta.totalCodes({ machine: 30 }, { machine: 10, noise: 1 }); eq(t.machine, 40); eq(t.noise, 1); });
 test('저장 코드로 변이 루트가 열림', () => {
-  const P = D.partners[0];
-  const codes = Meta.totalCodes({ machine: 40 }, {});
-  const c = Core.EvolutionResolver.resolve(P, 'flareback', { machine: 2, thunder: 1 }, codes).find(x => x.formId === 'bluefuse');
+  const P = D.partners.find(x => x.id === 'daon');
+  const codes = Meta.totalCodes({ noise: 40 }, {});
+  const c = Core.EvolutionResolver.resolve(P, 'crispine', { purify: 1, light: 1 }, codes).find(x => x.formId === 'prismatic');
   eq(c.available, true);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));

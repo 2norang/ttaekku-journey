@@ -2299,7 +2299,7 @@
   function reasonText(r) {
     const parts = [];
     for (const m of r.missingTags) parts.push(`${C.tags[m.tag].label} ${m.have}/${m.need}`);
-    if (r.codeLock) parts.push(`${C.code_families[r.codeLock.family] || r.codeLock.family} 코드 ${r.codeLock.have}/${r.codeLock.need}`);
+    if (r.codeLock && !PARTNER.route_labels) parts.push(`${C.code_families[r.codeLock.family] || r.codeLock.family} 코드 ${r.codeLock.have}/${r.codeLock.need}`);
     return parts.join(', ');
   }
 
@@ -2308,15 +2308,14 @@
     const cards = cands.map((c, i) => {
       const m = MON[c.formId];
       const routes = c.reasons.map(r => {
-        const lbl = C.route_labels[r.route];
+        const lbl = (PARTNER.route_labels || C.route_labels)[r.route];
         if (r.route === 'normal') return `<div class="ok">${lbl} 루트 — 늘 열림</div>`;
         return r.ok ? `<div class="ok">${lbl} 루트 조건 충족</div>` : `<div class="no">${lbl}: ${reasonText(r)}</div>`;
       }).join('');
       return `<div class="card ${i === sel ? 'sel' : ''} ${c.available ? '' : 'locked'}">
         <div class="name">${m.name}</div>
-        <div class="sub">${C.stage_labels[m.stage]} · ${C.move_skills[m.move_skill].label}</div>
-        <div class="sub">${C.specials[m.special.name].label}</div>
-        <div class="sub">용량 <b>${playerCapacity(m)}${C.capacity.unit}</b> (지금 ${playerCapacity(player.baseForm)}${C.capacity.unit})</div>
+        <div class="sub">${(PARTNER.stage_labels || C.stage_labels)[m.stage]} · ${m.attacks.shot}</div>
+        ${m.style ? `<div class="sub"><b>${m.style}</b></div>` : `<div class="sub">${C.specials[m.special.name].label}</div>`}
         ${routes}
         ${c.available ? '' : '<div class="no">잠김</div>'}
       </div>`;
@@ -2325,6 +2324,7 @@
     evoEl.innerHTML = `<div class="title">진화 기회 — ${player.baseForm.name}</div>
       <div class="cards">${cards}</div>
       <div class="foot">소지 태그: ${tags}<br>← → 고르기 · Enter 또는 Space 진화</div>`;
+    if (PARTNER.route_labels) evoEl.querySelector('.title').textContent = `작업 스타일 고르기 — ${player.baseForm.name}`;
   }
 
   function updateEvoMenu() {

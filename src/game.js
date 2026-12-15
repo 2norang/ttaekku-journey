@@ -1656,7 +1656,11 @@
     player.invuln = C.player.invuln_time + run.mods.invuln_add + (calm ? calm.add : 0);
     hitThisRoom = true;
     SFX.hurt();
-    if (player.hp > 0) voice('hurt');
+    // 처음 맞으면 '아!', hurt_combo_time초 안에 또 맞으면(2번째 · 3번째 …) '아오 빡쳐'
+    const now = time;
+    player.hurtCombo = now - (player.lastHurtT ?? -99) <= (VOICE.hurt_combo_time || 8) ? (player.hurtCombo || 0) + 1 : 1;
+    player.lastHurtT = now;
+    if (player.hp > 0) voice(player.hurtCombo >= 2 ? 'hurt_again' : 'hurt');
     const faith = virtue('revive_once');
     if (player.hp <= 0 && faith && !run.revived) {
       run.revived = true;
@@ -1793,8 +1797,10 @@
     if (p.shoutT > 0) { p.shoutT -= dt; if (p.shoutT <= 0) { shoutBubble(p.shoutDir); voice('shout'); } }
 
     if (run.cartT > 0) { run.cartT -= dt; if (run.cartT <= 0) { run.cartForm = null; showMsg('카트리지가 다 닳았습니다', 1); } }
-    for (let k = 0; k < C.tools.length; k++) if (pressed('item_' + (k + 1)) && p.tool !== k) { // 숫자로 도구 바꾸기
-      p.tool = k; p.toolSwapped = true; SFX.item(); voice('tool_' + C.tools[k].id);
+    for (let k = 0; k < C.tools.length; k++) if (pressed('item_' + (k + 1))) { // 숫자로 도구 바꾸기(같은 도구를 다시 눌러도 이름을 말한다)
+      voice('tool_' + C.tools[k].id);
+      if (p.tool === k) continue;
+      p.tool = k; p.toolSwapped = true; SFX.item();
       floatText(p.x, p.y - 46, C.tools[k].label, '#fde68a');
     }
     for (let i = run.buffs.length - 1; i >= 0; i--) if ((run.buffs[i].t -= dt) <= 0) run.buffs.splice(i, 1);

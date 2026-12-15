@@ -539,7 +539,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "tangle_lump", "name": "차세인", "world": 0, "role": "mid",
-    "hp": 44, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 28,
+    "hp": 52, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/boss_chasein.png", "color": "#6b7280",
     "phases": [
       {
@@ -561,14 +561,15 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "shaky_hand", "name": "너굴", "world": 0, "role": "mid",
-    "hp": 52, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 36,
+    "id": "shaky_hand", "name": "너굴", "world": 0, "role": "world",
+    "hp": 80, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 60,
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "move": {"type": "scamper", "speed": 150, "dash": 0.3, "pause": 0.12, "near": 50, "far": 120, "phase_mult": 1.2},
     "phases": [
       {
         "hp_from": 1.0, "attribute": "logic", "element": "dark",
         "patterns": [
+          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 0.8},
           {"type": "pounce", "count": 2, "side": 52, "jitter": 14, "hop": 0.24, "telegraph": 0.34, "speed": 240, "time": 0.2, "radius": 20, "damage": 1, "wait": 0.8},
           {"type": "slam", "telegraph": 0.7, "radius": 28, "damage": 1, "wait": 0.8},
           {"type": "pounce", "count": 3, "side": 48, "jitter": 18, "hop": 0.22, "telegraph": 0.3, "speed": 250, "time": 0.2, "radius": 20, "damage": 1, "wait": 1.0},
@@ -578,10 +579,37 @@ GAME_DATA.bosses = [
       {
         "hp_from": 0.5, "name": "너굴 · 번진 펜선", "attribute": "corrupt", "element": "dark", "size_mult": 1.15,
         "patterns": [
+          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 0.8},
           {"type": "pounce", "count": 4, "side": 48, "jitter": 18, "hop": 0.2, "telegraph": 0.26, "speed": 270, "time": 0.2, "radius": 22, "damage": 1, "wait": 0.7},
           {"type": "slam", "telegraph": 0.6, "radius": 32, "damage": 1, "wait": 0.6},
           {"type": "charge", "telegraph": 0.4, "speed": 240, "time": 0.45, "wait": 0.5},
           {"type": "pounce", "count": 3, "side": 44, "jitter": 20, "hop": 0.18, "telegraph": 0.24, "speed": 280, "time": 0.2, "radius": 22, "damage": 1, "wait": 0.9}
+        ]
+      }
+    ]
+  },
+  {
+    "id": "mokbird", "name": "목버드", "world": 0, "role": "mid",
+    "hp": 56, "size": 48, "speed": 32, "contact_damage": 1, "capacity": 40,
+    "code_family": "noise", "sprite": "assets/sprites/boss_mokbird.png", "color": "#e884cc",
+    "move": {"type": "scamper", "speed": 140, "dash": 0.28, "pause": 0.16, "near": 60, "far": 130, "phase_mult": 1.2},
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "guard", "element": "wind",
+        "patterns": [
+          {"type": "ring", "count": 10, "speed": 80, "repeat": 2, "gap": 0.3, "wait": 1.1},
+          {"type": "pounce", "count": 2, "side": 52, "jitter": 14, "hop": 0.24, "telegraph": 0.34, "speed": 230, "time": 0.2, "radius": 20, "damage": 1, "wait": 0.9},
+          {"type": "aimed_spread", "count": 5, "spread_deg": 18, "speed": 100, "wait": 1.1},
+          {"type": "bounce_ring", "count": 8, "speed": 80, "bounces": 1, "wait": 1.2}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "목버드 · 망점 눈보라", "attribute": "mixed", "element": "light", "size_mult": 1.15,
+        "patterns": [
+          {"type": "ring", "count": 14, "speed": 85, "repeat": 3, "gap": 0.25, "wait": 1.0},
+          {"type": "pounce", "count": 3, "side": 48, "jitter": 18, "hop": 0.2, "telegraph": 0.28, "speed": 250, "time": 0.2, "radius": 22, "damage": 1, "wait": 0.8},
+          {"type": "bounce_ring", "count": 12, "speed": 85, "bounces": 1, "wait": 1.0},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 22, "speed": 110, "wait": 0.9}
         ]
       }
     ]
@@ -595,6 +623,7 @@ GAME_DATA.bosses = [
       {
         "hp_from": 1.0, "attribute": "mixed", "element": "water",
         "patterns": [
+          {"type": "summon", "enemy": "typo_bug", "count": 1, "max_adds": 2, "wait": 0.8},
           {"type": "ink_stream", "telegraph": 0.5, "count": 7, "speed": 120, "gap": 0.07, "wobble_deg": 9, "repeat": 1, "wait": 1.0},
           {"type": "ink_lob", "count": 3, "spread": 36, "flight": 0.9, "radius": 16, "pool_time": 3, "slow": 0.55, "damage": 1, "wait": 1.1},
           {"type": "slam", "telegraph": 0.7, "radius": 30, "damage": 1, "wait": 1.0, "self": true},
@@ -604,6 +633,7 @@ GAME_DATA.bosses = [
       {
         "hp_from": 0.5, "name": "주황문어 · 먹물 대폭발", "attribute": "guard", "element": "dark", "size_mult": 1.15,
         "patterns": [
+          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 0.8},
           {"type": "ink_stream", "telegraph": 0.4, "count": 8, "speed": 130, "gap": 0.06, "wobble_deg": 12, "repeat": 2, "wait": 0.9},
           {"type": "ink_lob", "count": 4, "spread": 44, "flight": 0.85, "radius": 16, "pool_time": 4.5, "slow": 0.5, "damage": 1, "wait": 0.9},
           {"type": "ring", "count": 6, "speed": 80, "repeat": 7, "gap": 0.2, "ink": true, "wait": 1.0},
@@ -640,15 +670,15 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "world",
-    "hp": 110, "size": 48, "speed": 24, "contact_damage": 1, "capacity": 80,
+    "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "mid",
+    "hp": 44, "size": 48, "speed": 24, "contact_damage": 1, "capacity": 28,
     "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",
     "phases": [
       {
         "hp_from": 1.0, "name": "이노랑 · D-1", "attribute": "mixed", "element": "fire",
         "patterns": [
           {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 110, "wait": 1.0},
-          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 1.0},
+          {"type": "summon", "enemy": "bubble_mob", "count": 2, "max_adds": 3, "wait": 1.0},
           {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.1}
         ]
       },
@@ -657,7 +687,7 @@ GAME_DATA.bosses = [
         "patterns": [
           {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 22, "damage": 1, "wait": 1.1},
           {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 0.9},
-          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 1, "wait": 1.0}
+          {"type": "summon", "enemy": "slime_halo", "count": 1, "max_adds": 1, "wait": 1.0}
         ]
       },
       {

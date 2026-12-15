@@ -3,7 +3,7 @@
 // figure kit (form tones in albedo, one outline, key from the upper left), after assets/ref/fans_clean.webp.
 // A small girl: long grey-blue hair falling to her knees (darker, bluer at the ends), side strands and bangs, a little
 // round mouth, blush, a black sleeveless high-neck dress, one hand on her hip, the other swinging a jagged black effect
-// line. Cells 56 px apart on a flat grey key; cut with cut_garyang.py. Rest space: u = screen x, v up, (0, 0) between the feet.
+// line. Cells 56 px apart on a flat grey key; cut with cut_boss.py (boss_garyang). Rest space: u = screen x, v up, (0, 0) between the feet.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, sheetEnv,
   makeStyle, createFigure } from './engine/pixelcore.js';
 

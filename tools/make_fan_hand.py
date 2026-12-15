@@ -1,6 +1,8 @@
 """팬 캐릭터 9명을 직접 그린 24×24 도트 (자동 축소로는 알아보기 어려워서).
 지니 · 비옹 · 주문 · 차세인 · 너굴 · 나체 · 오가 · 노랑 · 감자깡
 python tools/make_fan_hand.py → assets/sprites/<적 id>.png, assets/sprites/fans_hand_preview.png
+
+주의: 지니(blank_ghost) · 오가(typo_bug) · 감자깡(ink_blot)은 tools/pixelcore/fans.js 그림으로 바뀌었다. main을 돌리면 덮어쓴다.
 """
 import os
 from PIL import Image

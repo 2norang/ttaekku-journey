@@ -1,8 +1,10 @@
 // 보스. 공용 보스 컨트롤러 하나가 phases를 읽어 움직인다.
 // hp_from: 이 페이즈가 시작되는 체력 비율. 페이즈가 넘어갈 때 1.5초 무적(config.boss.phase_invuln)과 속성 변경.
 // 패턴: aimed_spread(조준 부채꼴) / ring(원형) / charge(돌진) / summon(소환) / slam(내려찍기 장판)
+//       pounce(근접: 플레이어 왼쪽 · 오른쪽 옆자리로 번갈아 뛰어가 짧게 덮치고 할퀸다, count번)
 //       burrow(모래 속으로 숨어 플레이어 쪽으로 간 뒤 튀어나오며 원형탄. 숨은 동안 무적)
 //       bounce_ring(벽에 bounces번 튕기는 원형탄) / stack(둘레에 멈춘 탄을 count개 쌓았다가 hold초 뒤 바깥으로 터뜨림)
+// move: {"type": "scamper"} 패턴 사이에 8방향으로 짧고 빠르게 뛰었다 멈췄다 한다(좌우를 가장 자주). 없으면 천천히 다가간다
 // 페이즈의 name: 있으면 그 페이즈 동안 보스 이름이 바뀐다(리플렉스 퀸·뒷면, 3인 관리자 · 푸시/팝/피크).
 // 6단계: shock(방 전체 감전 예고, safe개의 안전 지대 밖이면 피해) / rewind(예고 뒤 적 탄을 거꾸로 돌리고, back초 전 체력으로 최대 heal_max까지 회복)
 //        mimic(지난 런에서 쓴 형태의 궁극기 모양을 적 탄으로 흉내). 레거시 · 잔상은 지난 월드 보스의 페이즈를 그대로 빌린다.
@@ -557,23 +559,24 @@ GAME_DATA.bosses = [
     "id": "shaky_hand", "name": "너굴", "world": 0, "role": "mid",
     "hp": 52, "size": 48, "speed": 28, "contact_damage": 1, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
+    "move": {"type": "scamper", "speed": 150, "dash": 0.3, "pause": 0.12, "near": 50, "far": 120, "phase_mult": 1.2},
     "phases": [
       {
         "hp_from": 1.0, "attribute": "logic", "element": "dark",
         "patterns": [
-          {"type": "aimed_spread", "count": 5, "spread_deg": 10, "speed": 110, "wait": 1.0},
-          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 1, "wait": 1.0},
-          {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9},
-          {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 1.2}
+          {"type": "pounce", "count": 2, "side": 52, "jitter": 14, "hop": 0.24, "telegraph": 0.34, "speed": 240, "time": 0.2, "radius": 20, "damage": 1, "wait": 0.8},
+          {"type": "slam", "telegraph": 0.7, "radius": 28, "damage": 1, "wait": 0.8},
+          {"type": "pounce", "count": 3, "side": 48, "jitter": 18, "hop": 0.22, "telegraph": 0.3, "speed": 250, "time": 0.2, "radius": 20, "damage": 1, "wait": 1.0},
+          {"type": "charge", "telegraph": 0.5, "speed": 210, "time": 0.45, "wait": 0.8}
         ]
       },
       {
         "hp_from": 0.5, "name": "너굴 · 번진 펜선", "attribute": "corrupt", "element": "dark", "size_mult": 1.15,
         "patterns": [
-          {"type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 0.9},
-          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 1.0},
-          {"type": "aimed_spread", "count": 7, "spread_deg": 8, "speed": 120, "wait": 0.9},
-          {"type": "burrow", "dive": 0.5, "travel": 1.6, "speed": 85, "telegraph": 0.6, "count": 10, "ring_speed": 80, "wait": 0.9}
+          {"type": "pounce", "count": 4, "side": 48, "jitter": 18, "hop": 0.2, "telegraph": 0.26, "speed": 270, "time": 0.2, "radius": 22, "damage": 1, "wait": 0.7},
+          {"type": "slam", "telegraph": 0.6, "radius": 32, "damage": 1, "wait": 0.6},
+          {"type": "charge", "telegraph": 0.4, "speed": 240, "time": 0.45, "wait": 0.5},
+          {"type": "pounce", "count": 3, "side": 44, "jitter": 20, "hop": 0.18, "telegraph": 0.24, "speed": 280, "time": 0.2, "radius": 22, "damage": 1, "wait": 0.9}
         ]
       }
     ]

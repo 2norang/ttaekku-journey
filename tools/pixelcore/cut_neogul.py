@@ -15,9 +15,11 @@ for y in range(H):
     for x in range(W):
         if px[x,y][3] and near(px[x,y]): px[x,y]=(0,0,0,0)
 bb=im.getbbox(); print('all bbox',bb)
-sh=Image.new('RGBA',(192,48),(0,0,0,0))
-for f in range(4):
+N=(W-8)//56
+bot=max(im.crop((28+f*56-28,0,28+f*56+28,H)).getbbox()[3] for f in range(N))  # one ground line for every cell
+print('ground',bot)
+sh=Image.new('RGBA',(48*N,48),(0,0,0,0))
+for f in range(N):
     cx=28+f*56; big=im.crop((cx-28,0,cx+28,H)); print(f,big.getbbox())
-    bot=big.getbbox()[3]  # last row +1
     sh.paste(im.crop((cx-24,bot-48,cx+24,bot)),(f*48,0))
 sh.save(out)

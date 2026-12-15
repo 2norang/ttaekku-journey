@@ -342,14 +342,26 @@ def oga():
 BOSSES = {'boss_neogul': neogul, 'boss_chasein': chasein, 'boss_jumun': jumun, 'boss_inorang': inorang, 'boss_bdpia': bdpia}
 
 
+# sprite-gen pixel-draw로 다시 그린 것은 tools/pixeldraw/<이름>.grid.txt가 원본이다. 여기서 덮어쓰지 않는다.
+PD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pixeldraw')
+
+
+def drawn(name):
+    return os.path.exists(os.path.join(PD, name + '.grid.txt'))
+
+
 def main():
     for name, fn in BOSSES.items():
+        if drawn(name):
+            continue
         sheet = Image.new('RGBA', (48 * 4, 48), (0, 0, 0, 0))
         for f in range(4):
             sheet.alpha_composite(fn(f), (f * 48, 0))
         sheet.save(os.path.join(SP, name + '.png'))
-    nache().save(os.path.join(SP, 'notif_popup.png'))
-    oga().save(os.path.join(SP, 'typo_bug.png'))
+    if not drawn('notif_popup'):
+        nache().save(os.path.join(SP, 'notif_popup.png'))
+    if not drawn('typo_bug'):
+        oga().save(os.path.join(SP, 'typo_bug.png'))
     print('ok', list(BOSSES))
 
 

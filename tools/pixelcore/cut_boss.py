@@ -1,13 +1,13 @@
-"""garyang.js가 그린 시트(shots/first.png, 224×64)를 잘라 보스 그림 boss_garyang.png(48px 4칸, 192×48)로 저장한다.
+"""매니저 보스 시트(garyang.js · mokbird.js가 그린 shots/first.png, 224×64)를 잘라 48px 4칸(192×48) 보스 그림으로 저장한다.
 배경 회색을 지우고, 네 칸 모두 같은 바닥 줄에 발을 맞춘다(칸마다 가로 가운데는 그림의 뿌리 x).
-python tools/pixelcore/cut_garyang.py <shots/first.png>
+python tools/pixelcore/cut_boss.py <shots/first.png> <boss_garyang | boss_mokbird>
 """
 import os
 import sys
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-OUT = os.path.join(ROOT, 'assets', 'sprites', 'boss_garyang.png')
+OUT = os.path.join(ROOT, 'assets', 'sprites', (sys.argv[2] if len(sys.argv) > 2 else 'boss_garyang') + '.png')
 N = 48
 
 im = Image.open(sys.argv[1] if len(sys.argv) > 1 else 'shots/first.png').convert('RGBA')

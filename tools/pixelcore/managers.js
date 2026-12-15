@@ -3,6 +3,7 @@
 // on a flat magenta key so the game's cutter can lift each cell. Rows: 너굴, 주황문어, 이노랑 (48 px, 4 frames:
 // idle, step, windup, attack); last row 나체, 오가 (24 px, one frame). Rest space: u = screen x (the front view drawn
 // flat), v up, (0, 0) between the feet.
+// 너굴 row is superseded: boss_neogul.png now comes from neogul.js (cut with cut_neogul.py). Do not paste this row over it.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, sheetEnv,
   makeStyle, createFigure } from './engine/pixelcore.js';
 

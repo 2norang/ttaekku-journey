@@ -614,6 +614,32 @@ GAME_DATA.bosses = [
     ]
   },
   {
+    "id": "garyang", "name": "가량", "world": 0, "role": "mid",
+    "hp": 64, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 46,
+    "code_family": "noise", "sprite": "assets/sprites/boss_garyang.png", "color": "#74848e",
+    "move": {"type": "keep_away", "near": 60, "far": 120},
+    "phases": [
+      {
+        "hp_from": 1.0, "attribute": "logic", "element": "wind",
+        "patterns": [
+          {"type": "aimed_spread", "count": 5, "spread_deg": 16, "speed": 105, "wait": 1.1},
+          {"type": "ring", "count": 12, "speed": 85, "repeat": 2, "gap": 0.3, "wait": 1.2},
+          {"type": "charge", "telegraph": 0.5, "speed": 190, "time": 0.45, "wait": 0.9},
+          {"type": "summon", "enemy": "pencil_dart", "count": 1, "max_adds": 2, "wait": 1.1}
+        ]
+      },
+      {
+        "hp_from": 0.5, "name": "가량 · 집중선 폭주", "attribute": "mixed", "element": "thunder", "size_mult": 1.15,
+        "patterns": [
+          {"type": "ring", "count": 14, "speed": 90, "repeat": 3, "gap": 0.25, "wait": 1.0},
+          {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.1},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 20, "speed": 115, "wait": 0.9},
+          {"type": "charge", "telegraph": 0.4, "speed": 220, "time": 0.45, "wait": 0.8}
+        ]
+      }
+    ]
+  },
+  {
     "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "world",
     "hp": 110, "size": 48, "speed": 24, "contact_damage": 1, "capacity": 80,
     "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",

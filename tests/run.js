@@ -148,7 +148,7 @@ test('정직: 손상 아이템 단점이 절반 (글리치 눈 체력 -0.5 → -
 test('월드 0~3, 스택 탑을 깨면 노멀 엔딩', () => {
   eq(D.worlds.slice(0, 4).map(w => w.name).join(','), '원고 1화,패킷 사막,미러 성,스택 탑');
   eq(D.worlds[3].ending, 'normal'); ok(D.hub.endings.normal.pages.length > 0);
-  D.worlds.forEach(w => eq(w.floors.length, w.deadline ? 5 : 4, w.name));
+  D.worlds.forEach(w => eq(w.floors.length, w.deadline ? 6 : 4, w.name));
 });
 test('미러 성 · 스택 탑 보스는 3페이즈', () => {
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
@@ -405,11 +405,11 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
     if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
   }
 });
-test('원고 1화: 스테이지 5개, 층마다 다른 보스 · 장치, 마지막은 매니저 이노랑', () => {
+test('원고 1화: 스테이지 6개, 층마다 다른 보스 · 장치, 마지막은 매니저 이노랑', () => {
   const f = D.worlds[0].floors;
-  eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,식자 · 마감');
-  eq(f.map(x => x.gimmick).join(','), 'none,eraser,ink,layer,deadline');
-  eq(new Set(f.map(x => x.boss)).size, 5); eq(f[4].boss, 'deadline_demon');
+  eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,채색,배경 · 효과,식자 · 마감');
+  eq(f.map(x => x.gimmick).join(','), 'none,eraser,ink,layer,blank,deadline');
+  eq(new Set(f.map(x => x.boss)).size, 6); eq(f[4].boss, 'garyang'); eq(f[5].boss, 'deadline_demon');
   ok(D.worlds[0].deadline, '마감 시계');
 });
 

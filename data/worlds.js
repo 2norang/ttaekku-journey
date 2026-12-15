@@ -3,7 +3,7 @@
 // 월드 1 패킷 사막: 1~3층 지연 도마뱀 우두머리, 4층 핑 서펀트. 고유 장치 sandstorm(모래 폭풍: 주기적으로 시야가 좁아짐).
 // unlock: null(처음부터) 또는 { "world_clear": 앞 월드 번호 }.
 // 월드 2 미러 성: 고유 장치 mirror(탄이 벽에 한 번 튕김). 월드 3 스택 탑: collapse(바닥이 꺼지고 아래층 적이 올라옴).
-// 땍꾸는 마감중: 월드 0 = 원고 1화. 층 = 원고 스테이지(5개), 층마다 gimmick과 보스가 다르다. deadline: 마감 시계를 쓴다.
+// 땍꾸는 마감중: 월드 0 = 원고 1화. 층 = 원고 스테이지(6개), 층마다 gimmick과 보스가 다르다. deadline: 마감 시계를 쓴다.
 // ending: 이 월드를 처음 깨면 그 엔딩을 보여 준다(5단계: 스택 탑 = 노멀 엔딩, 1부 끝).
 // 6단계: 월드 4~6은 스택 탑을 깨면 한꺼번에 열려 순서 자유. 월드 7은 { "world_clear_all": [4,5,6] }.
 //   월드 7 휴지통 바다는 층마다 gimmick(지난 월드 장치)을 따로 쓴다. ending final: 트루 엔딩 조건이면 true로 바뀐다.
@@ -43,13 +43,20 @@ GAME_DATA.worlds = [
         "waves": [["paint_drop", "layer_ghost"], ["bucket_turret", "layer_ghost", "layer_ghost"], ["paint_drop", "paint_drop", "bucket_turret"], ["layer_ghost", "layer_ghost", "bucket_turret", "paint_drop"], ["bucket_turret", "bucket_turret", "paint_drop", "layer_ghost"], ["paint_drop", "layer_ghost", "bucket_turret"], ["layer_ghost", "bucket_turret", "slime_horn", "slime_star"]],
         "lecture": ["밑색은 레이어를 나눠서. 고칠 때 덜 울어요.", "그림자는 회색 말고 보라나 파랑 쪽으로 섞어 보세요.", "곱하기 레이어로 그림자, 더하기로 빛을 올려요.", "배경 채도를 낮추면 캐릭터가 앞으로 나와요."],
         "story": {"intro": [["땍꾸", "채색입니다. 레이어가 겹쳐서 탄이 벽에 한 번 튕겨요."], ["채팅", "레이어 몇 개 쓰세요? / 민용기 룰렛 또 돌림"], ["땍꾸", "...레이어는 세지 마세요."], ["매니저 너굴", "(복귀) 손 이제 안 떨려요. 도배 채팅 정리했습니다, 계속 가세요."]], "boss": [["매니저 주황문어", "(픽셀) 레이어 정리해 드리려다… 전부 병합해 버렸어요. 오가님까지 같이 들어왔어요!"], ["채팅", "주황문어님 병합 사고 ㄷㄷ / 오가 악어 왔다 ㅋㅋ"], ["땍꾸", "괜찮아요, 퀵마스크로 버티면서 떼어 냅니다. 조금만 기다리세요!"], ["채팅", "Shift 꾹! / 퀵마스크 ㄱㄱ"]]} },
+      { "name": "배경 · 효과", "gimmick": "blank",
+        "tiles": { "floor": ["#ecfccb", "#e2f5bf"], "wall": "#3f6212", "wall_face": "#4d7c0f", "door": "#1a2e05" },
+        "enemies": ["eraser_crumb", "smudge", "pencil_dart", "panel_box", "slime_mask", "slime_horn"], "boss": "garyang",
+        "layout": [".S.", ".1$", "T2.", ".3E", ".4?", ".5.", ".6.", ".7.", ".B."],
+        "waves": [["eraser_crumb", "pencil_dart"], ["smudge", "smudge", "panel_box"], ["pencil_dart", "pencil_dart", "eraser_crumb"], ["slime_mask", "smudge", "panel_box"], ["eraser_crumb", "eraser_crumb", "pencil_dart", "smudge"], ["slime_horn", "slime_mask", "panel_box"], ["smudge", "pencil_dart", "slime_horn", "eraser_crumb"]],
+        "lecture": ["배경은 소실점 하나부터. 눈높이 선을 먼저 그어요.", "효과선은 시선을 모을 곳에서 바깥으로 뻗어요.", "배경이 복잡하면 인물 둘레를 비워 숨 쉴 틈을 줘요.", "효과음 글자도 그림이에요. 움직이는 방향으로 기울여요."],
+        "story": {"intro": [["땍꾸", "배경이랑 효과선 들어갑니다. 가끔 종이가 하얗게 비니까 놀라지 마세요."], ["채팅", "배경 3D 쓰세요? / 집중선 장인 등판"], ["매니저 주황문어", "(복귀) 레이어는 제가 다시 나눠 놨어요. 배경은 레이어 하나 따로 쓰세요!"], ["땍꾸", "네, 배경은 따로. 약속."]], "boss": [["매니저 가량", "(픽셀) 땍꾸님! 저도 빨려 들어왔어요… 근데 손이 멋대로 집중선을 긋고 있어요!"], ["채팅", "가량님 집중선 폭주 ㅋㅋ / 화면이 다 효과선"], ["땍꾸", "집중선은 시선 모을 데만! 펜으로 하나씩 끊어 드릴게요."], ["채팅", "가량님 정신 차려요 / ㄱㄱ"]]} },
       { "name": "식자 · 마감", "gimmick": "deadline",
         "tiles": { "floor": ["#e0f2fe", "#d5ecfa"], "wall": "#0f172a", "wall_face": "#1e293b", "door": "#020617" },
         "enemies": ["typo_bug", "bubble_mob", "notif_popup", "nib_bird", "slime_crown", "slime_red"], "boss": "deadline_demon",
         "layout": [".S.", "$1.", ".2E", ".3.", "T4?", ".5.", ".6.", ".7.", ".8.", ".B."],
         "waves": [["typo_bug", "typo_bug"], ["bubble_mob", "typo_bug"], ["typo_bug", "typo_bug", "bubble_mob"], ["notif_popup", "typo_bug"], ["bubble_mob", "bubble_mob", "typo_bug"], ["notif_popup", "bubble_mob", "typo_bug", "typo_bug"], ["typo_bug", "bubble_mob", "notif_popup"], ["bubble_mob", "notif_popup", "nib_bird", "slime_crown"]],
         "lecture": ["말풍선은 읽는 순서대로, 왼쪽 위에서 오른쪽 아래로.", "대사는 한 풍선에 두 줄 안쪽이 읽기 편해요.", "올리기 전에 휴대폰 화면으로 한 번 내려 보세요.", "마감 30분 전엔 새로 그리지 말고 고치기만 해요."],
-        "story": {"intro": [["땍꾸", "마지막, 식자랑 마감. 여기선 시계가 두 배로 가요."], ["채팅", "업로드 10분 전 각 / 마감 냄새 난다"], ["매니저 주황문어", "(복귀) 레이어는 제가 다시 나눠 놨어요. 후원 알림 잠시 끕니다, 마지막 집중!"], ["땍꾸", "감사합니다. 제발."]], "boss": [["매니저 이노랑", "(픽셀) 땍꾸님 업로드 언제 하세요? 언제 하세요? 마감 관리가 멈추질 않아요!"], ["채팅", "이노랑님 독촉 모드 ㅋㅋㅋ / 마감 그 자체"], ["땍꾸", "이노랑님까지 지우면 매니저 전원 복귀! 그다음 업로드 버튼만 누르면 끝입니다!"], ["채팅", "업로드 가즈아 / ㄱㄱㄱㄱ"]]} }
+        "story": {"intro": [["땍꾸", "마지막, 식자랑 마감. 여기선 시계가 두 배로 가요."], ["채팅", "업로드 10분 전 각 / 마감 냄새 난다"], ["매니저 가량", "(복귀) 효과선 다 정리했어요. 후원 알림 잠시 끕니다, 마지막 집중!"], ["땍꾸", "감사합니다. 제발."]], "boss": [["매니저 이노랑", "(픽셀) 땍꾸님 업로드 언제 하세요? 언제 하세요? 마감 관리가 멈추질 않아요!"], ["채팅", "이노랑님 독촉 모드 ㅋㅋㅋ / 마감 그 자체"], ["땍꾸", "이노랑님까지 지우면 매니저 전원 복귀! 그다음 업로드 버튼만 누르면 끝입니다!"], ["채팅", "업로드 가즈아 / ㄱㄱㄱㄱ"]]} }
     ]
   },
   {

@@ -346,8 +346,12 @@ BOSSES = {'boss_neogul': neogul, 'boss_chasein': chasein, 'boss_jumun': jumun, '
 PD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pixeldraw')
 
 
+# pixelcore로 참고 그림에서 다시 렌더한 것(tools/pixelcore/managers.js → cut.py)도 덮어쓰지 않는다
+PIXELCORE = {'boss_neogul', 'boss_jumun', 'boss_inorang', 'notif_popup', 'typo_bug'}
+
+
 def drawn(name):
-    return os.path.exists(os.path.join(PD, name + '.grid.txt'))
+    return name in PIXELCORE or os.path.exists(os.path.join(PD, name + '.grid.txt'))
 
 
 def main():

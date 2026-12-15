@@ -5,6 +5,8 @@
 3) 가장 큰 덩어리만 남긴다(옆 캐릭터 조각 제거)
 4) 30px 안에 맞게 줄이고, 색 수를 줄이고, 검은 테두리를 1px 두른다.
 실행: python tools/make_fan_sprites.py → assets/sprites/<적 id>.png, assets/sprites/fans_preview.png
+
+주의: 바다(eraser_crumb · crumb_small)는 tools/pixelcore/fans.js 그림으로 바뀌었다. 돌리면 덮어쓴다.
 """
 from PIL import Image
 from collections import deque

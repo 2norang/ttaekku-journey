@@ -1014,7 +1014,9 @@
       if (room.type === 'normal') {
         const wave = room.wave != null && floor.theme.waves ? floor.theme.waves[room.wave] : null;
         const [a, b] = C.dungeon.enemies_per_room;
-        const n = wave ? wave.length + DIFF.extra_enemies : Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra + DIFF.extra_enemies;
+        // 방이 세로로 길어져서(웹툰처럼) 적도 enemy_mult배: 웨이브는 정해진 적 뒤에 그 층 적을 더 섞는다
+        const base = wave ? wave.length : Core.randInt(rng, a, b) + floor.index * C.dungeon.per_floor_extra;
+        const n = Math.round(base * (C.dungeon.enemy_mult || 1)) + DIFF.extra_enemies;
         const B = C.bug_chip, bugChance = gimmick() === 'bug_chip' ? B.chance + B.per_floor * floor.index : 0;
         for (let i = 0; i < n; i++) {
           const pool = floor.theme.enemies;
@@ -1888,7 +1890,7 @@
     const scale = 1 + floor.index * C.dungeon.boss_hp_per_floor;
     const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
     e.isBoss = true; voice('boss'); warnT = C.boss_warning.time; SFX.warning();
-    e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp;
+    e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp * (C.boss.hp_mult || 1);
     e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
     e.name = def.phases[0].name || def.name;
     chatEvent(`보스 ${e.name} 등장!`, 'boss');

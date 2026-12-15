@@ -396,7 +396,7 @@
         b.active = true; b.x = o.x; b.y = o.y; b.vx = o.vx; b.vy = o.vy;
         b.life = o.life; b.r = o.r; b.dmg = o.dmg; b.attr = o.attr; b.el = o.el;
         b.friendly = o.friendly; b.pierce = o.pierce || 0; b.big = !!o.big;
-        b.homing = o.homing || 0; b.kb = o.kb || 1; b.stay = !!o.stay;
+        b.homing = o.homing || 0; b.kb = o.kb || 1; b.stay = !!o.stay; b.ink = !!o.ink;
         b.src = o.friendly ? null : (o.src || enemyName(curEnemy));
         b.tool = o.tool || 'pen';
         b.bounces = (o.bounces || 0) + mirrorBounces();
@@ -998,6 +998,7 @@
       }
     }
     lobs.length = 0;
+    clearInk();
     splashes.length = 0;
     player.swing = null; player.dashT = 0; player.shoutT = 0;
     bubbles.length = 0; crumbs.length = 0; deadlineFx = null;
@@ -1697,7 +1698,7 @@
     if (p.exhaustT > 0) p.exhaustT = Math.max(0, p.exhaustT - dt);
 
     const mv = moveInput();
-    let speed = P.base_move_speed * stat('speed') / 100;
+    let speed = P.base_move_speed * stat('speed') / 100 * inkSlow();
     // 앉아 막기 (Shift 꾹): 느려지고 공격은 못 하지만 날아오는 탄 · 몸 닿기를 막는다. 막을 때마다 방어 칸이 준다.
     const G = C.guard;
     if (p.guardHp == null) { p.guardHp = G.max; p.guardBreak = 0; p.guardRest = 0; }
@@ -1914,6 +1915,77 @@
     for (let i = 0; i < n; i++) if (!enemyBullet(x, y, offset + i / n * Math.PI * 2, speed * bulletMult(), Object.assign({ attr }, o))) return;
   }
 
+  // ---------- 주황문어의 먹물: 던진 덩이(inkLobs) · 바닥 웅덩이(inkPools) · 화면 연막(inkCloud) ----------
+  const inkLobs = [], inkPools = [];
+  let inkCloud = null; // { t, T, clear }
+  function clearInk() { inkLobs.length = 0; inkPools.length = 0; inkCloud = null; }
+  function updateInk(dt) {
+    for (let i = inkLobs.length - 1; i >= 0; i--) {
+      const L = inkLobs[i];
+      L.t += dt;
+      if (L.t < L.T) continue;
+      inkLobs.splice(i, 1);
+      if (Math.hypot(player.x - L.tx, player.y - L.ty) < L.r + C.player.hit_radius && player.flyT <= 0) hurtPlayer(L.dmg, L.who);
+      inkPools.push({ x: L.tx, y: L.ty, r: L.r, t: L.pool, T: L.pool, slow: L.slow, seed: Math.random() * 6 });
+      splashes.push({ x: L.tx, y: L.ty, r: L.r * 0.8, t: 0.4, kind: 'ink', seed: Math.random() * 6 });
+      SFX.lobLand();
+    }
+    for (let i = inkPools.length - 1; i >= 0; i--) if ((inkPools[i].t -= dt) <= 0) inkPools.splice(i, 1);
+    if (inkCloud && (inkCloud.t += dt) >= inkCloud.T) inkCloud = null;
+  }
+  // 웅덩이를 밟고 있으면 이동 속도 배율(겹쳐도 가장 느린 것 하나)
+  function inkSlow() {
+    let m = 1;
+    if (player.flyT > 0) return m;
+    for (const P of inkPools) if (Math.hypot((player.x - P.x) / P.r, (player.y - P.y) / (P.r * 0.55)) < 1) m = Math.min(m, P.slow);
+    return m;
+  }
+  function drawInkPools() {
+    for (const P of inkPools) {
+      const k = Math.min(1, P.t / 0.6, (P.T - P.t) / 0.15 + 0.2);
+      ctx.globalAlpha = 0.8 * k;
+      ctx.fillStyle = '#0b0a12';
+      ctx.beginPath(); ctx.ellipse(P.x, P.y, P.r, P.r * 0.55, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 6; i++) {
+        const a = P.seed + i * 1.05, d = P.r * (0.85 + (i % 3) * 0.12);
+        ctx.beginPath(); ctx.ellipse(P.x + Math.cos(a) * d, P.y + Math.sin(a) * d * 0.55, 3 + (i % 2) * 2, 2 + (i % 2), 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(148,163,184,0.45)';
+      ctx.fillRect(Math.round(P.x - P.r * 0.4), Math.round(P.y - P.r * 0.2), 4, 1);
+      ctx.globalAlpha = 1;
+    }
+    for (const L of inkLobs) { // 떨어질 자리 예고: 점점 진해지는 그림자 + 테
+      const k = Math.max(0, L.t / L.T);
+      ctx.fillStyle = `rgba(0,0,0,${0.15 + 0.3 * k})`;
+      ctx.beginPath(); ctx.ellipse(L.tx, L.ty, L.r * (0.4 + 0.6 * k), L.r * 0.55 * (0.4 + 0.6 * k), 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = `rgba(239,68,68,${0.5 + 0.5 * Math.sin(time * 25)})`; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(L.tx, L.ty, L.r, L.r * 0.55, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+  function drawInkLobs() { // 날아가는 먹물 덩이(포물선)
+    for (const L of inkLobs) {
+      if (L.t < 0) continue;
+      const k = L.t / L.T, x = L.sx + (L.tx - L.sx) * k, y = L.sy + (L.ty - L.sy) * k - 70 * 4 * k * (1 - k) - 20 * (1 - k);
+      ctx.fillStyle = '#0b0a12';
+      ctx.beginPath(); ctx.arc(Math.round(x), Math.round(y), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(Math.round(x - 2), Math.round(y + 3), 2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#64748b'; ctx.fillRect(Math.round(x) - 2, Math.round(y) - 2, 1, 1);
+    }
+  }
+  // 연막: 플레이어 둘레 clear만 남기고 바닥 전체를 먹물로 덮는다(들어올 때 0.4초, 걷힐 때 0.5초에 걸쳐)
+  function drawInkCloud() {
+    if (!inkCloud) return;
+    const c = inkCloud, a = Math.min(1, c.t / 0.4, (c.T - c.t) / 0.5);
+    const wob = Math.sin(time * 6) * 3, r0 = c.clear * 0.55, r1 = c.clear + wob;
+    const g = ctx.createRadialGradient(player.x, player.y - 10, r0, player.x, player.y - 10, r1);
+    g.addColorStop(0, 'rgba(8,7,14,0)'); g.addColorStop(1, `rgba(8,7,14,${0.93 * a})`);
+    ctx.fillStyle = g;
+    ctx.fillRect(FLOOR.x0 - 40, FLOOR.y0 - 60, FLOOR.x1 - FLOOR.x0 + 80, FLOOR.y1 - FLOOR.y0 + 100);
+    // 어둠 속 적 탄은 흰 테만 보이게 다시 그린다(피할 수는 있게)
+    ctx.strokeStyle = `rgba(226,232,240,${0.7 * a})`; ctx.lineWidth = 1;
+    for (const b of bullets) if (b.active && !b.friendly) { ctx.beginPath(); ctx.arc(Math.round(b.x), Math.round(b.y - 4), b.r + 1, 0, Math.PI * 2); ctx.stroke(); }
+  }
+
   // 보스 이동 'scamper'(너굴): 8방향 중 하나로 짧고 빠르게 뛰고 잠깐 멈추기를 되풀이. 좌우를 가장 자주 고르고,
   // 플레이어와 너무 가까우면 멀어지는 쪽, 너무 멀면 다가가는 쪽, 벽으로 가는 쪽은 덜 고른다
   const SCAMPER_DIRS = [[1, 0, 3], [-1, 0, 3], [0.71, 0.71, 2], [-0.71, 0.71, 2], [0.71, -0.71, 2], [-0.71, -0.71, 2], [0, 1, 1], [0, -1, 1]];
@@ -2061,6 +2133,15 @@
       if (!e.act) {
         const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
         if (e.def.move && e.def.move.type === 'scamper') scamper(e, dt, e.def.move, d);
+        else if (e.def.move && e.def.move.type === 'keep_away') { // 거리를 두고 먹물을 뿜는다: 가까우면 물러나고, 멀면 다가가고, 그 사이는 옆으로
+          const M = e.def.move, sp = e.def.speed;
+          let vx, vy;
+          if (d < M.near) { vx = -dx / d * sp * 1.6; vy = -dy / d * sp * 1.6; }
+          else if (d > M.far) { vx = dx / d * sp; vy = dy / d * sp; }
+          else { const s = Math.sin(time * 0.7 + e.x * 0.01) < 0 ? -1 : 1; vx = -dy / d * sp * 0.6 * s; vy = dx / d * sp * 0.6 * s; }
+          e.x = Math.max(FLOOR.x0 + 16, Math.min(FLOOR.x1 - 16, e.x + vx * dt));
+          e.y = Math.max(FLOOR.y0 + 34, Math.min(FLOOR.y1 - 16, e.y + vy * dt));
+        }
         else if (d > 40) { e.x += dx / d * e.def.speed * dt; e.y += dy / d * e.def.speed * dt; }
         e.waitT -= dt;
         if (e.waitT > 0) return;
@@ -2082,7 +2163,19 @@
           }
           e.waitT = pat.wait;
         } else if (pat.type === 'slam') {
-          e.act = { pat, t: pat.telegraph, x: player.x, y: player.y };
+          e.act = pat.self ? { pat, t: pat.telegraph, x: e.x, y: e.y } : { pat, t: pat.telegraph, x: player.x, y: player.y };
+        } else if (pat.type === 'ink_stream') {
+          e.act = { pat, stage: 'tele', t: pat.telegraph, left: pat.repeat || 1, n: 0 };
+        } else if (pat.type === 'ink_lob') { // 먹물 덩이를 플레이어 주변에 던진다(첫 덩이는 플레이어 자리)
+          for (let i = 0; i < pat.count; i++) {
+            const a = Math.random() * Math.PI * 2, rr = i ? pat.spread * (0.5 + Math.random() * 0.5) : 0;
+            const t = inFloor(player.x + Math.cos(a) * rr, player.y + Math.sin(a) * rr * 0.7, 10);
+            inkLobs.push({ sx: e.x, sy: e.y - 24, tx: t.x, ty: t.y, t: -i * 0.12, T: pat.flight, r: pat.radius, pool: pat.pool_time, slow: pat.slow, dmg: pat.damage, who: enemyName(e) });
+          }
+          SFX.lob();
+          e.act = { pat, t: 0.45 };
+        } else if (pat.type === 'ink_cloud') {
+          e.act = { pat, stage: 'tele', t: pat.telegraph, n: 0 };
         } else if (pat.type === 'pounce') { // 좌우로 번갈아 뛰어 옆구리에 붙은 뒤 짧게 덮친다(근접)
           e.act = { pat, n: 0, side: player.x < e.x ? 1 : -1 };
           pounceHop(e, e.act);
@@ -2152,10 +2245,38 @@
           SFX.bossPhase();
           e.act = null; e.waitT = pat.wait;
         }
+      } else if (pat.type === 'ink_stream') { // 부풀었다가(예고) 한 줄로 뿜는다; repeat면 다시 겨눠 한 번 더
+        A.t -= dt;
+        if (A.stage === 'tele') {
+          if (A.t <= 0) { A.stage = 'go'; A.t = 0; A.n = 0; A.a = Math.atan2(player.y - e.y, player.x - e.x); e.faceX = Math.cos(A.a) < 0 ? -1 : 1; }
+        } else if (A.t <= 0) {
+          const a = A.a + Math.sin(A.n * 1.3) * (pat.wobble_deg || 0) * Math.PI / 180;
+          const mx = e.x + e.faceX * 6, my = e.y - 14;
+          enemyBullet(mx, my, a, pat.speed * bulletMult(), { attr: e.attr, ink: true, r: C.enemy_bullet.radius + 1 });
+          if (A.n % 2 === 0) SFX.enemyShot();
+          A.n++; A.t = pat.gap;
+          if (A.n >= pat.count) {
+            if (--A.left > 0) { A.stage = 'tele'; A.t = Math.max(0.25, pat.telegraph * 0.6); }
+            else { e.act = null; e.waitT = pat.wait; }
+          }
+        }
+      } else if (pat.type === 'ink_lob') {
+        A.t -= dt;
+        if (A.t <= 0) { e.act = null; e.waitT = pat.wait; }
+      } else if (pat.type === 'ink_cloud') { // 예고 뒤 연막을 깔고, 그 안에서 원형탄을 rings번
+        A.t -= dt;
+        if (A.stage === 'tele') {
+          if (A.t <= 0) { A.stage = 'go'; inkCloud = { t: 0, T: pat.time, clear: pat.clear }; A.t = 0.5; SFX.bossPhase(); floatText(e.x, e.y - 50, '먹물 연막', '#cbd5e1'); }
+        } else if (A.t <= 0) {
+          if (A.n < pat.rings) {
+            fireRing(e.x, e.y - 10, pat.ring_count, pat.ring_speed, A.n * Math.PI / pat.ring_count, e.attr, { ink: true }); SFX.enemyShot();
+            A.n++; A.t = (pat.time - 0.7) / pat.rings;
+          } else { e.act = null; e.waitT = pat.wait; }
+        }
       } else if (pat.type === 'ring') {
         A.t -= dt;
         if (A.t <= 0) {
-          fireRing(e.x, e.y, pat.count, pat.speed, A.n * Math.PI / pat.count, e.attr); SFX.enemyShot();
+          fireRing(e.x, e.y, pat.count, pat.speed, A.n * Math.PI / pat.count, e.attr, pat.ink ? { ink: true } : undefined); SFX.enemyShot();
           A.n++; A.left--; A.t = pat.gap || 0.3;
           if (A.left <= 0) { e.act = null; e.waitT = pat.wait; }
         }
@@ -2928,7 +3049,7 @@
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
     drawBody(e.x, e.y, size, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
-      { sprite: def.sprite, facing: bossRuns(e) || (A && A.pat.type === 'pounce') ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
+      { sprite: def.sprite, facing: bossRuns(e) || (A && (A.pat.type === 'pounce' || (A.pat.type === 'ink_stream' && A.stage === 'go'))) ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
         anim: e.isBoss ? (warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
     ctx.globalAlpha = 1;
     if (e.bug) {
@@ -2999,6 +3120,13 @@
     }
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
     ctx.beginPath(); ctx.ellipse(b.x, b.y, b.r, b.r * 0.45, 0, 0, Math.PI * 2); ctx.fill();
+    if (b.ink) { // 주황문어 먹물 탄: 검은 방울 + 흰 테(어두운 바닥에서도 보이게) + 반짝임
+      const x = Math.round(b.x), y = Math.round(b.y - lift);
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(x, y, b.r + 1, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0b0a12'; ctx.beginPath(); ctx.arc(x, y, b.r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#94a3b8'; ctx.fillRect(x - 1, y - 2, 1, 1);
+      return;
+    }
     ctx.fillStyle = b.friendly ? (b.big ? '#fde68a' : '#fb923c') : '#f472b6';
     ctx.beginPath(); ctx.arc(b.x, b.y - lift, b.r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = ATTR[b.attr].color; ctx.lineWidth = 1; ctx.stroke();
@@ -3976,6 +4104,7 @@
       updateEnemies(dt);
       updateBullets(dt);
       updateLobs(dt);
+      updateInk(dt);
       updateSkillFx(dt);
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
@@ -3999,7 +4128,10 @@
     drawFloorGuide();
     if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();
+    drawInkPools();
     drawWorld();
+    drawInkLobs();
+    drawInkCloud();
     drawLobs();
     drawSkillFx();
     drawStorm();

@@ -4,7 +4,12 @@
 //       pounce(근접: 플레이어 왼쪽 · 오른쪽 옆자리로 번갈아 뛰어가 짧게 덮치고 할퀸다, count번)
 //       burrow(모래 속으로 숨어 플레이어 쪽으로 간 뒤 튀어나오며 원형탄. 숨은 동안 무적)
 //       bounce_ring(벽에 bounces번 튕기는 원형탄) / stack(둘레에 멈춘 탄을 count개 쌓았다가 hold초 뒤 바깥으로 터뜨림)
+// 주황문어: ink_stream(예고 뒤 플레이어 쪽으로 검은 탄을 gap초 간격으로 count발 한 줄로 뿜는다, 줄기가 wobble_deg만큼 출렁, repeat번)
+//          ink_lob(먹물 덩이 count개를 플레이어 주변 spread 안에 던진다. 떨어질 자리에 그림자 예고, 맞으면 피해,
+//                  떨어진 곳에 pool_time초 웅덩이: 밟으면 이동 속도 × slow) / ink_cloud(time초 동안 플레이어 주변 clear만 빼고
+//                  먹물로 어두워지고 그 사이 원형탄 rings번) / ring의 "ink": 검은 먹물 탄 / slam의 "self": 플레이어 대신 자기 자리를 내려친다
 // move: {"type": "scamper"} 패턴 사이에 8방향으로 짧고 빠르게 뛰었다 멈췄다 한다(좌우를 가장 자주). 없으면 천천히 다가간다
+//       {"type": "keep_away"} near보다 가까우면 물러나고 far보다 멀면 다가가고, 그 사이에서는 옆으로 천천히 돈다
 // 페이즈의 name: 있으면 그 페이즈 동안 보스 이름이 바뀐다(리플렉스 퀸·뒷면, 3인 관리자 · 푸시/팝/피크).
 // 6단계: shock(방 전체 감전 예고, safe개의 안전 지대 밖이면 피해) / rewind(예고 뒤 적 탄을 거꾸로 돌리고, back초 전 체력으로 최대 heal_max까지 회복)
 //        mimic(지난 런에서 쓴 형태의 궁극기 모양을 적 탄으로 흉내). 레거시 · 잔상은 지난 월드 보스의 페이즈를 그대로 빌린다.
@@ -583,24 +588,27 @@ GAME_DATA.bosses = [
   },
   {
     "id": "layer_knot", "name": "주황문어", "world": 0, "role": "mid",
-    "hp": 60, "size": 48, "speed": 26, "contact_damage": 1, "capacity": 44,
-    "code_family": "noise", "sprite": "assets/sprites/boss_jumun.png", "color": "#a78bfa",
+    "hp": 60, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 44,
+    "code_family": "noise", "sprite": "assets/sprites/boss_jumun.png", "color": "#f97316",
+    "move": {"type": "keep_away", "near": 70, "far": 130},
     "phases": [
       {
         "hp_from": 1.0, "attribute": "mixed", "element": "water",
         "patterns": [
-          {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.2},
-          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 3, "wait": 1.0},
-          {"type": "aimed_spread", "count": 5, "spread_deg": 12, "speed": 105, "wait": 1.0}
+          {"type": "ink_stream", "telegraph": 0.5, "count": 7, "speed": 120, "gap": 0.07, "wobble_deg": 9, "repeat": 1, "wait": 1.0},
+          {"type": "ink_lob", "count": 3, "spread": 36, "flight": 0.9, "radius": 16, "pool_time": 3, "slow": 0.55, "damage": 1, "wait": 1.1},
+          {"type": "slam", "telegraph": 0.7, "radius": 30, "damage": 1, "wait": 1.0, "self": true},
+          {"type": "ink_stream", "telegraph": 0.45, "count": 8, "speed": 125, "gap": 0.07, "wobble_deg": 11, "repeat": 1, "wait": 1.0}
         ]
       },
       {
-        "hp_from": 0.5, "name": "주황문어 · 레이어 병합 실패", "attribute": "guard", "element": "light", "size_mult": 1.15,
+        "hp_from": 0.5, "name": "주황문어 · 먹물 대폭발", "attribute": "guard", "element": "dark", "size_mult": 1.15,
         "patterns": [
-          {"type": "bounce_ring", "count": 12, "speed": 90, "bounces": 2, "wait": 1.1},
-          {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.2},
-          {"type": "summon", "enemy": "typo_bug", "count": 2, "max_adds": 4, "wait": 0.9},
-          {"type": "ring", "count": 14, "speed": 90, "repeat": 1, "gap": 0.3, "wait": 1.0}
+          {"type": "ink_stream", "telegraph": 0.4, "count": 8, "speed": 130, "gap": 0.06, "wobble_deg": 12, "repeat": 2, "wait": 0.9},
+          {"type": "ink_lob", "count": 4, "spread": 44, "flight": 0.85, "radius": 16, "pool_time": 4.5, "slow": 0.5, "damage": 1, "wait": 0.9},
+          {"type": "ring", "count": 6, "speed": 80, "repeat": 7, "gap": 0.2, "ink": true, "wait": 1.0},
+          {"type": "ink_cloud", "telegraph": 0.8, "time": 3, "clear": 64, "rings": 3, "ring_count": 10, "ring_speed": 75, "wait": 1.2},
+          {"type": "slam", "telegraph": 0.6, "radius": 32, "damage": 1, "wait": 0.9, "self": true}
         ]
       }
     ]

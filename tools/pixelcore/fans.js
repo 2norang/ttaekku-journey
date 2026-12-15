@@ -1,12 +1,12 @@
 // @ts-check
-// 땍꾸는 마감중 택청자 9명: 바다 · 목버드 · 고그 · 감자깡 · 가량 · 오가 · 우앙국 · 째렁 · 지니, 24 px enemy sprites drawn with
+// 땍꾸는 마감중 택청자 10명: 바다 · 목버드 · 고그 · 감자깡 · 가량 · 오가 · 우앙국 · 째렁 · 지니 · 나체, 24 px enemy sprites drawn with
 // the figure kit (form tones in albedo, one outline, key from the upper left) after assets/ref/fans_clean.webp.
-// One row of 9 cells, 32 px apart, on a flat grey key; cut with cut_fans.py. Rest space: u = screen x (front view
+// One row of 10 cells, 32 px apart, on a flat grey key; cut with cut_fans.py. Rest space: u = screen x (front view
 // drawn flat), v up, (0, 0) between the feet. 오가 is the same build as managers.js.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, sheetEnv,
   makeStyle, createFigure } from './engine/pixelcore.js';
 
-const FRAME = { width: 288, height: 48 };
+const FRAME = { width: 320, height: 48 };
 setFrame(FRAME.width, FRAME.height);
 const W = FRAME.width, H = FRAME.height, FLOOR = 40;
 const KEY = /** @type {[number, number]} */ ([-0.55, -0.83]);
@@ -35,16 +35,20 @@ const IRON = R([0x2a2a32, 0x4a4a56, 0x76768a, 0xa4a4b4]);
 const TEE = R([0x8a3c10, 0xc8641c, 0xf0903a, 0xfab86a, 0xffdca0]);
 const PURPLE = R([0x241c40, 0x3a2e64, 0x56488e, 0x7a6cb4]);
 const GBROWN = R([0x2a2420, 0x4a403a, 0x6e625a, 0x948a80]);
+const LIME = R([0x1e3a0c, 0x3a6a16, 0x5c9a22, 0x84c832, 0xb0e85a, 0xe0fca0], 6);
+const EYE = R([0x3ab890, 0x7cf0c8], 2);
+const BOOT = R([0x101a0c, 0x22321a, 0x3a4e2c, 0x58704a]);
 const CROC = R([0x0c4a1a, 0x16782a, 0x28b040, 0x5ad66a, 0x9cf0a0]);
 const MARK = R([0x0a080c, 0xffffff, 0xf08aa0, 0xfacc15, 0xe23a3a, 0x7a1a20], 6);
 const KEYC = R([0x8c8c8c, 0x8c8c8c], 2);
 registerPalette('fans', buildPalette({ ramps: [GLASS, WATER, GHOST, FLOWER, BIRD, WING, SCARF, VIOLET, SKIN, NAVY, PANTS, ASH, DRESS,
-  HAIR, SHIRT, ZOMB, BROWN, JACKET, IRON, TEE, PURPLE, GBROWN, CROC, MARK, KEYC] }));
+  HAIR, SHIRT, ZOMB, BROWN, JACKET, IRON, TEE, PURPLE, GBROWN, LIME, EYE, BOOT, CROC, MARK, KEYC] }));
 const ENV = withUrlEnv({ palette: 'fans', ...sheetEnv({ key: KEY }) });
 
 const S_FIG = makeStyle({ z: Z.ACTOR, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
 const S_MARK = makeStyle({ z: Z.ACTOR - 0.004, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
 const INK = MARK[0], WHITE = MARK[1], PINK = MARK[2], GOLD = MARK[3], RED = MARK[4], MOUTH = MARK[5];
+const MINT = EYE[1];
 const A = new Float64Array(2);
 const fig = (/** @type {any} */ parts) => createFigure({ size: [40, 40], outline: OUT, light: KEY, parts });
 
@@ -196,8 +200,32 @@ function buildJini() {
     [-1, 12, 2, 2, MOUTH], [-7, 13, 2, 1, PINK], [5, 13, 2, 1, PINK]]) };
 }
 
+// ── 나체: a lime-green angular robot, a square head with a dark visor and a side bolt, a vented chest box,
+// jointed arms ending in a clamp, chunky dark boots. Hard metal bands (finish: 'metal').
+const nache = fig({ legs: { ramp: BOOT }, armFar: { ramp: LIME, base: 3, dim: 1 }, body: { ramp: LIME, base: 3, finish: 'metal' },
+  head: { ramp: LIME, base: 3, finish: 'metal' }, bolt: { ramp: LIME, base: 2, finish: 'metal' }, boots: { ramp: BOOT },
+  armNear: { ramp: LIME, base: 3 } });
+function buildNache() {
+  const f = nache, P = f.part;
+  f.begin({ turn: 1 });
+  f.capsule(-3, 6, -3, 3, 1, 1, P.legs); f.capsule(3, 6, 3, 3, 1, 1, P.legs);
+  f.poly([-6, -1, -1, -6], [0, 0, 3, 3], 4, P.boots); f.poly([1, 6, 6, 1], [0, 0, 3, 3], 4, P.boots);
+  f.capsule(-6, 11, -8, 8, 1.6, 1.5, P.armFar); f.capsule(-8, 8, -8.5, 5, 1.5, 1.5, P.armFar);
+  f.poly([-5.5, 5.5, 5.5, -5.5], [5, 5, 12.5, 12.5], 4, P.body);
+  f.poly([-6.5, 6.5, 6.5, -6.5], [13.5, 13.5, 21.5, 21.5], 4, P.head);
+  f.poly([6.5, 8.5, 8.5, 6.5], [15, 15, 19, 19], 4, P.bolt);
+  f.capsule(6, 11, 8.5, 9, 1.6, 1.5, P.armNear); f.capsule(8.5, 9, 9.5, 6.5, 1.5, 1.5, P.armNear);
+  f.finish();
+  return { fig: f, marks: /** @type {Built['marks']} */ ([
+    [-5, 19, 10, 3, INK], [-4, 18, 2, 1, MINT], [2, 18, 2, 1, MINT],              // visor + eyes
+    [3, 23, 1, 2, BOOT[2]], [2, 24, 2, 1, RED],                                    // antenna
+    [-3, 11, 6, 4, LIME[2]],                                                       // chest panel
+    [-2, 10, 4, 1, LIME[0]], [-2, 8, 4, 1, LIME[0]],                               // vents
+    [7, 18, 1, 1, LIME[5]]]) }; // bolt glint
+}
+
 const ORDER = /** @type {Array<[() => Built, string]>} */ ([[buildBada, 'bada'], [buildMokbird, 'mokbird'], [buildGog, 'gog'],
-  [buildGamja, 'gamja'], [buildGaryang, 'garyang'], [buildOga, 'oga'], [buildWangguk, 'wangguk'], [buildJjae, 'jjaereong'], [buildJini, 'jini']]);
+  [buildGamja, 'gamja'], [buildGaryang, 'garyang'], [buildOga, 'oga'], [buildWangguk, 'wangguk'], [buildJjae, 'jjaereong'], [buildJini, 'jini'], [buildNache, 'nache']]);
 const CELLS = ORDER.map(([build, name], i) => ({ build, name, x: 16 + i * 32, y: FLOOR }));
 
 /** @param {any} app */

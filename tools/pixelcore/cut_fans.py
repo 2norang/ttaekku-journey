@@ -1,4 +1,4 @@
-"""fans.js가 그린 시트(shots/first.png, 288×48)를 잘라 24×24 적 그림으로 저장한다.
+"""fans.js가 그린 시트(shots/first.png, 320×48)를 잘라 24×24 적 그림으로 저장한다.
 배경 회색을 지우고, 칸마다 그림을 가로 가운데 · 발을 바닥 줄에 맞춘다.
 python tools/pixelcore/cut_fans.py <shots/first.png> → assets/sprites/<적 그림>.png, assets/sprites/fans_px_preview.png
 """
@@ -9,7 +9,7 @@ from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, 'assets', 'sprites')
 # fans.js의 칸 순서 → 게임 그림 파일
-NAMES = ['eraser_crumb', 'fan_mokbird', 'fan_gog', 'ink_blot', 'fan_garyang', 'typo_bug', 'fan_wangguk', 'fan_jjaereong', 'blank_ghost']
+NAMES = ['eraser_crumb', 'fan_mokbird', 'fan_gog', 'ink_blot', 'fan_garyang', 'typo_bug', 'fan_wangguk', 'fan_jjaereong', 'blank_ghost', 'notif_popup']
 N = 24
 
 im = Image.open(sys.argv[1] if len(sys.argv) > 1 else 'shots/first.png').convert('RGBA')

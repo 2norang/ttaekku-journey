@@ -634,7 +634,7 @@
   let talk = null, lectureT = 0;
   // 땍꾸는 채팅을 치지 않는다: 땍꾸 대사는 방송에서 말하듯 머리 위 말풍선. 채팅창은 시청자 · 후원 · 매니저만.
   // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, '매니저 ○○'은 파란 상자, 그 밖의 이름은 후원 메시지 상자로 올라온다
-  const CHAT_NICKS = ['먹물러', '마감요정', '펜촉', '컷분할', '톤작업중', '낙서단', '지우개', '레이어7', '콘티장인', '야식팟'];
+  const CHAT_NICKS = ['바다', '목버드', '고그', '감자깡', '가량', '오가', '우앙국', '째렁', '지니'];
   let chatLog = [];
   const isMgr = who => typeof who === 'string' && (who === '매니저' || who.startsWith('매니저 '));
   function chatPush(who, text) {

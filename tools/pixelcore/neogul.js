@@ -2,13 +2,13 @@
 // 너굴 boss, after the user's turnaround sheet (front view): a slim raccoon girl, a blunt black bob with straight
 // bangs, round brown raccoon ears with light insides, a full round taupe face with a dark eye mask, sleepy lidded
 // eyes, a black nose and a small smile, blush; an orange sleeveless jumpsuit, dark-brown hands and feet, and a FAT
-// ringed brown tail out to her left (screen right). One row of 4 cells (48 px: idle, step, windup, attack) on a
+// ringed brown tail out to her left (screen right). One row of 8 cells (48 px: idle, step, windup, attack, run ×4) on a
 // flat grey key for the cutter. Rest space: u = screen x, v up, (0, 0) between the feet. The face is symmetric
 // about u = 0 (marks are placed in whole px, mirrored).
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, sheetEnv,
   makeStyle, createFigure } from './engine/pixelcore.js';
 
-const FRAME = { width: 232, height: 64 };
+const FRAME = { width: 456, height: 64 };
 setFrame(FRAME.width, FRAME.height);
 const W = FRAME.width, H = FRAME.height;
 const KEY = /** @type {[number, number]} */ ([-0.55, -0.83]);
@@ -115,7 +115,81 @@ function build(f) {
   return m;
 }
 
-const CELLS = [0, 1, 2, 3].map((f) => ({ f, x: 28 + f * 56, y: FLOOR }));
+
+// ── the run (cells 4–7): a side view facing right, leaning into a sprint, the fat tail streaming straight back,
+// the bob flicking back. A four-frame cycle: contact (near foot ahead), passing (body up, far leg tucked),
+// contact (far foot ahead), passing. Rest space: u forward (screen right), v up.
+const runner = createFigure({ size: [64, 64], outline: OUT, light: KEY, parts: {
+  tail: { ramp: TAIL, base: 3, pattern: (u, v) => ((Math.floor((u * 0.95 + v * 0.3) / 3.4) & 1) ? -2 : 0) },
+  legFar: { ramp: SUIT, dim: 1 }, footFar: { ramp: PAW, dim: 1 },
+  armFar: { ramp: SKIN, dim: 1 }, handFar: { ramp: PAW, dim: 1 },
+  earFar: { ramp: EAR, dim: 1 },
+  hairBack: { ramp: HAIR },
+  suit: { ramp: SUIT },
+  legNear: { ramp: SUIT }, footNear: { ramp: PAW },
+  head: { ramp: SKIN }, snout: { ramp: SKIN, join: 'head' },
+  hairFront: { ramp: HAIR, join: 'hairBack' },
+  earNear: { ramp: EAR },
+  armNear: { ramp: SKIN }, handNear: { ramp: PAW },
+} });
+const Q = runner.part;
+
+// per frame: body bob; near / far leg as [knee u, knee v, foot u, foot v]; near / far hand [u, v]; tail tip wave
+const RUN = [
+  { b: -1, near: [4, 6, 7, 1.2], far: [-2, 6, -7, 4], hn: [-4, 14], hf: [6, 17], w: 1 },
+  { b: 1, near: [3, 8, -2, 6], far: [0.5, 6, 0, 1.2], hn: [0, 13], hf: [2, 14], w: 0 },
+  { b: -1, near: [-2, 6, -7, 4], far: [4, 6, 7, 1.2], hn: [6, 17], hf: [-4, 14], w: -1 },
+  { b: 1, near: [0.5, 6, 0, 1.2], far: [3, 8, -2, 6], hn: [2, 14], hf: [0, 13], w: 0 },
+];
+
+/** @param {number} k run frame 0–3 */
+function buildRun(k) {
+  const r = RUN[k], b = r.b, fig = runner;
+  fig.begin({ shear: 0.08, turn: 1 });
+  const hip = [0, 11 + b];
+  // the tail: fat, straight back, its tip waving a px
+  fig.capsule(-2, 11 + b, -9, 13 + b, 3.6, 5.6, Q.tail);
+  fig.capsule(-9, 13 + b, -17, 15.5 + b + r.w, 5.6, 5, Q.tail);
+  // far leg, far arm
+  fig.capsule(hip[0], hip[1], r.far[0], r.far[1] + b * 0.5, 2.2, 2, Q.legFar);
+  fig.capsule(r.far[0], r.far[1] + b * 0.5, r.far[2], r.far[3], 2, 1.8, Q.legFar);
+  fig.ellipse(r.far[2] + 1, r.far[3], 2.2, 1.3, Q.footFar);
+  fig.capsule(1.5, 19 + b, r.hf[0], r.hf[1] + b, 1.6, 1.4, Q.armFar);
+  fig.ellipse(r.hf[0], r.hf[1] + b, 1.7, 1.7, Q.handFar);
+  fig.ellipse(5, 40 + b, 3.2, 3.4, Q.earFar);
+  // the bob from the side: the back of the head, the hanging side, a flick blown back
+  fig.ellipse(-1, 31 + b, 10, 9.5, Q.hairBack);
+  fig.poly([-10.5, 0, 0, -7, -11.5], [31 + b, 31 + b, 21 + b, 21 + b, 24 + b], 5, Q.hairBack);
+  fig.poly([-10, -14, -12.5, -9], [29 + b, 27 + b + r.w, 23 + b, 23 + b], 4, Q.hairBack);
+  // torso in the jumpsuit
+  fig.poly([-3.4, 3.4, 3.8, 3.6, -3, -3.6], [9.5 + b, 9.5 + b, 15 + b, 20.5 + b, 20.5 + b, 15 + b], 6, Q.suit);
+  // near leg
+  fig.capsule(hip[0], hip[1], r.near[0], r.near[1] + b * 0.5, 2.3, 2.1, Q.legNear);
+  fig.capsule(r.near[0], r.near[1] + b * 0.5, r.near[2], r.near[3], 2.1, 1.9, Q.legNear);
+  fig.ellipse(r.near[2] + 1, r.near[3], 2.4, 1.4, Q.footNear);
+  // the head in profile with its muzzle
+  fig.ellipse(1.5, 28 + b, 8.5, 7.5, Q.head);
+  fig.ellipse(8.5, 25 + b, 3.2, 2.6, Q.snout);
+  // bangs over the brow, the crown
+  fig.poly([-3, 9.5, 10, 7, 0, -6], [32 + b, 32 + b, 35.5 + b, 39.5 + b, 41 + b, 38.5 + b], 6, Q.hairFront);
+  fig.ellipse(-4, 40.5 + b, 3.6, 3.6, Q.earNear);
+  // near arm, swinging opposite the near leg
+  fig.capsule(1.5, 19 + b, r.hn[0], r.hn[1] + b, 1.7, 1.5, Q.armNear);
+  fig.ellipse(r.hn[0], r.hn[1] + b, 1.8, 1.8, Q.handNear);
+  fig.finish();
+  /** @type {Array<[number, number, number, number, number]>} */
+  const m = [];
+  m.push([2, 30 + b, 6, 4, MASK], [1, 28 + b, 1, 2, MASK]);       // the eye mask
+  m.push([3, 29 + b, 4, 1, INK], [3, 28 + b, 4, 1, WHITE], [5, 28 + b, 2, 1, INK], [4, 27 + b, 2, 1, WHITE]);
+  m.push([11, 26 + b, 2, 2, INK]);                                  // the nose at the muzzle's tip
+  m.push([8, 23 + b, 3, 1, INK]);                                   // the mouth, set
+  m.push([3, 25 + b, 2, 1, BLUSH]);
+  m.push([-5, 42 + b, 2, 2, EARIN]);
+  return m;
+}
+
+// 8 cells: 0 idle, 1 step, 2 windup, 3 attack, 4–7 the run (drawn 3 px forward so the tail fits the 48 px cell)
+const CELLS = [0, 1, 2, 3, 4, 5, 6, 7].map((f) => ({ f, x: 28 + f * 56 + (f >= 4 ? 3 : 0), y: FLOOR - (f >= 4 ? 1 : 0) }));
 
 /** @param {any} app */
 const scene = (app) => ({
@@ -131,10 +205,10 @@ const scene = (app) => ({
   render(r) {
     const bt = r.batch;
     for (const c of CELLS) {
-      const marks = build(c.f);
-      bt.style(S_FIG); fig.draw(bt, c.x, c.y);
+      const run = c.f >= 4, marks = run ? buildRun(c.f - 4) : build(c.f), F = run ? runner : fig;
+      bt.style(S_FIG); F.draw(bt, c.x, c.y);
       bt.style(S_MARK);
-      for (const [u, v, w, h, col] of marks) { fig.at(u, v, A); bt.rect(c.x + Math.round(A[0]), c.y + Math.round(A[1]), w, h, col); }
+      for (const [u, v, w, h, col] of marks) { F.at(u, v, A); bt.rect(c.x + Math.round(A[0]), c.y + Math.round(A[1]), w, h, col); }
     }
   },
   time() {},

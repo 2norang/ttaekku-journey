@@ -1914,6 +1914,52 @@
     for (let i = 0; i < n; i++) if (!enemyBullet(x, y, offset + i / n * Math.PI * 2, speed * bulletMult(), Object.assign({ attr }, o))) return;
   }
 
+  // 보스 이동 'scamper'(너굴): 8방향 중 하나로 짧고 빠르게 뛰고 잠깐 멈추기를 되풀이. 좌우를 가장 자주 고르고,
+  // 플레이어와 너무 가까우면 멀어지는 쪽, 너무 멀면 다가가는 쪽, 벽으로 가는 쪽은 덜 고른다
+  const SCAMPER_DIRS = [[1, 0, 3], [-1, 0, 3], [0.71, 0.71, 2], [-0.71, 0.71, 2], [0.71, -0.71, 2], [-0.71, -0.71, 2], [0, 1, 1], [0, -1, 1]];
+  function scamper(e, dt, mv, d) {
+    const mult = e.phase > 0 ? (mv.phase_mult || 1) : 1;
+    e.runT = (e.runT || 0) - dt;
+    if (e.runT <= 0) {
+      if (e.running) { e.running = false; e.runT = mv.pause; }
+      else {
+        const tx = (player.x - e.x) / (d || 1), ty = (player.y - e.y) / (d || 1), want = d < mv.near ? -1 : d > mv.far ? 1 : 0;
+        const run = mv.speed * mult * mv.dash;
+        let sum = 0;
+        const ws = SCAMPER_DIRS.map(([x, y, w]) => {
+          const ex = e.x + x * run, ey = e.y + y * run;
+          if (ex < FLOOR.x0 + 16 || ex > FLOOR.x1 - 16 || ey < FLOOR.y0 + 16 || ey > FLOOR.y1 - 16) w *= 0.1;
+          if (want) w *= Math.max(0.15, 1 + want * (x * tx + y * ty));
+          if (e.mvx && x * e.mvx + y * e.mvy < -0.5) w *= 1.6; // 왔던 쪽으로 꺾어 뛰기: 좌우로 오가 보이게
+          sum += w; return w;
+        });
+        let r = Math.random() * sum, i = 0;
+        while (i < ws.length - 1 && (r -= ws[i]) > 0) i++;
+        const sp = mv.speed * mult;
+        e.mvx = SCAMPER_DIRS[i][0] * sp; e.mvy = SCAMPER_DIRS[i][1] * sp;
+        if (e.mvx) e.faceX = e.mvx < 0 ? -1 : 1;
+        e.running = true; e.runT = mv.dash * (0.7 + Math.random() * 0.6);
+      }
+    }
+    if (!e.running) return;
+    e.x += e.mvx * dt; e.y += e.mvy * dt;
+    if (e.x < FLOOR.x0 + 10 || e.x > FLOOR.x1 - 10) { e.mvx = -e.mvx; e.faceX = e.mvx < 0 ? -1 : 1; e.x = Math.max(FLOOR.x0 + 10, Math.min(FLOOR.x1 - 10, e.x)); }
+    if (e.y < FLOOR.y0 + 10 || e.y > FLOOR.y1 - 10) { e.mvy = -e.mvy; e.y = Math.max(FLOOR.y0 + 10, Math.min(FLOOR.y1 - 10, e.y)); }
+  }
+  // 보스가 지금 달리는 중인가(달리기 칸을 그린다): 뛰어다니는 이동, 덮치기 전에 옆자리로 뛰어가는 때
+  function bossRuns(e) {
+    const A = e.act;
+    return A ? A.pat.type === 'pounce' && A.stage === 'hop' : !!e.running;
+  }
+  // 'pounce' 한 번: 플레이어의 왼쪽 · 오른쪽(A.side) 옆자리로 뛰어간다
+  function pounceHop(e, A) {
+    const pat = A.pat;
+    A.stage = 'hop'; A.t = pat.hop; A.x0 = e.x; A.y0 = e.y;
+    A.x1 = Math.max(FLOOR.x0 + 12, Math.min(FLOOR.x1 - 12, player.x + A.side * pat.side));
+    A.y1 = Math.max(FLOOR.y0 + 12, Math.min(FLOOR.y1 - 12, player.y + (Math.random() - 0.5) * 2 * (pat.jitter || 0)));
+    e.faceX = A.x1 < e.x ? -1 : 1;
+  }
+
   const AI = {
     charge(e, dt) {
       const P = e.def.params, dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
@@ -2014,9 +2060,11 @@
       const ph = e.def.phases[e.phase];
       if (!e.act) {
         const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
-        if (d > 40) { e.x += dx / d * e.def.speed * dt; e.y += dy / d * e.def.speed * dt; }
+        if (e.def.move && e.def.move.type === 'scamper') scamper(e, dt, e.def.move, d);
+        else if (d > 40) { e.x += dx / d * e.def.speed * dt; e.y += dy / d * e.def.speed * dt; }
         e.waitT -= dt;
         if (e.waitT > 0) return;
+        e.running = false;
         const pat = ph.patterns[e.patternIdx % ph.patterns.length];
         e.patternIdx++;
         const toP = Math.atan2(player.y - e.y, player.x - e.x);
@@ -2035,6 +2083,9 @@
           e.waitT = pat.wait;
         } else if (pat.type === 'slam') {
           e.act = { pat, t: pat.telegraph, x: player.x, y: player.y };
+        } else if (pat.type === 'pounce') { // 좌우로 번갈아 뛰어 옆구리에 붙은 뒤 짧게 덮친다(근접)
+          e.act = { pat, n: 0, side: player.x < e.x ? 1 : -1 };
+          pounceHop(e, e.act);
         } else if (pat.type === 'burrow') {
           e.act = { pat, stage: 'down', t: pat.dive };
         } else if (pat.type === 'bounce_ring') {
@@ -2107,6 +2158,30 @@
           fireRing(e.x, e.y, pat.count, pat.speed, A.n * Math.PI / pat.count, e.attr); SFX.enemyShot();
           A.n++; A.left--; A.t = pat.gap || 0.3;
           if (A.left <= 0) { e.act = null; e.waitT = pat.wait; }
+        }
+      } else if (pat.type === 'pounce') {
+        A.t -= dt;
+        if (A.stage === 'hop') { // 플레이어 옆자리로 빠르게 뛰어간다
+          const k = Math.min(1, 1 - A.t / pat.hop);
+          e.x = A.x0 + (A.x1 - A.x0) * k; e.y = A.y0 + (A.y1 - A.y0) * k;
+          if (A.t <= 0) {
+            A.stage = 'tele'; A.t = pat.telegraph;
+            const a = Math.atan2(player.y - e.y, player.x - e.x); A.dx = Math.cos(a); A.dy = Math.sin(a);
+            e.faceX = A.dx < 0 ? -1 : 1;
+          }
+        } else if (A.stage === 'tele') {
+          if (A.t <= 0) { A.stage = 'go'; A.t = pat.time; }
+        } else { // 덮치기: 짧게 돌진하고 끝에서 할퀸다
+          e.x = Math.max(FLOOR.x0 + 8, Math.min(FLOOR.x1 - 8, e.x + A.dx * pat.speed * dt));
+          e.y = Math.max(FLOOR.y0 + 8, Math.min(FLOOR.y1 - 8, e.y + A.dy * pat.speed * dt));
+          if (A.t <= 0) {
+            const sx = e.x + A.dx * 10, sy = e.y + A.dy * 6;
+            if (Math.hypot(player.x - sx, player.y - sy) < pat.radius + C.player.hit_radius && player.flyT <= 0) hurtPlayer(pat.damage, enemyName(e));
+            splashes.push({ x: sx, y: sy, r: pat.radius * 0.6, t: 0.15, color: '#f97316' });
+            SFX.hurt();
+            A.n++; A.side = -A.side;
+            if (A.n < pat.count) pounceHop(e, A); else { e.act = null; e.waitT = pat.wait; }
+          }
         }
       } else if (pat.type === 'charge') {
         A.t -= dt;
@@ -2623,11 +2698,12 @@
   function drawBody(x, footY, size, color, attr, label, opts) {
     const img = sprite(opts.sprite);
     const cy = footY - size / 2 - (opts.h || 0);
-    if (img && opts.anim != null && img.width === img.height * 4) { // 가로 4칸 움직임 시트(매니저 보스): 0 서기 · 1 걸음 · 2 힘 모으기 · 3 공격
-      const fw = img.height;
+    // 가로 4칸 움직임 시트(매니저 보스): 0 서기 · 1 걸음 · 2 힘 모으기 · 3 공격. 8칸이면 4~7은 오른쪽으로 달리기
+    if (img && opts.anim != null && (img.width === img.height * 4 || img.width === img.height * 8)) {
+      const fw = img.height, n = img.width / fw, f = opts.anim < n ? opts.anim : opts.anim % 2;
       ctx.save();
       if (opts.facing < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, opts.anim * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      ctx.drawImage(img, f * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
       ctx.restore();
       return;
     }
@@ -2852,8 +2928,8 @@
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
     drawBody(e.x, e.y, size, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
-      { sprite: def.sprite, facing: player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
-        anim: e.isBoss ? (warn ? 2 : A ? 3 : Math.floor(time * 3) % 2) : null });
+      { sprite: def.sprite, facing: bossRuns(e) || (A && A.pat.type === 'pounce') ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
+        anim: e.isBoss ? (warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
     ctx.globalAlpha = 1;
     if (e.bug) {
       ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.4 * Math.sin(time * 8)})`; ctx.lineWidth = 1;

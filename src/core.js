@@ -548,13 +548,15 @@
       bossIds.add(b.id);
       need(b.hp > 0, `${b.id}: hp 없음`);
       need(b.phases && b.phases.length > 0, `${b.id}: phases 없음`);
+      if (b.move) need(b.move.type === 'scamper' && b.move.speed > 0 && b.move.dash > 0, `${b.id}: move는 scamper(speed · dash)만`);
       (b.phases || []).forEach((ph, i) => {
         need(attrs.includes(ph.attribute), `${b.id} 페이즈 ${i}: 모르는 attribute`);
         elOk(ph.element, `${b.id} 페이즈 ${i}: 모르는 element ${ph.element}`);
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
-          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'burrow', 'bounce_ring', 'stack', 'shock', 'rewind', 'mimic'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'burrow', 'bounce_ring', 'stack', 'shock', 'rewind', 'mimic', 'pounce'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          if (pt.type === 'pounce') need(pt.count > 0 && pt.hop > 0 && pt.time > 0 && pt.radius > 0, `${b.id}: pounce에 count · hop · time · radius 필요`);
           if (pt.type === 'summon') need(enemyIds.has(pt.enemy), `${b.id}: 소환 적 ${pt.enemy} 없음`);
         });
       });

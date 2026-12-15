@@ -4,7 +4,7 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.config = {
   "screen": { "w": 640, "h": 360 },
   "tile": 16,
-  "room_tiles": { "w": 19, "h": 11 },
+  "room_tiles": { "w": 19, "h": 21 },
 
   "player": {
     "base_move_speed": 80,
@@ -93,19 +93,20 @@ GAME_DATA.config = {
   "dungeon": {
     "grid_w": 9,
     "grid_h": 8,
-    "normal_min": 8,
-    "normal_max": 12,
+    "normal_min": 10,
+    "normal_max": 14,
     "specials": { "treasure": 1, "shop": 1, "event": [1, 2], "curse": [0, 1], "secret": [0, 1] },
     "min_boss_dist": 3,
     "max_tries": 300,
     "enemies_per_room": [2, 4],
     "per_floor_extra": 1,
+    "enemy_mult": 2,
     "boss_hp_per_floor": 0.25,
     "door_width": 24,
     "floors_per_world": 4
   },
 
-  "boss": { "phase_invuln": 1.5, "max_bullets_on_screen": 60 },
+  "boss": { "hp_mult": 2, "phase_invuln": 1.5, "max_bullets_on_screen": 60 },
 
   "tags": {
     "perseverance": { "label": "끈기", "color": "#f59e0b" },

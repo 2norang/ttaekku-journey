@@ -1073,6 +1073,7 @@
     else if (room.type === 'shop' && DIFF.no_shop) showMsg('문 닫은 상점', 1.2);
     else if (label && room.type !== 'start') showMsg(label, 1.2);
     if (room.type === 'boss' && !roomState.cleared) showMsg(BOSS[floor.theme.boss].name, 1.4);
+    setupObstacles();
   }
 
   // 아이템 풀에서 하나 꺼낸다. tag를 주면 그 태그 아이템을 먼저 찾는다.
@@ -1362,6 +1363,10 @@
         if (u.hits.length >= S.pierce) u.t = Math.min(u.t, 0.06);
       }
       for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - u.x, b.y - fy) < S.radius + b.r) { b.active = false; splash(b); }
+      for (const o of roomState.obs || []) if (!o.dead && !u.hits.includes(o) && boxPush(o, u.x, fy, S.radius)) { // 장애물: 부술 수 있으면 피해, 막히면 터진다
+        u.hits.push(o); hitObstacle(o, u.dmg);
+        if (obsCfg(o.kind).solid === 'all') u.t = Math.min(u.t, 0.06);
+      }
       if (u.x < FLOOR.x0 || u.x > FLOOR.x1 || fy < FLOOR.y0 || fy > FLOOR.y1 + 4) u.t = Math.min(u.t, 0.06);
       if (u.t <= 0) { bubbles.splice(i, 1); splashes.push({ x: u.x, y: u.y, r: 8, t: 0.15, color: '#ffffff' }); }
     }
@@ -1701,7 +1706,7 @@
     if (p.exhaustT > 0) p.exhaustT = Math.max(0, p.exhaustT - dt);
 
     const mv = moveInput();
-    let speed = P.base_move_speed * stat('speed') / 100 * inkSlow();
+    let speed = P.base_move_speed * stat('speed') / 100 * inkSlow() * zoneSlow(p.x, p.y);
     // 앉아 막기 (Shift 꾹): 느려지고 공격은 못 하지만 날아오는 탄 · 몸 닿기를 막는다. 막을 때마다 방어 칸이 준다.
     const G = C.guard;
     if (p.guardHp == null) { p.guardHp = G.max; p.guardBreak = 0; p.guardRest = 0; }
@@ -2351,13 +2356,16 @@
     for (const e of enemies) {
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
       curEnemy = e;
+      const ex0 = e.x, ey0 = e.y;
       AI[e.def.behavior](e, dt);
+      if (zones.length) { const m = zoneSlow(e.x, e.y); if (m < 1 && e.def.behavior !== 'flyer') { e.x = ex0 + (e.x - ex0) * m; e.y = ey0 + (e.y - ey0) * m; } }
       e.x += e.kx * dt; e.y += e.ky * dt;
       e.kx *= Math.pow(0.001, dt); e.ky *= Math.pow(0.001, dt);
       if (e.isBoss) { e.kx = e.ky = 0; }
       if (e.flash > 0) e.flash -= dt;
       const r = enemyRadius(e);
       Object.assign(e, inFloor(e.x, e.y, r));
+      if (e.def.behavior !== 'flyer' && !e.isBoss && roomState.obs && roomState.obs.length) { pushOutObstacles(e, Math.max(4, r * 0.8)); Object.assign(e, inFloor(e.x, e.y, r)); }
       // 몸 닿기 (판정은 발밑 / 그림자). 날고 있으면 지상 적은 넘어간다.
       const overGround = player.flyT > 0 && e.def.behavior !== 'flyer';
       if (!player.dead && !overGround && !e.hidden && Math.hypot(e.x - player.x, e.y - player.y) < r + C.player.hit_radius) {
@@ -2469,6 +2477,7 @@
       if (b.life <= 0 || b.x < FLOOR.x0 - 4 || b.x > FLOOR.x1 + 4 || b.y < FLOOR.y0 - 4 || b.y > FLOOR.y1 + 4) {
         b.active = false; splash(b); continue;
       }
+      if (roomState.obs && roomState.obs.length && bulletVsObstacles(b)) continue;
       if (b.friendly && b.tool === 'eraser') { // 지우개 탄: 닿은 적 탄을 지운다
         for (let j = 0; j < POOL_SIZE; j++) {
           const o = bullets[j];
@@ -3164,9 +3173,10 @@
     for (const e of enemies) drawList.push({ y: e.y, k: 1, o: e });
     for (let i = 0; i < POOL_SIZE; i++) if (bullets[i].active) drawList.push({ y: bullets[i].y, k: 2, o: bullets[i] });
     if (roomState.pedestal) drawList.push({ y: pedestalY(), k: 3, o: null });
+    for (const o of roomState.obs || []) if (!o.dead) drawList.push({ y: o.y + o.h / 2, k: 4, o });
     drawList.sort((a, b) => a.y - b.y); // Y좌표 정렬: 아래쪽이 앞
     for (const d of drawList) {
-      if (d.k === 0) drawPlayer(); else if (d.k === 1) drawEnemy(d.o); else if (d.k === 2) drawBullet(d.o); else drawPedestalItem();
+      if (d.k === 0) drawPlayer(); else if (d.k === 1) drawEnemy(d.o); else if (d.k === 2) drawBullet(d.o); else if (d.k === 4) drawObstacle(d.o); else drawPedestalItem();
     }
     if (showHitbox) {
       ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 1;
@@ -3225,6 +3235,231 @@
     const warn = run.deadline < C.deadline.warn_hours;
     return `<span style="color:${warn ? '#f87171' : '#fde68a'}">마감까지 ${h}시간 ${String(m).padStart(2, '0')}분</span>`;
   }
+  // ---------- 장애물 (원고 1화: 공정마다 다른 물건, config obstacles · 층의 obstacle) ----------
+  // roomState.obs: [{ kind, x, y(가운데), w, h(전체 크기), hp, flash, vx, vy, seed, color }]. 일반 방에서 처음 들어갈 때 한 번 놓는다.
+  // solid 'all' = 몸과 탄을 막음, 'bullet' = 탄만 막음. hp가 있으면 내 탄 · 외침으로 부수고, 부서지면 웅덩이(zones)를 남긴다.
+  const zones = []; // 웅덩이 · 밑색: { x, y, rx, ry, rect, t, T, warn, slow, dmg, edmg, tick, color }
+  let beam = null, obsClock = 0;
+  function obsCfg(k) { return C.obstacles[k] || {}; }
+  function stageObstacle() { return WORLD && WORLD.deadline && floor && floor.theme.obstacle; }
+  function setupObstacles() {
+    zones.length = 0; beam = null; obsClock = 0;
+    if (roomState.obs) return;
+    roomState.obs = [];
+    const kind = stageObstacle(), O = obsCfg(kind);
+    if (!kind || room.type !== 'normal' || !O.solid) return;
+    const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0, obs = roomState.obs;
+    if (kind === 'conti_wall') { // 가로 칸막이 두 줄, 줄마다 틈 하나(문 쪽 가운데 길과 겹치지 않아도 된다: 틈으로 돌아간다)
+      for (const k of [1 / 3, 2 / 3]) {
+        const g = O.gap / 2, y = Math.round(FLOOR.y0 + fh * k), gx = Math.round(FLOOR.x0 + g + 28 + Math.random() * (fw - O.gap - 56)); // 양쪽 토막이 28px 넘게
+        if (gx - g - FLOOR.x0 > 4) obs.push({ kind, x: (FLOOR.x0 + gx - g) / 2, y, w: gx - g - FLOOR.x0, h: O.thick });
+        if (FLOOR.x1 - gx - g > 4) obs.push({ kind, x: (gx + g + FLOOR.x1) / 2, y, w: FLOOR.x1 - gx - g, h: O.thick });
+      }
+      return;
+    }
+    const n = O.count[0] + Math.floor(Math.random() * (O.count[1] - O.count[0] + 1));
+    const paints = C.basecoat.colors;
+    for (let tries = 0; obs.length < n && tries < 120; tries++) {
+      const turn = kind === 'clip_plate' && Math.random() < 0.5, w = turn ? O.h : O.w, h = turn ? O.w : O.h;
+      const x = Math.round(FLOOR.x0 + 24 + w / 2 + Math.random() * (fw - 48 - w)), y = Math.round(FLOOR.y0 + 30 + h / 2 + Math.random() * (fh - 60 - h));
+      if (Math.abs(x - FCX) < 24 + w / 2 || Math.abs(y - FCY) < 24 + h / 2) continue; // 문에서 가운데로 가는 십자 길은 비운다
+      if (obs.some(o => Math.abs(o.x - x) < (o.w + w) / 2 + 18 && Math.abs(o.y - y) < (o.h + h) / 2 + 18)) continue;
+      const a = Math.random() * Math.PI * 2, sp = O.speed || 0;
+      obs.push({ kind, x, y, w, h, hp: O.hp || 0, flash: 0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7, seed: Math.random() * 100,
+        color: paints[Math.floor(Math.random() * paints.length)] });
+    }
+  }
+  // 원(x, y, r)이 상자와 겹치면 밀어낼 만큼의 벡터, 아니면 null
+  function boxPush(o, x, y, r) {
+    const hx = o.w / 2, hy = o.h / 2;
+    const cx = Math.max(o.x - hx, Math.min(o.x + hx, x)), cy = Math.max(o.y - hy, Math.min(o.y + hy, y));
+    const dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy);
+    if (d >= r) return null;
+    if (d > 0) return { x: dx / d * (r - d), y: dy / d * (r - d) };
+    const l = x - (o.x - hx), rt = o.x + hx - x, t = y - (o.y - hy), b = o.y + hy - y, m = Math.min(l, rt, t, b);
+    return m === l ? { x: -(l + r), y: 0 } : m === rt ? { x: rt + r, y: 0 } : m === t ? { x: 0, y: -(t + r) } : { x: 0, y: b + r };
+  }
+  function pushOutObstacles(ent, r) {
+    for (const o of roomState.obs || []) {
+      if (o.dead || obsCfg(o.kind).solid !== 'all') continue;
+      const v = boxPush(o, ent.x, ent.y, r);
+      if (v) { ent.x += v.x; ent.y += v.y; }
+    }
+  }
+  function hitObstacle(o, dmg) {
+    if (o.dead || !(o.hp > 0)) return;
+    o.hp -= dmg; o.flash = 0.1;
+    if (o.hp > 0) return;
+    o.dead = true; SFX.lobLand(); addCrumbs(o.x, o.y, 8);
+    splashes.push({ x: o.x, y: o.y, r: 10, t: 0.18, color: '#ffffff' });
+    const P = obsCfg(o.kind).pool;
+    if (P) zones.push({ x: o.x, y: o.y + o.h / 2 - 2, rx: P.r, ry: P.r * 0.55, t: P.time, T: P.time, slow: P.slow || 1,
+      dmg: P.damage || 0, edmg: P.enemy_dmg || 0, tick: 0, color: P.color || o.color, seed: o.seed });
+  }
+  // 탄이 장애물에 닿으면: 튕기는 탄은 튕기고, 아니면 사라진다(내 탄은 부술 수 있는 것에 피해). 사라졌으면 true
+  function bulletVsObstacles(b) {
+    for (const o of roomState.obs || []) {
+      if (o.dead || Math.abs(b.x - o.x) > o.w / 2 + b.r || Math.abs(b.y - o.y) > o.h / 2 + b.r) continue;
+      if (b.bounces > 0) {
+        const ox = o.w / 2 + b.r - Math.abs(b.x - o.x), oy = o.h / 2 + b.r - Math.abs(b.y - o.y);
+        if (ox < oy) { const s = Math.sign(b.x - o.x) || 1; b.x += s * ox; b.vx = s * Math.abs(b.vx); }
+        else { const s = Math.sign(b.y - o.y) || 1; b.y += s * oy; b.vy = s * Math.abs(b.vy); }
+        b.bounces--; splashes.push({ x: b.x, y: b.y, r: 3, t: 0.12, color: '#e0e7ff' });
+        return false;
+      }
+      if (b.friendly) hitObstacle(o, b.dmg);
+      b.active = false; splash(b);
+      return true;
+    }
+    return false;
+  }
+  function inZone(z, x, y) { return z.rect ? Math.abs(x - z.x) < z.rx && Math.abs(y - z.y) < z.ry : Math.hypot((x - z.x) / z.rx, (y - z.y) / z.ry) < 1; }
+  // 밟고 있는 웅덩이 · 밑색의 이동 배율(가장 느린 것 하나)
+  function zoneSlow(x, y) { let m = 1; for (const z of zones) if (!z.warn && z.slow < 1 && inZone(z, x, y)) m = Math.min(m, z.slow); return m; }
+  function fighting() { return room.type === 'normal' && !roomState.cleared && enemies.some(e => !e.dead); }
+  function updateObstacles(dt) {
+    for (const o of roomState.obs || []) {
+      if (o.flash > 0) o.flash -= dt;
+      if (o.dead || !(o.vx || o.vy)) continue; // 말풍선: 천천히 떠다니다 벽에 튕긴다
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      if (o.x - o.w / 2 < FLOOR.x0 + 2) { o.x = FLOOR.x0 + 2 + o.w / 2; o.vx = Math.abs(o.vx); }
+      if (o.x + o.w / 2 > FLOOR.x1 - 2) { o.x = FLOOR.x1 - 2 - o.w / 2; o.vx = -Math.abs(o.vx); }
+      if (o.y - o.h / 2 < FLOOR.y0 + 8) { o.y = FLOOR.y0 + 8 + o.h / 2; o.vy = Math.abs(o.vy); }
+      if (o.y + o.h / 2 > FLOOR.y1 - 2) { o.y = FLOOR.y1 - 2 - o.h / 2; o.vy = -Math.abs(o.vy); }
+    }
+    if (roomState.obs && roomState.obs.length) { pushOutObstacles(player, 5); clampPlayerToRoom(); }
+    for (let i = zones.length - 1; i >= 0; i--) {
+      const z = zones[i];
+      z.t -= dt;
+      if (z.warn) { if (z.t <= 0) { z.warn = false; z.t = z.T; SFX.lobLand(); } continue; }
+      if (z.t <= 0) { zones.splice(i, 1); continue; }
+      if (z.dmg && player.flyT <= 0 && player.dashT <= 0 && inZone(z, player.x, player.y)) hurtPlayer(z.dmg, '잉크');
+      if (z.edmg && (z.tick -= dt) <= 0) {
+        z.tick = 0.5;
+        for (const e of enemies) if (!e.dead && !(e.spawnT > 0) && !e.hidden && e.def.behavior !== 'flyer' && inZone(z, e.x, e.y)) damageEnemy(e, z.edmg, 'mixed', 0, 0);
+      }
+    }
+    const kind = stageObstacle();
+    if (gimmick() === 'basecoat' && WORLD.deadline && fighting()) { // 밑색: 점선(자동 선택)이 깜박인 뒤 밑색이 부어진다
+      const B = C.basecoat;
+      if ((obsClock += dt) >= B.period) {
+        obsClock = 0;
+        for (let k = 0; k < B.count; k++) {
+          const w = B.w[0] + Math.random() * (B.w[1] - B.w[0]), h = B.h[0] + Math.random() * (B.h[1] - B.h[0]);
+          const near = k === 0, cx = near ? player.x + (Math.random() - 0.5) * 40 : FLOOR.x0 + w / 2 + Math.random() * (FLOOR.x1 - FLOOR.x0 - w);
+          const cy = near ? player.y + (Math.random() - 0.5) * 30 : FLOOR.y0 + h / 2 + Math.random() * (FLOOR.y1 - FLOOR.y0 - h);
+          const c = inFloor(cx, cy, 0);
+          zones.push({ x: Math.min(FLOOR.x1 - w / 2, Math.max(FLOOR.x0 + w / 2, c.x)), y: Math.min(FLOOR.y1 - h / 2, Math.max(FLOOR.y0 + h / 2, c.y)),
+            rx: w / 2, ry: h / 2, rect: true, warn: true, t: B.warn, T: B.time, slow: B.slow, dmg: 0, edmg: 0, tick: 0, color: B.colors[Math.floor(Math.random() * B.colors.length)] });
+        }
+        showMsg(B.msg, 0.8);
+      }
+    }
+    if (kind === 'light_beam') { // 후보정: 경고선이 깜박인 뒤 빛 줄기가 방을 가로지른다(적도 맞는다)
+      const L = obsCfg(kind);
+      if (!beam && fighting() && (obsClock += dt) >= L.period) {
+        obsClock = 0;
+        const horiz = Math.random() < 0.5, off = (Math.random() - 0.5) * 2 * L.aim;
+        beam = { horiz, pos: horiz ? Math.min(FLOOR.y1 - 10, Math.max(FLOOR.y0 + 10, player.y + off)) : Math.min(FLOOR.x1 - 10, Math.max(FLOOR.x0 + 10, player.x + off)), t: L.warn, on: false, hits: [] };
+      }
+      if (beam) {
+        beam.t -= dt;
+        if (!beam.on && beam.t <= 0) { beam.on = true; beam.t = L.on; SFX.bossPhase(); }
+        else if (beam.on) {
+          const half = L.width / 2, inB = (x, y, r) => (beam.horiz ? Math.abs(y - beam.pos) : Math.abs(x - beam.pos)) < half + r;
+          if (player.flyT <= 0 && inB(player.x, player.y, 3)) hurtPlayer(L.damage, '빛 번짐');
+          for (const e of enemies) if (!e.dead && !(e.spawnT > 0) && !e.hidden && !beam.hits.includes(e) && inB(e.x, e.y, enemyRadius(e))) { damageEnemy(e, L.enemy_dmg, 'mixed', 0, 0); beam.hits.push(e); }
+          if (beam.t <= 0) beam = null;
+        }
+      }
+    }
+  }
+  function drawZones() {
+    for (const z of zones) {
+      if (z.rect) {
+        const x = Math.round(z.x - z.rx), y = Math.round(z.y - z.ry), w = Math.round(z.rx * 2), h = Math.round(z.ry * 2);
+        if (z.warn) { // 자동 선택 점선(개미 행렬)
+          ctx.save(); ctx.setLineDash([3, 3]); ctx.lineDashOffset = -Math.floor(time * 20);
+          ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+          ctx.lineDashOffset = -Math.floor(time * 20) + 3; ctx.strokeStyle = '#ffffff'; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+          ctx.restore();
+          if (Math.floor(time * 8) % 2) { ctx.fillStyle = 'rgba(255,255,255,0.18)'; ctx.fillRect(x, y, w, h); }
+          continue;
+        }
+        const k = Math.min(1, (z.T - z.t) / 0.25, z.t / 0.4);
+        ctx.globalAlpha = 0.62 * k; ctx.fillStyle = z.color; ctx.fillRect(x, y, w, h);
+        ctx.globalAlpha = 0.35 * k; ctx.fillStyle = '#ffffff'; ctx.fillRect(x + 2, y + 2, w - 4, 1); ctx.fillRect(x + 2, y + 3, 1, h - 6);
+        ctx.globalAlpha = 1;
+        continue;
+      }
+      const k = Math.min(1, (z.T - z.t) / 0.3, z.t / 0.5);
+      ctx.globalAlpha = (z.dmg ? 0.85 : 0.6) * k; ctx.fillStyle = z.color;
+      ctx.beginPath(); ctx.ellipse(z.x, z.y, z.rx, z.ry, 0, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const a = z.seed + i * 1.3, d = z.rx * (0.9 + (i % 2) * 0.15);
+        ctx.beginPath(); ctx.ellipse(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d * 0.55, 2 + (i % 2), 1.5, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.globalAlpha = 0.4 * k; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(z.x - z.rx * 0.4), Math.round(z.y - z.ry * 0.3), 4, 1);
+      ctx.globalAlpha = 1;
+    }
+  }
+  function drawBeam() {
+    if (!beam) return;
+    const L = obsCfg('light_beam'), hz = beam.horiz, p = Math.round(beam.pos);
+    const span = hz ? [FLOOR.x0, FLOOR.x1 - FLOOR.x0] : [FLOOR.y0, FLOOR.y1 - FLOOR.y0];
+    const rect = (c, half) => hz ? ctx.fillRect(span[0], p - half, span[1], half * 2) : ctx.fillRect(p - half, span[0], half * 2, span[1]);
+    if (!beam.on) {
+      const k = 1 - Math.max(0, beam.t) / L.warn; // 터질 때가 가까울수록 진하게
+      ctx.fillStyle = `rgba(250,204,21,${0.12 + 0.25 * k})`; rect(0, L.width / 2);
+      if (Math.floor(time * (8 + 16 * k)) % 2) { ctx.fillStyle = 'rgba(234,88,12,0.95)'; rect(0, 1); }
+      return;
+    }
+    ctx.fillStyle = 'rgba(254,249,195,0.45)'; rect(0, L.width / 2 + 4);
+    ctx.fillStyle = 'rgba(255,255,255,0.95)'; rect(0, L.width / 2);
+    ctx.fillStyle = '#fde68a'; rect(0, 1);
+  }
+  // 장애물 그림(가운데 아래가 바닥). 맞으면 잠깐 하얗게
+  function drawObstacle(o) {
+    const x0 = Math.round(o.x - o.w / 2), y0 = Math.round(o.y - o.h / 2), w = Math.round(o.w), h = Math.round(o.h), px = (a, b, c, d, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, c, d); };
+    if (o.kind !== 'conti_wall' && o.kind !== 'clip_plate') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(o.x, y0 + h, w / 2 + 1, 2.5, 0, 0, Math.PI * 2); ctx.fill(); } // 그림자
+    if (o.kind === 'conti_wall') { // 콘티 칸 선: 굵은 먹선, 위는 칸 여백(흰 줄)
+      px(x0, y0 - 6, w, 6, '#f5f5f4'); px(x0, y0 - 7, w, 1, '#a8a29e');
+      px(x0, y0, w, h, '#1c1917'); px(x0, y0, w, 1, '#57534e');
+    } else if (o.kind === 'scribble') { // 연필 낙서 뭉치: 흑연 덩어리에 엉킨 선
+      ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, w / 2, h / 2 + 2, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#d1d5db'; ctx.beginPath(); ctx.ellipse(o.x - 3, o.y - 6, w / 3, h / 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#374151'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let i = 0; i < 7; i++) { const a = o.seed + i * 2.3; ctx[i ? 'lineTo' : 'moveTo'](Math.round(o.x + Math.cos(a) * w * 0.38) + 0.5, Math.round(o.y - 3 + Math.sin(a * 1.3) * h * 0.4) + 0.5); }
+      ctx.stroke();
+      px(Math.round(o.x + w / 2 - 4), y0 - 8, 2, 7, '#f59e0b'); px(Math.round(o.x + w / 2 - 4), y0 - 1, 2, 2, '#1f2937'); // 꽂힌 몽당연필
+    } else if (o.kind === 'ink_bottle') { // 잉크병: 남색 병 · 흰 상표 · 코르크
+      px(x0 + 1, y0 - 4, w - 2, h + 4, '#1e1b4b'); px(x0, y0 - 2, w, h + 1, '#1e1b4b');
+      px(x0 + 2, y0 + 1, w - 4, 5, '#e0e7ff'); px(x0 + 3, y0 + 3, w - 6, 1, '#1e1b4b');
+      px(x0 + 3, y0 - 8, w - 6, 4, '#312e81'); px(x0 + 3, y0 - 11, w - 6, 3, '#a16207');
+      px(x0 + 2, y0 - 3, 1, 3, '#6366f1');
+    } else if (o.kind === 'paint_bucket') { // 물감 양동이: 철통 · 손잡이 · 위에 물감
+      px(x0, y0 - 4, w, h + 3, '#9ca3af'); px(x0, y0 - 4, 2, h + 3, '#d1d5db'); px(x0 + w - 2, y0 - 4, 2, h + 3, '#6b7280');
+      px(x0, y0 - 6, w, 3, o.color); px(x0 + 1, y0 - 2, 3, 4, o.color);
+      ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(o.x, y0 - 5, w / 2 - 1, Math.PI, 0); ctx.stroke();
+      px(x0, y0 + 2, w, 1, '#6b7280');
+    } else if (o.kind === 'clip_plate') { // 클리핑 레이어 판: 바닥에서 살짝 뜬 반투명 판
+      const lift = 6;
+      ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(x0, y0 + 2, w, h);
+      ctx.fillStyle = 'rgba(196,181,253,0.55)'; ctx.fillRect(x0, y0 - lift, w, h + 2);
+      ctx.strokeStyle = 'rgba(124,58,237,0.9)'; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, y0 - lift + 0.5, w - 1, h + 1);
+      px(x0 + 2, y0 - lift + 1, Math.max(1, Math.floor(w / 3)), 1, 'rgba(255,255,255,0.8)');
+      px(x0 + 2, y0 - lift + 2, 3, 2, '#7c3aed'); // 클리핑 표시 갈고리
+    } else if (o.kind === 'speech_bubble') { // 떠다니는 말풍선: 흰 몸 · 검은 테 · 꼬리 · 말줄임
+      const by = y0 - 3; // 판정 상자와 거의 같은 자리(살짝 떠 있게)
+      px(x0 + 2, by, w - 4, h, '#1c1917'); px(x0, by + 2, w, h - 4, '#1c1917');
+      px(x0 + 2, by + 1, w - 4, h - 2, '#ffffff'); px(x0 + 1, by + 2, w - 2, h - 4, '#ffffff');
+      const tx = o.vx >= 0 ? x0 + 8 : x0 + w - 12;
+      px(tx, by + h - 1, 4, 2, '#ffffff'); px(tx + 1, by + h + 1, 2, 2, '#ffffff'); px(tx - 1, by + h - 1, 1, 3, '#1c1917'); px(tx + 4, by + h - 1, 1, 2, '#1c1917'); px(tx + 1, by + h + 3, 2, 1, '#1c1917');
+      for (let i = 0; i < 3; i++) px(Math.round(o.x) - 7 + i * 6, by + Math.floor(h / 2) - 1, 2, 2, Math.floor(time * 3) % 3 >= i ? '#1c1917' : '#d6d3d1');
+    }
+    if (o.flash > 0) { ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.fillRect(x0 - 1, y0 - 12, w + 2, h + 13); }
+  }
+
   function holeCfg() { return gimmick() === 'ink' ? C.ink : C.collapse; }
   function updateCollapse(dt) {
     for (let i = holes.length - 1; i >= 0; i--) {
@@ -4108,6 +4343,7 @@
       updateStorm(dt);
       updateDeadline(dt);
       updateCollapse(dt);
+      updateObstacles(dt);
       updateEnemies(dt);
       updateBullets(dt);
       updateLobs(dt);
@@ -4136,7 +4372,9 @@
     if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();
     drawInkPools();
+    drawZones();
     drawWorld();
+    drawBeam();
     drawInkLobs();
     drawInkCloud();
     drawLobs();
@@ -4182,7 +4420,9 @@
     get floor() { return floor; }, get room() { return room; }, get roomState() { return roomState; },
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get result() { return result; },
+    // 점검용: 화면이 숨어 있어도 n프레임(1/60초씩)을 바로 진행한다(그동안 다음 프레임 예약은 막는다)
+    step(n) { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; try { for (let i = 0; i < n; i++) { const t = performance.now(); last = t - 1000 / 60; frame(t); } } finally { window.requestAnimationFrame = raf; } },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state }; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { beam, zones }; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state }; }
   };
 })();

@@ -407,7 +407,7 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
 });
 test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지막은 매니저 너굴', () => {
   const f = D.worlds[0].floors;
-  eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,톤 · 보정,채색,배경 · 효과,식자 · 마감');
+  eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,밑색,채색,후보정,식자 · 마감');
   eq(f.map(x => x.gimmick).join(','), 'none,eraser,ink,none,layer,blank,deadline');
   eq(f.map(x => x.boss).join(','), 'blank_terror,deadline_demon,tangle_lump,mokbird,layer_knot,garyang,shaky_hand');
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b])), adds = id => B[id].phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy);

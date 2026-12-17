@@ -7,18 +7,6 @@
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.events = [
   {
-    "id": "old_vending", "name": "낡은 자판기", "color": "#60a5fa",
-    "text": "버튼 하나만 불이 들어오는 자판기입니다.",
-    "options": [
-      { "label": "5비트 넣기", "cost": { "bits": 5 },
-        "outcomes": [
-          { "w": 1, "text": "덜컹! 무언가 떨어졌습니다.", "give": { "item": true } },
-          { "w": 1, "text": "비트만 삼키고 조용합니다.", "give": {} }
-        ] },
-      { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
-    ]
-  },
-  {
     "id": "locked_chest", "name": "잠긴 상자", "color": "#facc15",
     "text": "낡은 자물쇠가 달린 상자입니다.",
     "options": [

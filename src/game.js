@@ -170,7 +170,8 @@
       fetch('assets/voice/' + f + '.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(buf => { voiceBuf[f] = buf; }).catch(() => {});
     }
   }
-  function voice(name) {
+  // after: 지금 나오는 목소리를 끊지 않고 끝난 뒤에 이어서 튼다(후원 감사 → 룰렛 안내처럼)
+  function voice(name, after) {
     const v = VOICE.clips[name];
     if (muted || !v) return;
     try {
@@ -179,14 +180,30 @@
       const t = audio.currentTime, pri = v.priority || 0;
       if (voiceLast[name] != null && t - voiceLast[name] < (v.cooldown || 0)) return;
       if (v.chance != null && Math.random() > v.chance) return;
-      if (voiceNow && t < voiceEnd) { if (pri <= voiceNow.pri) return; try { voiceNow.src.stop(); } catch (e) { /* 이미 끝남 */ } }
+      let at = t;
+      if (voiceNow && t < voiceEnd) {
+        if (after) at = voiceEnd + 0.08;
+        else { if (pri <= voiceNow.pri) return; for (const x of voiceNow.srcs) try { x.stop(); } catch (e) { /* 이미 끝남 */ } } // 이어 틀려고 잡아 둔 것까지 모두 끊는다
+      }
       const f = v.files[Math.floor(Math.random() * v.files.length)], buf = voiceBuf[f];
       if (!buf) return; // 아직 못 읽었으면 이번엔 건너뛴다
       const src = audio.createBufferSource(), g = audio.createGain();
       src.buffer = buf; g.gain.value = VOICE.volume;
-      src.connect(g).connect(audio.destination); src.start(t);
-      voiceNow = { src, pri }; voiceEnd = t + buf.duration; voiceLast[name] = t;
+      src.connect(g).connect(audio.destination); src.start(at);
+      const keep = after && voiceNow && t < voiceEnd ? voiceNow.srcs : [];
+      voiceNow = { srcs: keep.concat(src), pri: Math.max(pri, keep.length ? voiceNow.pri : 0) }; voiceEnd = at + buf.duration; voiceLast[name] = at;
     } catch (e) { /* 목소리는 없어도 된다 */ }
+  }
+  function voiceBusy() { return !!(audio && voiceNow && audio.currentTime < voiceEnd); }
+  // 혼잣말: 아무 목소리 · 대사도 없을 때 가끔(voice.idle_every 초). 채팅 · 후원이 몰리면 '바쁘니까 말 걸지 마세요'
+  let idleVoiceT = 40;
+  function updateIdleVoice(dt) {
+    if (talk || evoMenu || choiceMenu || (idleVoiceT -= dt) > 0) return;
+    if (voiceBusy()) { idleVoiceT = 3; return; }
+    const E = VOICE.idle_every || [30, 60], now = performance.now() / 1000;
+    idleVoiceT = E[0] + Math.random() * (E[1] - E[0]);
+    const crowd = dono.video || dono.wheel || chatLog.filter(m => now - m.t0 < 6).length >= 4;
+    voice(crowd || Math.random() < 0.3 ? 'idle_busy' : 'idle_rest');
   }
   // 숨소리: 걸러 낸 잡음. 들이쉴 때는 점점 커지는 높은 "습", 내쉴 때는 확 퍼졌다 잦아드는 낮은 "후"
   function breath(dur, f0, f1, vol, inhale) {
@@ -636,6 +653,7 @@
     tut = null;
     if (i === 0 && WORLD.deadline && !tutorialSeen()) startTutorial();
     if (th.story) startTalk(th.story.intro);
+    if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
 
   // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
@@ -699,10 +717,10 @@
     if (Math.random() < 0.5) {
       const corners = [[0, 0], [1, 0], [0, 1], [1, 1]], [cx, cy] = corners[Math.floor(Math.random() * 4)];
       dono.video = { t: D2.video_time, max: D2.video_time, who, amt, cx, cy, title: D2.videos[Math.floor(Math.random() * D2.videos.length)] };
-      chatEvent(`${who}님 영상 후원 ${amt}원: ${dono.video.title}`, 'dono');
+      chatEvent(`${who}님 영상 후원 ${amt}원: ${dono.video.title}`, 'dono'); voice('dono');
     } else {
       dono.wheel = { t: 0, pick: Math.floor(Math.random() * D2.roulette.length), who, amt, done: false };
-      chatEvent(`${who}님 룰렛 후원 ${amt}원! 돌립니다`, 'dono');
+      chatEvent(`${who}님 룰렛 후원 ${amt}원! 돌립니다`, 'dono'); voice('dono'); voice('roulette_spin', true);
     }
   }
   // 대사 · 진화 · 선택 메뉴가 열리면 후원 창은 바로 끝낸다(돌던 룰렛은 결과만 적용). 창이 남아 게임이 멈춘 것처럼 보이지 않게
@@ -717,7 +735,7 @@
     if (r.heal) player.hp = Math.min(maxHp(), player.hp + r.heal);
     chatEvent(`룰렛 결과: ${r.label}${r.time ? ` (${r.time}초)` : ''}`, r.good ? 'clear' : 'warn');
     floatText(player.x, player.y - 46, r.label, r.good ? '#fde68a' : '#fca5a5');
-    if (r.good) SFX.item(); else SFX.uiError();
+    if (r.good) SFX.item(); else { SFX.uiError(); voice('roulette_bad', true); } // 룰렛 안내가 끝난 뒤에
   }
   function drawDono() {
     if (!dono.video && !dono.wheel) return;
@@ -1672,6 +1690,7 @@
     player.hurtCombo = now - (player.lastHurtT ?? -99) <= (VOICE.hurt_combo_time || 8) ? (player.hurtCombo || 0) + 1 : 1;
     player.lastHurtT = now;
     if (player.hp > 0) voice(player.hurtCombo >= 2 ? 'hurt_again' : 'hurt');
+    if (player.hp > 0 && player.hp <= 1) voice('low_hp', true); // 체력 1칸: '아오 힘들다'(맞는 소리 뒤에)
     const faith = virtue('revive_once');
     if (player.hp <= 0 && faith && !run.revived) {
       run.revived = true;
@@ -4353,6 +4372,7 @@
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
       updateDono(dt);
+      updateIdleVoice(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();
       for (const f of floaters) { f.t -= dt; f.y -= 14 * dt; }

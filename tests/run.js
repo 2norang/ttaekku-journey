@@ -71,6 +71,11 @@ test('아무것도 안 누르면 null', () => eq(lastPressedDir([]), null));
 test('관성: 한 프레임에 최고 속도까지 가지 않음', () => { const v = approachVelocity(0, 0, 80, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
 test('관성: 떼면 서서히 멈춤', () => { const v = approachVelocity(80, 0, 0, 0, 14, 9, 1 / 60); if (!(v.x > 0 && v.x < 80)) throw new Error(v.x); });
 test('관성: 충분히 지나면 최고 속도', () => { let v = { x: 0, y: 0 }; for (let i = 0; i < 120; i++) v = approachVelocity(v.x, v.y, 80, 0, 14, 9, 1 / 60); near(Math.round(v.x), 80); });
+test('목소리: config voice에 적힌 파일이 assets/voice에 모두 있고, 스테이지 1~3 · 후원 · 룰렛 · 혼잣말이 있음', () => {
+  const V = D.config.voice.clips;
+  for (const [k, v] of Object.entries(V)) for (const f of v.files) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'voice', f + '.wav')), k + ': ' + f);
+  ['stage_1', 'stage_2', 'stage_3', 'dono', 'roulette_spin', 'roulette_bad', 'idle_rest', 'idle_busy', 'low_hp'].forEach(k => ok(V[k], k));
+});
 test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
 test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
   eq(D.config.lob.cooldown > 0, true);

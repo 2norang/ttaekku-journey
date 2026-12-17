@@ -366,8 +366,18 @@ GAME_DATA.config = {
       "guard":       { "files": ["guard_mask"], "cooldown": 8, "priority": 1 },
       "tool_pen":    { "files": ["tool_pen"], "cooldown": 1, "priority": 3 },
       "tool_eraser": { "files": ["tool_eraser"], "cooldown": 1, "priority": 3 },
-      "tool_brush":  { "files": ["tool_brush"], "cooldown": 1, "priority": 3 }
+      "tool_brush":  { "files": ["tool_brush"], "cooldown": 1, "priority": 3 },
+      "stage_1":     { "files": ["stage_1"], "priority": 7 },
+      "stage_2":     { "files": ["stage_2"], "priority": 7 },
+      "stage_3":     { "files": ["stage_3"], "priority": 7 },
+      "dono":        { "files": ["dono_thanks"], "cooldown": 4, "priority": 4 },
+      "roulette_spin": { "files": ["roulette_spin"], "priority": 4 },
+      "roulette_bad":  { "files": ["roulette_bad"], "priority": 6 },
+      "low_hp":      { "files": ["clear_tired"], "cooldown": 20, "priority": 5 },
+      "idle_rest":   { "files": ["idle_rest"], "priority": 1 },
+      "idle_busy":   { "files": ["idle_busy"], "priority": 1 }
     },
+    "idle_every": [30, 60],
     "hurt_combo_time": 8
   }
 };

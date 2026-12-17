@@ -5,6 +5,7 @@ GAME_DATA.config = {
   "screen": { "w": 640, "h": 360 },
   "tile": 16,
   "room_tiles": { "w": 19, "h": 21 },
+  "small_room_tiles": { "w": 9, "h": 9 },
 
   "player": {
     "base_move_speed": 80,

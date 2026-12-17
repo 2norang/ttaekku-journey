@@ -3,8 +3,8 @@
 // on a flat magenta key so the game's cutter can lift each cell. Rows: 너굴, 주황문어, 이노랑 (48 px, 4 frames:
 // idle, step, windup, attack); last row 나체, 오가 (24 px, one frame). Rest space: u = screen x (the front view drawn
 // flat), v up, (0, 0) between the feet.
-// 너굴 and 주황문어 rows are superseded: boss_neogul.png and boss_jumun.png now come from neogul.js and jumun.js (cut
-// with cut_neogul.py; for jumun the cutter's output name is boss_jumun.png). Do not paste these rows over them.
+// 너굴, 주황문어 and 이노랑 rows are superseded: boss_neogul.png, boss_jumun.png and boss_inorang.png now come from
+// neogul.js and jumun.js (cut with cut_neogul.py) and inorang_ref.py. Do not paste these rows over them.
 import { createApp, setFrame, withUrlEnv, bakeScene, Z, rampFrom, buildPalette, registerPalette, sheetEnv,
   makeStyle, createFigure } from './engine/pixelcore.js';
 

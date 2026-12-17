@@ -1473,24 +1473,13 @@
         spawnBullet({ x: p.x, y: p.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0.45, r: 3, dmg: baseDamage() * HB.fox_dmg,
           attr: p.form.attribute, el: 'fire', friendly: true, pierce: 0, homing: 0, kb: 1, big: false });
       }
-    } else if (hb === 'bolt') { // 번개: 한 번에 순간이동, 지나간 줄의 적에게 피해
-      const dist = S.duration * C.player.base_move_speed * stat('speed') * S.speed_mult * HB.bolt_dist, sx = p.x, sy = p.y;
-      for (let k = 0; k < 8; k++) { p.x += d.x * dist / 8; p.y += d.y * dist / 8; clampPlayerToRoom(); }
-      const lx = p.x - sx, ly = p.y - sy, L2 = lx * lx + ly * ly || 1;
-      for (const e of enemies) {
-        if (e.dead || e.spawnT > 0 || e.hidden) continue;
-        const t = Math.max(0, Math.min(1, ((e.x - sx) * lx + (e.y - sy) * ly) / L2));
-        if (Math.hypot(e.x - sx - lx * t, e.y - sy - ly * t) < enemyRadius(e) + 8) {
-          damageEnemy(e, baseDamage() * HB.bolt_dmg, p.form.attribute, d.x * 60, d.y * 60, 'thunder');
-          p.dashHits.push(e);
-        }
-      }
-      boltFx = { t: 0.18, x0: sx, y0: sy, x1: p.x, y1: p.y };
-      p.dashT = 0.06;
+    } else if (hb === 'bolt') { // 번개: 아주 빠르게 보통 대시의 2배 거리를 달리고, 지나간 자리에 번개 잔상만 남긴다
+      p.dashT = HB.bolt_time;
+      boltFx = { t: HB.bolt_time + 0.22, x0: p.x, y0: p.y, x1: p.x, y1: p.y };
     }
   }
   // 머리띠 기믹 수치
-  const HB = { cat_window: 0.6, rabbit_time: 1.6, rabbit_radius: 30, rabbit_dmg: 1.4, fox_dmg: 0.6, bolt_dist: 1.2, bolt_dmg: 1.6 };
+  const HB = { cat_window: 0.6, rabbit_time: 1.6, rabbit_radius: 30, rabbit_dmg: 1.4, rabbit_dist: 1.5, fox_dmg: 0.6, bolt_dist: 2, bolt_time: 0.08, bolt_dmg: 1.6 };
   let boltFx = null;
   function drawBoltFx() {
     if (!boltFx) return;
@@ -1722,8 +1711,9 @@
     if (p.catT > 0) p.catT = Math.max(0, p.catT - dt);
     if (boltFx && (boltFx.t -= dt) <= 0) boltFx = null;
     if (p.dashT > 0) {
-      const S = C.move_skills.dash, hop = run.mods.headband === 'rabbit';
+      const S = C.move_skills.dash, hop = run.mods.headband === 'rabbit', bolt = run.mods.headband === 'bolt';
       const T = S.duration * (hop ? HB.rabbit_time : 1);
+      const step = Math.min(dt, p.dashT); // 마지막 프레임에 남은 시간만큼만 가야 거리가 정확하다
       p.dashT = Math.max(0, p.dashT - dt);
       if (hop) { // 토끼: 포물선으로 뛰고(속도는 낮게) 착지할 때 주변을 친다
         p.h = Math.sin(Math.PI * (1 - p.dashT / T)) * 14;
@@ -1735,17 +1725,20 @@
           }
         }
       }
-      const dm = hop ? S.speed_mult / HB.rabbit_time : S.speed_mult;
-      p.x += p.dashDir.x * speed * dm * dt;
-      p.y += p.dashDir.y * speed * dm * dt;
-      const dmg = baseDamage() * S.damage_mult;
+      // 이동 거리: 토끼는 보통 대시의 1.5배(오래 떠 있음), 번개는 2배를 아주 짧은 시간에
+      const dm = hop ? S.speed_mult * HB.rabbit_dist / HB.rabbit_time
+        : bolt ? S.speed_mult * HB.bolt_dist * S.duration / HB.bolt_time : S.speed_mult;
+      p.x += p.dashDir.x * speed * dm * step;
+      p.y += p.dashDir.y * speed * dm * step;
+      if (bolt && boltFx) { clampPlayerToRoom(); boltFx.x1 = p.x; boltFx.y1 = p.y; }
+      const dmg = baseDamage() * (bolt ? HB.bolt_dmg : S.damage_mult);
       // 지우개: 지나가는 길의 적 탄을 지우고 가루를 남긴다
       for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < S.erase_radius + b.r) { b.active = false; addCrumbs(b.x, b.y, 3); }
       if (Math.random() < 0.8) addCrumbs(p.x - p.dashDir.x * 6, p.y, 1);
       for (const e of enemies) {
         if (e.dead || e.spawnT > 0 || e.hidden || p.dashHits.includes(e)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < enemyRadius(e) + P.hit_radius + 4) {
-          damageEnemy(e, dmg, p.form.attribute, p.dashDir.x * S.knockback, p.dashDir.y * S.knockback);
+          damageEnemy(e, dmg, p.form.attribute, p.dashDir.x * S.knockback, p.dashDir.y * S.knockback, bolt ? 'thunder' : undefined);
           p.dashHits.push(e);
         }
       }
@@ -2983,7 +2976,7 @@
     }
     if (p.dashT > 0) {
       ctx.globalAlpha = 0.35 * ghost;
-      for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, row: playerRow(p) });
+      if (run.mods.headband !== 'bolt') for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, row: playerRow(p) });
       ctx.globalAlpha = ghost;
       drawEraser(p.x, p.y, p.dashDir); // 지우개로 바닥을 문지르며 미끄러진다
     }

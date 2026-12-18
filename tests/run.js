@@ -421,6 +421,9 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b])), adds = id => B[id].phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy);
   ok(adds('layer_knot').includes('typo_bug'), '주황문어 판에 오가'); ok(adds('shaky_hand').includes('notif_popup'), '너굴 판에 나체');
   ok(D.worlds[0].deadline, '마감 시계');
+  // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다
+  const bossNames = new Set(f.map(x => B[x.boss].name)), E = Object.fromEntries(D.enemies.map(e => [e.id, e]));
+  for (const x of f) for (const id of x.enemies.concat(...x.waves)) ok(!bossNames.has(E[id].name), x.name + ': 보스와 같은 적 ' + E[id].name);
 });
 
 console.log('보스');

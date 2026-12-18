@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'attribute_chart', 'element_chart', 'monsters', 'partners', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
+for (const f of ['config', 'attribute_chart', 'element_chart', 'monsters', 'partners', 'avatar_head', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -74,7 +74,7 @@ test('관성: 충분히 지나면 최고 속도', () => { let v = { x: 0, y: 0 }
 test('목소리: config voice에 적힌 파일이 assets/voice에 모두 있고, 스테이지 1~3 · 후원 · 룰렛 · 혼잣말이 있음', () => {
   const V = D.config.voice.clips;
   for (const [k, v] of Object.entries(V)) for (const f of v.files) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'voice', f + '.wav')), k + ': ' + f);
-  ['stage_1', 'stage_2', 'stage_3', 'dono', 'roulette_spin', 'roulette_bad', 'idle_rest', 'idle_busy', 'low_hp'].forEach(k => ok(V[k], k));
+  ['stage_1', 'stage_2', 'stage_3', 'dono', 'roulette_spin', 'roulette_bad', 'idle_rest', 'idle_busy', 'low_hp', 'vape'].forEach(k => ok(V[k], k));
 });
 test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
 test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
@@ -171,7 +171,7 @@ test('잘못된 이동 기술을 잡음', () => {
   const bad = JSON.parse(JSON.stringify(D)); bad.monsters[0].move_skill = 'teleport';
   if (validateData(bad).length === 0) throw new Error('오류를 못 잡음');
 });
-test('키 배치: Q 외침 말풍선 · Shift 컷 칸 막기 · Space 지우개 대시 · E 마감 집중선 · 1 · 2 · 3 아이템', () => {
+test('키 배치: Q 외침 말풍선 · Shift 컷 칸 막기 · Space 지우개 대시 · E 전자담배의 호흡 · 1 · 2 · 3 아이템', () => {
   const I = D.config.input;
   eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'KeyQ'); eq(I.guard[0], 'ShiftLeft');
   eq(I.special[0], 'KeyE'); eq(I.shoot_up[0], 'ArrowUp');
@@ -540,6 +540,12 @@ test('땍꾸 시트: 가로 5방향 × 세로 (표정 × 자세) 칸, 크기가 
   const png = fs.readFileSync(path.join(__dirname, '..', pt.avatar.split('?')[0]));
   eq(png.readUInt32BE(16), m.cell * 5); eq(png.readUInt32BE(20), m.cell * m.poses * m.exprs.length);
   ok(m.rows.crouch < m.poses && m.rows.run + 4 <= m.poses && m.rows.walk + 4 <= m.poses);
+});
+test('머리띠 자리(data/avatar_head.js): 지금 땍꾸 시트로 잰 값이고 칸 수가 맞음', () => {
+  const pt = D.partners.find(p => p.avatar_sheet), m = pt.avatar_sheet, H = D.avatar_head;
+  const png = fs.readFileSync(path.join(__dirname, '..', pt.avatar.split('?')[0]));
+  eq(H.sha1, require('crypto').createHash('sha1').update(png).digest('hex'), 'python tools/make_avatar_head.py를 다시 돌리세요.');
+  eq(H.cells.length, 5 * m.poses * m.exprs.length);
 });
 
 console.log(`\n${pass} 통과, ${fail} 실패`);

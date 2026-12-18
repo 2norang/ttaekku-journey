@@ -56,7 +56,8 @@ GAME_DATA.config = {
   },
   "guard": { "max": 3, "speed_mult": 0.35, "regen": 0.8, "regen_delay": 0.7, "break_time": 1.5, "block_radius": 9, "push": 120 },
   "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 170, "life": 0.5, "radius": 11, "damage_mult": 1.3, "pierce": 3, "knockback": 170 },
-  "deadline_lines": { "damage_mult": 3.5, "knockback": 140, "fx_time": 0.8 },
+  "deadline_lines": { "fx_time": 1.8 },
+  "vape": { "time": 10, "slow": 0.1 },
   "item_slots": 3,
   "donations": {
     "every": [13, 21], "first_delay": 6,
@@ -377,6 +378,7 @@ GAME_DATA.config = {
       "dono":        { "files": ["dono_thanks"], "cooldown": 4, "priority": 4 },
       "roulette_spin": { "files": ["roulette_spin"], "priority": 4 },
       "roulette_bad":  { "files": ["roulette_bad"], "priority": 6 },
+      "vape":        { "files": ["vape"], "priority": 8.8 },
       "low_hp":      { "files": ["clear_tired"], "cooldown": 20, "priority": 5 },
       "idle_rest":   { "files": ["idle_rest"], "priority": 1 },
       "idle_busy":   { "files": ["idle_busy"], "priority": 1 }

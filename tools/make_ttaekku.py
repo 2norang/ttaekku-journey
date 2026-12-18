@@ -8,7 +8,8 @@
 
 시트: 한 칸 80×80(게임은 40 크기로 그리고 화면이 2배라 1:1로 보인다).
 가로 5칸 = 방향(앞 · 앞옆 · 옆 · 뒤옆 · 뒤), 왼쪽 3방향은 게임이 좌우 반전한다.
-세로 66줄 = 표정 3(보통 · 웃음 · 화남) × 자세 22(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1 · 숨쉬기 6 · 눈 감은 숨쉬기 6), 줄 = 표정 × 22 + 자세.
+세로 69줄 = 표정 3(보통 · 웃음 · 화남) × 자세 23(서기 1 · 걷기 4 · 뛰기 4 · 앉기 1 · 숨쉬기 6 · 눈 감은 숨쉬기 6 · 태클 1), 줄 = 표정 × 23 + 자세.
+태클 줄은 tools/make_ttaekku_slide.py가 마지막에 넣는다.
 실행: python tools/make_ttaekku.py → assets/sprites/ttaekku.png, assets/sprites/ttaekku_preview.png
 """
 from PIL import Image, ImageEnhance, ImageDraw
@@ -821,6 +822,8 @@ def build():
         pv.alpha_composite(row, (0, i * S * Z))
     pv.save(os.path.join(out, 'ttaekku_preview.png'))
     print('sheet', sheet.size)
+    import make_ttaekku_slide
+    make_ttaekku_slide.main()  # 태클 줄을 넣고 머리띠 자리를 다시 잰다
 
 
 if __name__ == '__main__':

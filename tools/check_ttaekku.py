@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-S, POSES, EXPRS = 80, 22, 3
+S, POSES, EXPRS = 80, 23, 3
 STEP = list(range(1, 9))  # 걷기 1~4 · 뛰기 5~8
 CHECK = 0.4
 

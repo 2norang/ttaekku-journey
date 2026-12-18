@@ -379,9 +379,51 @@
       if (d > 1) { dir = { x: dx / d, y: dy / d }; far = Math.max(L.min_range, Math.min(range, d)); }
     }
     const t = inFloor(player.x + dir.x * far, player.y + dir.y * far, 6);
-    lobs.push({ color: L.colors[Math.floor(Math.random() * L.colors.length)], sx: player.x, sy: player.y, tx: t.x, ty: t.y, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
+    const color = L.colors[Math.floor(Math.random() * L.colors.length)];
+    lobs.push({ color, art: paintSplat(L.radius, color), sx: player.x, sy: player.y, tx: t.x, ty: t.y, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
     player.lobCd = L.cooldown; tutMark('lob');
     SFX.lob();
+  }
+  // 페인트가 튄 자국: 울퉁불퉁한 웅덩이에서 길이가 제각각인 줄기가 사방으로 뻗고, 끝에는 방울이 달리거나 떨어져 나간다.
+  // 던질 때 한 번 만들어 두고, 날아가는 동안은 테두리(line)만, 떨어지면 채운 그림(fill)을 쓴다
+  const SPLAT_SQ = 0.55; // 바닥에 누운 만큼 세로로 눌린 비율
+  function paintSplat(R, color) {
+    const rnd = (a, b) => a + Math.random() * (b - a), hw = Math.ceil(R * 1.25), hh = Math.ceil(hw * SPLAT_SQ), w = hw * 2 + 1, h = hh * 2 + 1;
+    const on = new Uint8Array(w * h), at = (x, y) => x >= 0 && y >= 0 && x < w && y < h && on[y * w + x];
+    const blob = (x, y, r) => {
+      for (let j = Math.max(0, Math.ceil(hh + (y - r) * SPLAT_SQ)); j <= Math.min(h - 1, hh + (y + r) * SPLAT_SQ); j++)
+        for (let i = Math.max(0, Math.ceil(hw + x - r)); i <= Math.min(w - 1, hw + x + r); i++)
+          if (Math.hypot(i - hw - x, (j - hh) / SPLAT_SQ - y) <= r) on[j * w + i] = 1;
+    };
+    blob(0, 0, R * 0.36);
+    const n = 12 + Math.floor(Math.random() * 3), turn = rnd(0, 6.28);
+    for (let i = 0; i < n; i++) {
+      const a = turn + (i + rnd(-0.28, 0.28)) / n * Math.PI * 2, cx = Math.cos(a), cy = Math.sin(a);
+      const len = R * (i % 2 ? rnd(0.5, 0.72) : rnd(0.8, 1)), thick = R * rnd(0.1, 0.15);
+      blob(cx * R * 0.3, cy * R * 0.3, R * rnd(0.1, 0.17)); // 웅덩이 가장자리를 울퉁불퉁하게
+      for (let d = R * 0.3; d < len; d++) blob(cx * d, cy * d, Math.max(1.3, thick * (1 - (d - R * 0.3) / (len - R * 0.3)))); // 갈수록 가는 줄기
+      blob(cx * len, cy * len, rnd(2, R * 0.085)); // 끝에 달린 방울
+      if (i % 2 || Math.random() < 0.5) { const d = Math.min(R * 1.18, len + R * rnd(0.14, 0.3)); blob(cx * d, cy * d, rnd(1.6, 2.6)); } // 떨어져 나간 방울
+    }
+    const cvs = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; return cv; });
+    const f = cvs[0].getContext('2d'), l = cvs[1].getContext('2d'), dark = shade(color, -0.3), lit = shade(color, 0.35);
+    l.fillStyle = color;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (!at(x, y)) continue;
+      f.fillStyle = !at(x, y + 1) ? dark : at(x, y - 1) && !at(x, y - 2) && at(x - 2, y) && at(x + 2, y) ? lit : color; // 아래 가장자리는 어둡게, 위쪽은 물기 반짝임
+      f.fillRect(x, y, 1, 1);
+      if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) l.fillRect(x, y, 1, 1);
+    }
+    return { fill: cvs[0], line: cvs[1], hw, hh };
+  }
+  function drawPaintSplats() { // 바닥에 깔린다(캐릭터 발 밑). 떨어진 순간 0.1초 동안 퍼진다
+    for (const s of splashes) {
+      if (s.kind !== 'paint') continue;
+      const k = Math.min(1, 0.4 + (s.t0 - s.t) / 0.1 * 0.6), A = s.art;
+      ctx.globalAlpha = Math.max(0, Math.min(1, s.t / 0.4)) * 0.9;
+      ctx.drawImage(A.fill, Math.round(s.x - A.hw * k), Math.round(s.y - A.hh * k), Math.round(A.fill.width * k), Math.round(A.fill.height * k));
+    }
+    ctx.globalAlpha = 1;
   }
   // 페인트를 뒤집어쓴 적: stunT 동안 움직이지도 쏘지도 않고, 닿아도 아프지 않다. 보스는 짧게, 풀린 뒤 한동안은 다시 안 멈춘다
   function stunEnemy(e, color) {
@@ -389,7 +431,7 @@
     if (e.dead || e.hidden || (e.isBoss && (e.invulnT > 0 || e.stunSafe > 0))) return;
     e.stunT = e.isBoss ? L.boss_stun : L.stun;
     if (e.isBoss) e.stunSafe = L.boss_stun + L.boss_immune;
-    e.stunColor = color; e.stunFace = player.x < e.x ? -1 : 1; e.kx = e.ky = 0;
+    e.stunColor = color; e.stunArt = null; e.stunFace = player.x < e.x ? -1 : 1; e.kx = e.ky = 0;
   }
   function updateLobs(dt) {
     for (let i = lobs.length - 1; i >= 0; i--) {
@@ -406,7 +448,7 @@
         damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60, b.el);
         stunEnemy(e, b.color);
       }
-      splashes.push({ x: b.tx, y: b.ty, r: R * 0.8, t: 0.9, kind: 'ink', color: b.color, seed: Math.random() * 6 }); // 바닥에 페인트가 쏟아진다
+      splashes.push({ x: b.tx, y: b.ty, t: 1.2, t0: 1.2, kind: 'paint', art: b.art }); // 바닥에 페인트가 쏟아진다
       SFX.lobLand();
     }
   }
@@ -414,8 +456,8 @@
     for (const b of lobs) {
       const k = b.t / b.T, x = b.sx + (b.tx - b.sx) * k, y = b.sy + (b.ty - b.sy) * k;
       const rise = q => 4 * C.lob.arc_height * q * (1 - q) + 6 * (1 - q);
-      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(time * 20); ctx.strokeStyle = b.color; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(b.tx, b.ty, C.lob.radius, C.lob.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(time * 20); // 떨어질 자리: 페인트가 퍼질 모양의 테두리
+      ctx.drawImage(b.art.line, Math.round(b.tx) - b.art.hw, Math.round(b.ty) - b.art.hh); ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = b.color; // 뒤로 흘리는 페인트 방울
       for (let i = 1; i <= 5; i++) { const q = k - i * 0.055; if (q > 0) { const w = 4 - Math.ceil(i / 2); ctx.fillRect(Math.round(b.sx + (b.tx - b.sx) * q), Math.round(b.sy + (b.ty - b.sy) * q - rise(q) + i), w, w); } }
@@ -3178,7 +3220,8 @@
     }
     const stun = e.stunT > 0;
     if (stun) { // 발밑에 고인 페인트
-      ctx.fillStyle = e.stunColor; ctx.beginPath(); ctx.ellipse(e.x, e.y, drawSize * 0.5, drawSize * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+      const A = e.stunArt || (e.stunArt = paintSplat(drawSize * 0.7, e.stunColor));
+      ctx.drawImage(A.fill, Math.round(e.x) - A.hw, Math.round(e.y) - A.hh);
     }
     drawShadow(e.x, e.y, drawSize * (def.behavior === 'flyer' ? 0.5 : 0.7));
     const warn = e.state === 'windup' || e.state === 'telegraph' || (e.state === 'tele' && !e.isBoss) || (A && (A.stage === 'tele' || A.pat.type === 'slam'));
@@ -3310,6 +3353,7 @@
       for (const e of enemies) { ctx.beginPath(); ctx.arc(e.x, e.y, enemyRadius(e), 0, Math.PI * 2); ctx.stroke(); }
     }
     for (const s of splashes) {
+      if (s.kind === 'paint') continue; // 바닥에 이미 그렸다(drawPaintSplats)
       if (s.kind === 'ink') {
         ctx.globalAlpha = Math.min(1, s.t / 0.4) * 0.85;
         ctx.fillStyle = s.color || '#0f172a';
@@ -4645,6 +4689,7 @@
     drawHoles();
     drawInkPools();
     drawZones();
+    drawPaintSplats();
     drawWorld();
     drawBeam();
     drawInkLobs();

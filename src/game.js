@@ -461,7 +461,7 @@
 
   // ---------- 상태 ----------
   // run: 한 판 전체. floor: 지금 층. room: 지금 방.
-  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, flashT = 0, fadeT = 0, warnT = 0;
+  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, hurtFlashT = 0, flashT = 0, fadeT = 0, warnT = 0;
   let evoMenu = null; // { cands, sel }
   let choiceMenu = null; // 이벤트 선택지 { ev, sel }
   let hitThisRoom = false;
@@ -922,11 +922,22 @@
     for (let i = chatLog.length - 1; i >= 0 && i >= chatLog.length - 12; i--) if (chatLog[i].focus && chatLog[i].t0 <= now && now - chatLog[i].t0 < 30) return true;
     return false;
   }
+  // 어두운 채팅창: 글자색을 밝게 바꿔 그린다. lit(강조 줄)은 한 단계 더 밝게
+  let CHAT_INK = null; // PX는 파일 아래쪽에서 정해지므로 처음 그릴 때 만든다
+  function chatOp(o, dy, lit) {
+    if (!CHAT_INK) CHAT_INK = {
+      [PX.ink]: ['#e7e5e4', '#ffffff'], [PX.dim]: ['#a8a29e', '#e7e5e4'], [PX.red]: ['#f87171', '#fca5a5'],
+      '#1d4ed8': ['#7dd3fc', '#bae6fd'], '#a16207': ['#fcd34d', '#fde68a']
+    };
+    const c = CHAT_INK[o.c] ? CHAT_INK[o.c][lit ? 1 : 0] : o.c;
+    return o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c } : Object.assign({}, o, { y: o.y + dy, c });
+  }
+  const CHAT_BG = '#1c1917', CHAT_DIM = 'rgba(0,0,0,0.55)';
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
-    // 흰 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
+    // 어두운 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
     ctx.fillStyle = PX.selLine; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = PX.white; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = CHAT_BG; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
     ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, y + 1, w - 2, 13);
     ctx.fillStyle = PX.white; ctx.fillRect(x + 4, y + 5, 5, 5); ctx.fillRect(x + 5, y + 4, 3, 7); ctx.fillRect(x + 3, y + 6, 7, 3);
     pxText('LIVE 실시간 채팅', x + 12, y + 1, PX.white, true);
@@ -936,9 +947,9 @@
     if (lec) { // 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
       const lay = layoutDoc(parseDoc(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`), ix + 2, top + 2, iw - 4);
       const bh = lay.y - top + 3;
-      ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? PX.sel : '#f5f5f4'; ctx.fillRect(ix, top, iw, bh);
-      for (const o of lay.ops) drawOp(o);
-      if (chatFocusOn()) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(ix, top, iw, bh); }
+      ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? '#57352f' : '#292524'; ctx.fillRect(ix, top, iw, bh);
+      for (const o of lay.ops) drawOp(chatOp(o, 0, false));
+      if (chatFocusOn()) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(ix, top, iw, bh); }
       top += bh + 2;
       ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, top - 1, w - 2, 1);
     }
@@ -946,7 +957,7 @@
     if (talk) { // 넘기기 안내
       const s = `Enter ▶ ${talk.i + 1}/${talk.lines.length}`;
       if (Math.floor(performance.now() / 400) % 2) pxText(s, x + w - 4 - pxWidth(s), bottom - PXF.line, PX.selLine, true);
-      pxText('Esc 건너뛰기', ix, bottom - PXF.line, PX.dim);
+      pxText('Esc 건너뛰기', ix, bottom - PXF.line, '#a8a29e');
       bottom -= PXF.line + 2;
     }
     const now = performance.now() / 1000;
@@ -962,24 +973,20 @@
       yy -= mh;
       const dy = yy + slide;
       const focus = chatFocusOn(), lit = focus && m.focus;
-      if (lit) { // 강조: 밝은 노랑 바탕 · 빨간 테
-        ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, dy - 2, w - 2, mh + 1);
-        ctx.fillStyle = i === chatLog.length - 1 && talk ? '#fde047' : '#fef08a'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
-      }
-      if (m.dono && !lit) { // 후원 메시지(보스 = 후원한 시청자): 노란 상자 · 금색 테
-        ctx.fillStyle = '#fef9c3'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
-        ctx.fillStyle = '#ca8a04'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
+      const box = (bg, line) => { // 1px 테두리 상자
+        ctx.fillStyle = bg; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
+        ctx.fillStyle = line; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
         ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
-      }
-      if (isMgr(m.who) && !lit) { // 매니저: 파란 1px 테두리 상자
-        ctx.fillStyle = '#eff6ff'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
-        ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
-        ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
-      }
-      for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { y: o.y + dy }));
-      if (focus && !m.focus) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
+      };
+      const cur = i === chatLog.length - 1 && talk;
+      // 매니저: 하늘색 테 상자 · 후원(보스 = 후원한 시청자): 금색 테 상자. 강조되면 바탕이 한 단계 밝아진다
+      if (isMgr(m.who)) box(lit ? (cur ? '#1e5a7a' : '#174a66') : '#0f2a3a', lit ? '#7dd3fc' : '#38bdf8');
+      else if (m.dono) box(lit ? (cur ? '#6b5413' : '#57450f') : '#3a2f0c', lit ? '#fde047' : '#ca8a04');
+      else if (lit) box(cur ? '#5a4e47' : '#47403b', '#f87171');
+      for (const o of lay.ops) drawOp(chatOp(o, dy, lit));
+      if (focus && !m.focus) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
     }
-    if (chatFocusOn() && yy > top) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(x + 1, top, w - 2, yy - 1 - top); } // 빈 칸도
+    if (chatFocusOn() && yy > top) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, top, w - 2, yy - 1 - top); } // 빈 칸도
     ctx.restore();
   }
   function updateTalk() {
@@ -1704,7 +1711,7 @@
     chatEvent(`${by ? by + '의 공격!' : '공격받음!'} 체력 -${+dmg.toFixed(1)}`, 'hit');
     const calm = virtue('calm_invuln');
     player.invuln = C.player.invuln_time + run.mods.invuln_add + (calm ? calm.add : 0);
-    hitThisRoom = true;
+    hitThisRoom = true; hurtFlashT = C.hurt_flash.time; // 맞으면 화면이 잠깐 붉게
     SFX.hurt();
     // 처음 맞으면 '아!', hurt_combo_time초 안에 또 맞으면(2번째 · 3번째 …) '아오 빡쳐'
     const now = time;
@@ -4403,6 +4410,7 @@
     }
     if (warnT > 0) warnT -= dt;
     if (flashT > 0) flashT -= dt; // 대사 연출의 번쩍임도 대화 중에 사라진다
+    if (hurtFlashT > 0) hurtFlashT -= dt;
     if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
 
     ctx.fillStyle = '#121218'; ctx.fillRect(0, 0, W, H);
@@ -4439,6 +4447,12 @@
     drawTalkHint();
     drawCursor();
     drawWarning();
+    if (hurtFlashT > 0) { // 맞음: 게임 화면이 붉게 번쩍 → 빠르게 사라진다(가장자리가 더 진하게)
+      const k = hurtFlashT / C.hurt_flash.time, a = C.hurt_flash.alpha * k;
+      ctx.fillStyle = `rgba(220,38,38,${a * 0.6})`; ctx.fillRect(VP.x, VP.y, VP.w, VP.h);
+      const e = 14; ctx.fillStyle = `rgba(185,28,28,${a})`;
+      ctx.fillRect(VP.x, VP.y, VP.w, e); ctx.fillRect(VP.x, VP.y + VP.h - e, VP.w, e); ctx.fillRect(VP.x, VP.y + e, e, VP.h - 2 * e); ctx.fillRect(VP.x + VP.w - e, VP.y + e, e, VP.h - 2 * e);
+    }
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
     if (mapOpen) drawBigMap();

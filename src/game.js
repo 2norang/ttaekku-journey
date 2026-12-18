@@ -670,7 +670,8 @@
         let hsh = 0; for (const ch of t) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
         chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12, focus });
       });
-    } else chatLog.push({ who, text, t0: now, dono: !isMgr(who), focus });
+    } else if (who.startsWith('시청자 ')) chatLog.push({ who: who.slice(4), viewer: true, text, t0: now, focus }); // 이름 있는 시청자(매니저 아님)
+    else chatLog.push({ who, text, t0: now, dono: !isMgr(who), focus });
     if (chatLog.length > 40) chatLog = chatLog.slice(-40);
   }
   // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
@@ -866,7 +867,7 @@
         ctx.fillStyle = PX.selLine; ctx.fillRect(bx, by, lw, 15);
         ctx.fillStyle = PX.white; ctx.fillRect(bx + 4, by + 6, 4, 3); ctx.fillRect(bx + 5, by + 5, 2, 5);
         pxText('LIVE', bx + 11, by + 1, PX.white, true);
-        const v = `시청 ${(1024 + Math.floor(t * 3)).toLocaleString()}명`, vw = pxWidth(v) + 8;
+        const v = `시청 ${viewerCount(t)}명`, vw = pxWidth(v) + 8;
         ctx.fillStyle = '#0c0a09'; ctx.fillRect(bx + lw + 2, by, vw, 15);
         pxText(v, bx + lw + 6, by + 1, PX.white);
         const title = '땍꾸 · 원고 1화 마감 방송', sub = '마감까지 48:00:00', tw = Math.max(pxWidth(title, true), pxWidth(sub)) + 16;
@@ -915,6 +916,11 @@
     pxText(s, x + 8, y + 1, PX.white, true);
   }
   let chatRect = null, chatFocusT = 0;
+  // 택청자(시청자) 이름: 닉네임마다 정해진 옅은 색
+  const NICK_COLORS = ['#f9a8d4', '#fdba74', '#86efac', '#93c5fd', '#c4b5fd', '#fde68a', '#5eead4', '#fca5a5'];
+  function nickColor(nick) { let h = 7; for (const ch of nick) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % NICK_COLORS.length; }
+  // 시청자 수: 45명 내외로 천천히 오르내린다
+  function viewerCount(t) { return 45 + Math.round(Math.sin(t * 0.13) * 3 + Math.sin(t * 0.41 + 1) * 1.5); }
   // 스테이지 시작 · 보스 등장 대사가 흐르는 동안(그리고 보스 등장 뒤 잠깐) 그 채팅만 밝게, 나머지는 어둡게
   function chatFocusOn() {
     if (!talk && chatFocusT <= 0) return false;
@@ -965,9 +971,9 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
-      const name = m.sys ? '' : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="dim">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const name = m.sys ? '' : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="pc${nickColor(m.who)}">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
       const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
-      const mh = lay.y + 6; // 줄 사이를 조금 띄운다
+      const mh = lay.y + 9; // 줄 사이를 띄운다
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
       const dy = yy + slide;
@@ -981,7 +987,7 @@
       // 매니저: 하늘색 테 상자 · 후원(보스 = 후원한 시청자): 금색 테 상자. 강조되면 바탕이 한 단계 밝아진다
       if (m.dono && !isMgr(m.who)) box(lit ? (cur ? '#6b5413' : '#57450f') : '#3a2f0c', lit ? '#fde047' : '#ca8a04');
       else if (lit) box(cur ? '#5a4e47' : '#47403b', '#f87171');
-      for (const o of lay.ops) drawOp(chatOp(o, dy + 1, lit));
+      for (const o of lay.ops) drawOp(chatOp(o, dy + 2, lit));
       if (focus && !m.focus) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
     }
     if (chatFocusOn() && yy > top) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, top, w - 2, yy - 1 - top); } // 빈 칸도
@@ -3819,7 +3825,7 @@
       ctx.fillStyle = PX.selLine; ctx.fillRect(bx, by, lw, 15);
       if (Math.floor(time * 2) % 2 === 0) { ctx.fillStyle = PX.white; ctx.fillRect(bx + 4, by + 6, 4, 3); ctx.fillRect(bx + 5, by + 5, 2, 5); }
       pxText('LIVE', bx + 11, by + 1, PX.white, true);
-      const v = `시청 ${(1024 + Math.floor(time / 2) + run.floorsCleared * 211).toLocaleString()}명`, vw = pxWidth(v) + 8;
+      const v = `시청 ${viewerCount(time)}명`, vw = pxWidth(v) + 8;
       ctx.fillStyle = 'rgba(12,10,9,0.8)'; ctx.fillRect(bx + lw + 2, by, vw, 15);
       pxText(v, bx + lw + 6, by + 1, PX.white);
     }
@@ -4082,6 +4088,7 @@
         if (cl.contains('big')) { s2.big = true; s2.bold = true; }
         if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
         if (cl.contains('foot')) s2.color = st.color;
+        const pc = /\bpc(\d)\b/.exec(n.className); if (pc) s2.color = NICK_COLORS[+pc[1]]; // 시청자 이름: 옅은 색
         if (cl.contains('shield')) { // 매니저 방패 배지(파란 방패 · 밝은 테두리)
           const sx = x + 2, sy = y + 1, S = ['XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'];
           S.forEach((row, j) => { for (let k = 0; k < 9; k++) if (row[k] === 'X') ops.push({ r: [sx + k, sy + j, 1, 1], c: (j > 0 && j < 5 && k > 0 && k < 4) ? '#bfdbfe' : '#3b82f6' }); });

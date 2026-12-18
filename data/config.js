@@ -54,7 +54,7 @@ GAME_DATA.config = {
     "swing_time": 0.12,
     "knockback": 90
   },
-  "guard": { "max": 3, "speed_mult": 0.35, "regen": 0.8, "regen_delay": 0.7, "break_time": 1.5, "block_radius": 9, "push": 120 },
+  "guard": { "max": 3, "speed_mult": 0.675, "regen": 0.8, "regen_delay": 0.7, "break_time": 1.5, "block_radius": 9, "push": 120 },
   "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 170, "life": 0.5, "radius": 11, "damage_mult": 1.3, "pierce": 3, "knockback": 170 },
   "deadline_lines": { "fx_time": 1.8 },
   "vape": { "time": 10, "slow": 0.1 },

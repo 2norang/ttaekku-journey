@@ -2903,50 +2903,39 @@
   }
 
   // 그림자: 납작한 도트 타원(가장자리 계단, 번짐 없음) 두 겹 — 바깥은 옅게, 발 밑 가운데는 진하게
-  // 첫 방 바닥에 페인트로 칠한 조작법: 키캡 그림 + 짧은 글. 바닥보다 한 단 어두운 한 가지 색(반투명 없음)
+  // 첫 방 바닥에 흐리게 칠한 조작법: 왼쪽에 여백을 두고 위에서 아래로 한 줄씩. 키 그림 · 이름 · 설명(조금 더 흐리게)
   function drawFloorGuide() {
     if (!run || run.floorIndex !== 0 || room.type !== 'start') return;
-    const z = VIEW.z, c = shade(floor.theme.tiles.floor[0], -0.24);
-    const x0 = FLOOR.x0 * z + 14, y0 = FLOOR.y0 * z + 34, x1 = FLOOR.x1 * z - 14, y1 = FLOOR.y1 * z - 12;
+    const z = VIEW.z, base = floor.theme.tiles.floor[0], c = shade(base, -0.32), dim = shade(base, -0.28);
+    const x0 = FLOOR.x0 * z + 28, y0 = FLOOR.y0 * z + 40, tx = x0 + 70, rowH = 46; // 글은 모두 tx에서 시작
+    const rows = [
+      ['WASD', '이동', '위, 왼쪽, 아래, 오른쪽으로 걷습니다.'],
+      ['left', '펜 쏘기', '누르고 있으면 커서 쪽으로 펜이 계속 나갑니다.'],
+      ['right', '붓', '누른 채 끌어서 선을 긋습니다. 선에 닿은 적이 다칩니다.'],
+      ['Space', '대시', '빠르게 미끄러지며 지나가는 길의 탄을 지웁니다.'],
+      ['Shift', '퀵마스크 막기', `누르는 동안 탄과 몸 닿기를 ${C.guard.max}번 막습니다.`],
+      ['Q', '외침', '말풍선이 날아가 적을 밀치고 탄을 터뜨립니다.'],
+      ['F', '페인트통', `커서 쪽으로 던집니다. 맞은 적은 ${C.lob.stun}초 동안 못 움직입니다.`],
+      ['E', '전자담배의 호흡', `${C.vape.time}초 동안 나만 빼고 모두 느려집니다.`],
+      ['1', '펜', '기본 도구입니다. 다른 도구에서 펜으로 돌아갑니다.'],
+      ['2', '지우개', '짧은 거리를 넓게 지웁니다.'],
+      ['3', '붓', '왼쪽 버튼으로도 선을 긋습니다.']
+    ];
     ctx.save(); ctx.scale(1 / z, 1 / z); // 화면 픽셀 단위(1:1)로 그린다
-    const key = (x, y, w, s) => { // 키캡: 2px 테 + 아래 두께 2px 더
+    rows.forEach(([k, name, desc], i) => {
+      const y = y0 + i * rowH;
       ctx.fillStyle = c;
-      ctx.fillRect(x, y, w, 2); ctx.fillRect(x, y, 2, 20); ctx.fillRect(x + w - 2, y, 2, 20); ctx.fillRect(x, y + 18, w, 4);
-      pxText(s, x + Math.round((w - pxWidth(s, true)) / 2), y + 3, c, true);
-      return x + w;
-    };
-    const arrow = (x, y, d) => { // 방향키 안의 작은 도트 화살표(7×4)
-      for (let i = 0; i < 4; i++) {
-        const a = 3 - i, b = i * 2 + 1;
-        if (d === 'u') ctx.fillRect(x + a, y + i, b, 1); else if (d === 'd') ctx.fillRect(x + a, y + 3 - i, b, 1);
-        else if (d === 'l') ctx.fillRect(x + i, y + a - 2, 1, b); else ctx.fillRect(x + 3 - i, y + a - 2, 1, b);
+      if (k === 'left' || k === 'right') { // 마우스 그림: 몸통 + 누르는 쪽 칠함
+        ctx.fillRect(x0 + 2, y, 14, 2); ctx.fillRect(x0, y + 2, 2, 18); ctx.fillRect(x0 + 16, y + 2, 2, 18); ctx.fillRect(x0 + 2, y + 20, 14, 2);
+        ctx.fillRect(x0 + 8, y + 2, 2, 8); ctx.fillRect(x0 + 2, y + 10, 14, 2);
+        ctx.fillRect(k === 'left' ? x0 + 2 : x0 + 10, y + 2, 6, 8);
+      } else { // 키캡: 2px 테 + 아래 두께 2px 더
+        const tw = pxWidth(k, true), w = Math.max(22, tw + 12);
+        ctx.fillRect(x0, y, w, 2); ctx.fillRect(x0, y, 2, 20); ctx.fillRect(x0 + w - 2, y, 2, 20); ctx.fillRect(x0, y + 18, w, 4);
+        pxText(k, x0 + Math.round((w - tw) / 2), y + 3, c, true);
       }
-    };
-    const label = (s, x, y) => pxText(s, x, y, c, true);
-    // 왼쪽 위: WASD 이동
-    key(x0 + 24, y0, 22, 'W'); key(x0, y0 + 24, 22, 'A'); key(x0 + 24, y0 + 24, 22, 'S'); key(x0 + 48, y0 + 24, 22, 'D');
-    label('이동', x0 + 78, y0 + 28);
-    // 오른쪽 위: 마우스 왼쪽 = 펜 쏘기, 오른쪽 = 붓(마우스 그림: 몸통 + 누른 쪽 칠함)
-    const mouseIcon = (mx, my, side) => {
-      ctx.fillStyle = c;
-      ctx.fillRect(mx + 2, my, 14, 2); ctx.fillRect(mx, my + 2, 2, 18); ctx.fillRect(mx + 16, my + 2, 2, 18); ctx.fillRect(mx + 2, my + 20, 14, 2);
-      ctx.fillRect(mx + 8, my + 2, 2, 8); ctx.fillRect(mx + 2, my + 10, 14, 2);
-      if (side === 'l') ctx.fillRect(mx + 2, my + 2, 6, 8); else ctx.fillRect(mx + 10, my + 2, 6, 8);
-    };
-    const mx0 = x1 - 150;
-    mouseIcon(mx0, y0 + 2, 'l'); label('펜 쏘기', mx0 + 24, y0 + 6);
-    mouseIcon(mx0, y0 + 28, 'r'); label('붓(끌어서 긋기)', mx0 + 24, y0 + 32);
-    // 왼쪽 아래: Shift 숨기 · Space 대시
-    let x = key(x0, y1 - 48, 44, 'Shift'); label('퀵마스크 막기', x + 8, y1 - 44);
-    x = key(x0, y1 - 22, 76, 'Space'); label('대시', x + 8, y1 - 18);
-    // 오른쪽 아래: Q 외침 · F 먹물 · E 전자담배, 1 2 3 아이템
-    const row = (items, y) => {
-      const wOf = it => 22 + 4 + pxWidth(it[1], true);
-      let xx = x1 - items.reduce((a, it) => a + wOf(it), 0) - (items.length - 1) * 10;
-      for (const [k, t] of items) { const e = key(xx, y, 22, k); label(t, e + 4, y + 4); xx += wOf([k, t]) + 10; }
-    };
-    row([['Q', '외침'], ['F', '먹물'], ['E', '전자담배']], y1 - 48);
-    row([['1', '펜'], ['2', '지우개'], ['3', '붓']], y1 - 22);
+      pxText(name, tx, y, c, true); pxText(desc, tx, y + PXF.line + 2, dim);
+    });
     ctx.restore();
   }
 

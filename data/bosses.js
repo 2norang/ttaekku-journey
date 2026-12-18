@@ -687,7 +687,7 @@ GAME_DATA.bosses = [
         "patterns": [
           {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 22, "damage": 1, "wait": 1.1},
           {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 0.9},
-          {"type": "summon", "enemy": "slime_halo", "count": 1, "max_adds": 1, "wait": 1.0}
+          {"type": "summon", "enemy": "slime_water", "count": 1, "max_adds": 1, "wait": 1.0}
         ]
       },
       {

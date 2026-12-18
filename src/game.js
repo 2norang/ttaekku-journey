@@ -2133,6 +2133,8 @@
     charge(e, dt) {
       const P = e.def.params, dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
       if (e.state === 'chase') {
+        const w = pageWay(e); // 다른 컷에 있으면 컷 사이 틈으로 돌아간다
+        if (w) { e.x += w.x * e.def.speed * dt; e.y += w.y * e.def.speed * dt; return; }
         e.x += dx / d * e.def.speed * dt; e.y += dy / d * e.def.speed * dt;
         if (d < P.trigger_range) { e.state = 'windup'; e.t = P.windup; e.tx = dx / d; e.ty = dy / d; }
       } else if (e.state === 'windup') {
@@ -3336,16 +3338,14 @@
     if (roomState.obs) return;
     roomState.obs = [];
     const kind = stageObstacle(), O = obsCfg(kind);
-    if (!kind || room.type !== 'normal' || !O.solid) return;
-    const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0, obs = roomState.obs;
-    if (kind === 'conti_wall') { // 가로 칸막이 두 줄, 줄마다 틈 하나(문 쪽 가운데 길과 겹치지 않아도 된다: 틈으로 돌아간다)
-      for (const k of [1 / 3, 2 / 3]) {
-        const g = O.gap / 2, y = Math.round(FLOOR.y0 + fh * k), gx = Math.round(FLOOR.x0 + g + 28 + Math.random() * (fw - O.gap - 56)); // 양쪽 토막이 28px 넘게
-        if (gx - g - FLOOR.x0 > 4) obs.push({ kind, x: (FLOOR.x0 + gx - g) / 2, y, w: gx - g - FLOOR.x0, h: O.thick });
-        if (FLOOR.x1 - gx - g > 4) obs.push({ kind, x: (gx + g + FLOOR.x1) / 2, y, w: FLOOR.x1 - gx - g, h: O.thick });
-      }
+    if (kind === 'conti_wall') { // 방 바닥 = 만화 한 쪽. 싸우는 방은 크기가 다른 컷으로 나누고, 나머지 방은 통컷 하나
+      const n = room.type === 'normal' ? O.count[0] + Math.floor(Math.random() * (O.count[1] - O.count[0] + 1)) : 1;
+      roomState.page = Core.comicPage(Math.random, { ...FLOOR }, O, n);
+      for (const w of roomState.page.walls) roomState.obs.push({ kind, ...w });
       return;
     }
+    if (!kind || room.type !== 'normal' || !O.solid) return;
+    const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0, obs = roomState.obs;
     const n = O.count[0] + Math.floor(Math.random() * (O.count[1] - O.count[0] + 1));
     const paints = C.basecoat.colors;
     for (let tries = 0; obs.length < n && tries < 120; tries++) {
@@ -3373,6 +3373,27 @@
       if (o.dead || obsCfg(o.kind).solid !== 'all') continue;
       const v = boxPush(o, ent.x, ent.y, r);
       if (v) { ent.x += v.x; ent.y += v.y; }
+    }
+  }
+  // 땍꾸가 몸으로 미는 장애물(config push: 밀 때 걷는 속도 비율). 벽에서 OBS_EDGE만큼은 떨어져 있어 문이 막히지 않는다
+  const OBS_EDGE = 14;
+  function shiftObstacle(o, dx, dy) {
+    const hit = (x, y, q) => Math.abs(q.x - x) < (q.w + o.w) / 2 && Math.abs(q.y - y) < (q.h + o.h) / 2;
+    const x = Math.min(FLOOR.x1 - OBS_EDGE - o.w / 2, Math.max(FLOOR.x0 + OBS_EDGE + o.w / 2, o.x + dx));
+    const y = Math.min(FLOOR.y1 - OBS_EDGE - o.h / 2, Math.max(FLOOR.y0 + OBS_EDGE + o.h / 2, o.y + dy));
+    const free = (nx, ny) => !roomState.obs.some(q => q !== o && !q.dead && hit(nx, ny, q) && !hit(o.x, o.y, q)); // 이미 겹친 것끼리는 빠져나올 수 있게
+    if (free(x, o.y)) o.x = x;
+    if (free(o.x, y)) o.y = y;
+  }
+  function pushObstacles(p, r) {
+    if (p.dead || p.flyT > 0) return;
+    for (const o of roomState.obs || []) {
+      const k = obsCfg(o.kind).push, v = !o.dead && k && boxPush(o, p.x, p.y, r);
+      if (!v) continue;
+      const m = Math.min(1, 6 / (Math.hypot(v.x, v.y) || 1)) * k; // 한 번에 6px까지
+      shiftObstacle(o, -v.x * m, -v.y * m);
+      if (o.vx * v.x > 0) o.vx = -o.vx; // 떠다니는 말풍선은 밀린 쪽으로 간다
+      if (o.vy * v.y > 0) o.vy = -o.vy;
     }
   }
   function hitObstacle(o, dmg) {
@@ -3411,12 +3432,12 @@
       if (o.flash > 0) o.flash -= dt;
       if (o.dead || !(o.vx || o.vy)) continue; // 말풍선: 천천히 떠다니다 벽에 튕긴다
       o.x += o.vx * dt; o.y += o.vy * dt;
-      if (o.x - o.w / 2 < FLOOR.x0 + 2) { o.x = FLOOR.x0 + 2 + o.w / 2; o.vx = Math.abs(o.vx); }
-      if (o.x + o.w / 2 > FLOOR.x1 - 2) { o.x = FLOOR.x1 - 2 - o.w / 2; o.vx = -Math.abs(o.vx); }
-      if (o.y - o.h / 2 < FLOOR.y0 + 8) { o.y = FLOOR.y0 + 8 + o.h / 2; o.vy = Math.abs(o.vy); }
-      if (o.y + o.h / 2 > FLOOR.y1 - 2) { o.y = FLOOR.y1 - 2 - o.h / 2; o.vy = -Math.abs(o.vy); }
+      if (o.x - o.w / 2 < FLOOR.x0 + OBS_EDGE) { o.x = FLOOR.x0 + OBS_EDGE + o.w / 2; o.vx = Math.abs(o.vx); }
+      if (o.x + o.w / 2 > FLOOR.x1 - OBS_EDGE) { o.x = FLOOR.x1 - OBS_EDGE - o.w / 2; o.vx = -Math.abs(o.vx); }
+      if (o.y - o.h / 2 < FLOOR.y0 + OBS_EDGE) { o.y = FLOOR.y0 + OBS_EDGE + o.h / 2; o.vy = Math.abs(o.vy); }
+      if (o.y + o.h / 2 > FLOOR.y1 - OBS_EDGE) { o.y = FLOOR.y1 - OBS_EDGE - o.h / 2; o.vy = -Math.abs(o.vy); }
     }
-    if (roomState.obs && roomState.obs.length) { pushOutObstacles(player, 5); clampPlayerToRoom(); }
+    if (roomState.obs && roomState.obs.length) { pushObstacles(player, 5); pushOutObstacles(player, 5); clampPlayerToRoom(); }
     for (let i = zones.length - 1; i >= 0; i--) {
       const z = zones[i];
       z.t -= dt;
@@ -3462,6 +3483,65 @@
         }
       }
     }
+  }
+  // 컷으로 나뉜 방에서 e가 땍꾸에게 가는 방향(단위 벡터). 같은 컷이거나 컷이 없으면 null
+  function pageWay(e) {
+    const pg = roomState.page;
+    if (!pg || !pg.gaps.length) return null;
+    const st = Core.comicStep(pg, Core.comicPanelAt(pg, e.x, e.y), Core.comicPanelAt(pg, player.x, player.y));
+    if (!st) return null;
+    const G = st.gap, s = (st.next === G.b ? 1 : -1) * 22, dx = G.x + (G.vert ? s : 0) - e.x, dy = G.y + (G.vert ? 0 : s) - e.y, d = Math.hypot(dx, dy) || 1;
+    return { x: dx / d, y: dy / d };
+  }
+  // 콘티 방 바닥: 흰 종이에 먹선 컷 칸. 컷마다 옅은 망점 · 집중선 · 효과선 · 파란 연필 밑그림. 한 번 그려 두고 다시 쓴다
+  const pageArt = new WeakMap();
+  function drawPage() {
+    const pg = roomState.page;
+    if (!pg) return;
+    let cv = pageArt.get(pg);
+    if (!cv) { cv = paintPage(pg); pageArt.set(pg, cv); }
+    ctx.drawImage(cv, FLOOR.x0, FLOOR.y0);
+  }
+  function paintPage(pg) {
+    const cv = document.createElement('canvas'), INK = '#1c1917', PEN = '#a5c8f0', X = FLOOR.x0, Y = FLOOR.y0;
+    cv.width = FLOOR.x1 - X; cv.height = FLOOR.y1 - Y;
+    const c = cv.getContext('2d'), px = (x, y, w, h, col) => { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); };
+    const line = (x0, y0, x1, y1, col) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)))); for (let i = 0; i <= n; i++) px(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n, 1, 1, col); };
+    const ring = (x, y, rx, ry, col) => { for (let i = 0; i < 80; i++) px(x + Math.cos(i * Math.PI / 40) * rx, y + Math.sin(i * Math.PI / 40) * ry, 1, 1, col); };
+    const PAPER = ['#ebe9e6', '#e4e7eb', '#efebe2'], TONE = '#d3d1ce', M = 5;
+    px(0, 0, cv.width, cv.height, '#ffffff');
+    pg.panels.forEach((P, i) => {
+      const x0 = P.x0 - X + (P.x0 <= FLOOR.x0 ? M : 0), y0 = P.y0 - Y + (P.y0 <= FLOOR.y0 ? M : 0), x1 = P.x1 - X - (P.x1 >= FLOOR.x1 ? M : 0), y1 = P.y1 - Y - (P.y1 >= FLOOR.y1 ? M : 0);
+      const w = x1 - x0, h = y1 - y0, mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      px(x0, y0, w, h, INK);
+      c.save(); c.beginPath(); c.rect(Math.round(x0) + 2, Math.round(y0) + 2, Math.round(w) - 4, Math.round(h) - 4); c.clip();
+      px(x0, y0, w, h, PAPER[i % PAPER.length]);
+      const art = pg.panels.length === 1 ? 4 : i % 5;
+      if (art === 0) { // 밑그림: 지평선과 동그라미 얼굴 사람
+        const k = Math.min(w, h) * 0.16;
+        line(x0, y1 - h * 0.28, x1, y1 - h * 0.34, PEN);
+        ring(mx, my - k, k, k * 1.1, PEN); line(mx - k, my - k, mx + k, my - k * 0.8, PEN); line(mx, my - k * 2.1, mx, my, PEN);
+        line(mx - k * 1.6, y1, mx - k * 0.5, my + k * 0.3, PEN); line(mx + k * 1.6, y1, mx + k * 0.5, my + k * 0.3, PEN);
+      } else if (art === 1) { // 망점: 아래로 갈수록 굵게
+        for (let y = y0 + h * 0.35, j = 0; y < y1; y += 5, j++) for (let x = x0 + (j % 2) * 3; x < x1; x += 6) { const d = y > y0 + h * 0.7 ? 3 : y > y0 + h * 0.5 ? 2 : 1; px(x, y, d, d, TONE); }
+      } else if (art === 2) { // 집중선: 가장자리에서 가운데로
+        for (let k = 0; k < 44; k++) { const a = k * Math.PI / 22 + (k % 3) * 0.04, f = 0.62 + (k * 7 % 5) * 0.06; line(mx + Math.cos(a) * w * 0.75, my + Math.sin(a) * h * 0.75, mx + Math.cos(a) * w * 0.5 * f, my + Math.sin(a) * h * 0.5 * f, TONE); }
+      } else if (art === 3) { // 효과선: 옆으로 흐르는 선
+        for (let y = y0 + 8, k = 0; y < y1; y += 5 + k * 3 % 7, k++) { const a = (k * 37 % 50) / 100; px(k % 2 ? x0 : x0 + w * (0.5 + a / 2), y, w * (0.2 + a * 0.6), 1, TONE); }
+      } else { // 밑그림: 말풍선 자리와 대각선 구도
+        line(x0, y0, x1, y1, PEN); line(x1, y0, x0, y1, PEN);
+        const bx = x0 + w * 0.7, by = y0 + h * 0.2, rx = Math.min(30, w * 0.2), ry = Math.min(16, h * 0.12);
+        ring(bx, by, rx, ry, PEN); line(bx - rx * 0.4, by + ry, bx - rx * 0.7, by + ry * 1.7, PEN); line(bx - rx * 0.7, by + ry * 1.7, bx, by + ry, PEN);
+      }
+      c.restore();
+    });
+    for (const G of pg.gaps) { // 지나가는 틈: 먹선이 끊기고 파란 연필 점선만 남는다
+      const x = G.x - G.w / 2 - X, y = G.y - G.h / 2 - Y, v = G.vert;
+      px(v ? x - 2 : x, v ? y : y - 2, G.w + (v ? 4 : 0), G.h + (v ? 0 : 4), PAPER[0]);
+      for (const s of [-2, v ? G.w : G.h]) for (let k = 2; k < (v ? G.h : G.w) - 2; k += 6) v ? px(x + s + (s < 0 ? 0 : 1), y + k, 1, 3, PEN) : px(x + k, y + s + (s < 0 ? 0 : 1), 3, 1, PEN);
+      for (const e of [0, 1]) v ? px(x - 2, e ? y + G.h : y - 2, G.w + 4, 2, INK) : px(e ? x + G.w : x - 2, y - 2, 2, G.h + 4, INK); // 끊긴 자리 마감선
+    }
+    return cv;
   }
   function drawZones() {
     for (const z of zones) {
@@ -3510,11 +3590,9 @@
   // 장애물 그림(가운데 아래가 바닥). 맞으면 잠깐 하얗게
   function drawObstacle(o) {
     const x0 = Math.round(o.x - o.w / 2), y0 = Math.round(o.y - o.h / 2), w = Math.round(o.w), h = Math.round(o.h), px = (a, b, c, d, col) => { ctx.fillStyle = col; ctx.fillRect(a, b, c, d); };
-    if (o.kind !== 'conti_wall' && o.kind !== 'clip_plate') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(o.x, y0 + h, w / 2 + 1, 2.5, 0, 0, Math.PI * 2); ctx.fill(); } // 그림자
-    if (o.kind === 'conti_wall') { // 콘티 칸 선: 굵은 먹선, 위는 칸 여백(흰 줄)
-      px(x0, y0 - 6, w, 6, '#f5f5f4'); px(x0, y0 - 7, w, 1, '#a8a29e');
-      px(x0, y0, w, h, '#1c1917'); px(x0, y0, w, 1, '#57534e');
-    } else if (o.kind === 'scribble') { // 연필 낙서 뭉치: 흑연 덩어리에 엉킨 선
+    if (o.kind === 'conti_wall') return; // 컷 사이 흰 틈은 바닥(drawPage)에 그려져 있다
+    if (o.kind !== 'clip_plate') { ctx.fillStyle = 'rgba(0,0,0,0.2)'; ctx.beginPath(); ctx.ellipse(o.x, y0 + h, w / 2 + 1, 2.5, 0, 0, Math.PI * 2); ctx.fill(); } // 그림자
+    if (o.kind === 'scribble') { // 연필 낙서 뭉치: 흑연 덩어리에 엉킨 선
       ctx.fillStyle = '#9ca3af'; ctx.beginPath(); ctx.ellipse(o.x, o.y - 3, w / 2, h / 2 + 2, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#d1d5db'; ctx.beginPath(); ctx.ellipse(o.x - 3, o.y - 6, w / 3, h / 4, 0, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = '#374151'; ctx.lineWidth = 1; ctx.beginPath();
@@ -4522,6 +4600,7 @@
     applyTalkFx();
     beginWorldView();
     drawRoom();
+    drawPage();
     drawFloorGuide();
     if (gimmick() === 'mirror' || gimmick() === 'layer') { ctx.fillStyle = C[gimmick()].tint; ctx.fillRect(FLOOR.x0, FLOOR.y0, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0); }
     drawHoles();

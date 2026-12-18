@@ -1,4 +1,5 @@
 // @ts-check
+// Superseded: boss_jumun.png now comes from jumun_ref.py (the user's pixel-art turnaround). Do not cut this sheet over it.
 // 주황문어 boss, after the user's turnaround sheet (front view) and their note: a plump, glossy tangerine-orange octopus
 // shaped like a bell (a half-circle dome on straight sides, a Pac-Man-ghost villain) with six short octopus arms fanned out from under
 // its hem, all one body; a green tomato-like calyx on top, big black dot eyes, pink blush, a round protruding mouth (a

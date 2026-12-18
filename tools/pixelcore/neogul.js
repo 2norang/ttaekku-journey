@@ -1,4 +1,5 @@
 // @ts-check
+// Superseded: boss_neogul.png now comes from neogul_ref.py (the user's pixel-art turnaround). Do not cut this sheet over it.
 // 너굴 boss, after the user's turnaround sheet (front view): a slim raccoon girl, a blunt black bob with straight
 // bangs, round brown raccoon ears with light insides, a full round taupe face with a dark eye mask, sleepy lidded
 // eyes, a black nose and a small smile, blush; an orange sleeveless jumpsuit, dark-brown hands and feet, and a FAT

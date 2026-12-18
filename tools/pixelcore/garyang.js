@@ -1,4 +1,6 @@
 // @ts-check
+// Superseded: boss_garyang.png now comes from garyang_ref.py (the user's pixel-art turnaround, 52 px cells). Do not cut
+// this sheet over it.
 // 땍꾸는 마감중 매니저 보스 가량 (원고 1화 · 배경 · 효과): a 48 px, 4 frame strip (idle, step, windup, attack) drawn with the
 // figure kit (form tones in albedo, one outline, key from the upper left), after assets/ref/fans_clean.webp.
 // A small girl: long grey-blue hair falling to her knees (darker, bluer at the ends), side strands and bangs, a little

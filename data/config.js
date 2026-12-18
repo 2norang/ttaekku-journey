@@ -80,6 +80,7 @@ GAME_DATA.config = {
   ],
   "boss_warning": { "time": 1.8 },
   "chat_focus_time": 4,
+  "hurt_flash": { "time": 0.3, "alpha": 0.45 },
   "brush": { "cooldown": 1.2, "max_len": 420, "life": 1.2, "width": 4, "dmg_mult": 1.4, "tick": 0.35 },
 
   "enemy": {

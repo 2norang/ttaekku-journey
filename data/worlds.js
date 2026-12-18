@@ -59,9 +59,9 @@ GAME_DATA.worlds = [
         "story": {"intro": [["땍꾸", "채색 끝! 후보정 들어갑니다. 가끔 화면이 하얗게 날아가니까 놀라지 마세요."], ["채팅", "보정 필터 뭐 쓰세요? / 빛 번짐 장인 등판"], ["매니저 주황문어", "(복귀) 레이어는 제가 다시 나눠 놨어요. 보정은 조정 레이어로 따로 하세요!"], ["땍꾸", "네, 조정 레이어로. 약속."]], "boss": [["매니저 가량", "(픽셀) 땍꾸님! 저도 빨려 들어왔어요… 보정해 드리려는데 손이 멋대로 효과선을 긋고 있어요!"], ["채팅", "가량님 보정 폭주 ㅋㅋ / 화면이 다 번쩍"], ["땍꾸", "보정은 살짝만! 펜으로 하나씩 끊어 드릴게요."], ["채팅", "가량님 정신 차려요 / ㄱㄱ"]]} },
       { "name": "식자 · 마감", "gimmick": "deadline", "obstacle": "speech_bubble",
         "tiles": { "floor": ["#e0f2fe", "#d5ecfa"], "wall": "#0f172a", "wall_face": "#1e293b", "door": "#020617" },
-        "enemies": ["typo_bug", "bubble_mob", "notif_popup", "nib_bird", "slime_crown"], "boss": "shaky_hand",
+        "enemies": ["bubble_mob", "nib_bird", "slime_crown", "slime_horn", "slime_mask", "slime_star"], "boss": "shaky_hand",
         "layout": [".S.", "$1.", ".2E", ".3.", "T4?", ".5.", ".6.", ".7.", ".8.", ".B."],
-        "waves": [["typo_bug", "typo_bug"], ["bubble_mob", "typo_bug"], ["typo_bug", "typo_bug", "bubble_mob"], ["notif_popup", "typo_bug"], ["bubble_mob", "bubble_mob", "typo_bug"], ["notif_popup", "bubble_mob", "typo_bug", "typo_bug"], ["typo_bug", "bubble_mob", "notif_popup"], ["bubble_mob", "notif_popup", "nib_bird", "slime_crown"]],
+        "waves": [["slime_crown", "slime_horn"], ["bubble_mob", "slime_mask"], ["slime_crown", "slime_horn", "bubble_mob"], ["slime_star", "slime_mask"], ["bubble_mob", "bubble_mob", "slime_crown"], ["slime_star", "bubble_mob", "slime_horn", "slime_mask"], ["slime_crown", "bubble_mob", "slime_star"], ["bubble_mob", "slime_star", "nib_bird", "slime_crown"]],
         "lecture": ["말풍선은 읽는 순서대로, 왼쪽 위에서 오른쪽 아래로.", "대사는 한 풍선에 두 줄 안쪽이 읽기 편해요.", "올리기 전에 휴대폰 화면으로 한 번 내려 보세요.", "마감 30분 전엔 새로 그리지 말고 고치기만 해요."],
         "story": {"intro": [["땍꾸", "마지막, 식자랑 마감. 여기선 시계가 두 배로 가요."], ["채팅", "업로드 10분 전 각 / 마감 냄새 난다"], ["매니저 가량", "(복귀) 보정 다 정리했어요. 후원 알림 잠시 끕니다, 마지막 집중!"], ["땍꾸", "감사합니다. 제발."]], "boss": [["매니저 너굴", "(픽셀) 룰렛 벌칙 관리하다가 제가 벌칙이 됐어요… 나체님까지 따라 들어왔어요! 손이 떨려서 대사가 다 번져요!"], ["채팅", "너굴님 손떨림 ㅋㅋㅋ / 나체 로봇도 왔다"], ["땍꾸", "너굴님까지 지우면 매니저 전원 복귀! 그다음 업로드 버튼만 누르면 끝입니다!"], ["채팅", "업로드 가즈아 / ㄱㄱㄱㄱ"]]} }
     ]

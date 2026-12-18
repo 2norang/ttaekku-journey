@@ -79,6 +79,7 @@ test('목소리: config voice에 적힌 파일이 assets/voice에 모두 있고,
 test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
 test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
   eq(D.config.lob.cooldown > 0, true);
+  eq(D.config.lob.stun, 3, '페인트통에 맞으면 3초 정지'); ok(D.config.lob.boss_immune > 0 && D.config.lob.boss_stun < 3, '보스는 짧게, 연달아 못 멈춤');
   D.monsters.forEach(m => ['shot', 'melee', 'lob'].forEach(k => { if (!m.attacks || !m.attacks[k]) throw new Error(m.id + ' ' + k); }));
 });
 test('메타: 월드 0을 깨면 프로스 · 패킷 사막 · 하드가 열림', () => {

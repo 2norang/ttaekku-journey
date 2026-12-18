@@ -369,15 +369,28 @@
     return C.player.shoot_directions === 4 ? Core.snap4(best.x - player.x, best.y - player.y, 0) : Core.snap8(best.x - player.x, best.y - player.y, 0);
   }
 
-  // ---------- 간접 공격 (F): 마지막 공격 방향으로 포물선을 그리며 날아가 떨어진 자리를 터뜨린다 ----------
+  // ---------- 간접 공격 (F): 채우기 페인트통이 커서 쪽으로 포물선을 그리며 날아가 쏟아진다. 맞은 적은 잠시 멈춘다 ----------
   // 적과 탄 위를 넘어가고, 모래 속에 숨은 일반 적도 끌어낸다(보스는 제외).
   const lobs = [];
   function fireLob(dir) {
     const L = C.lob, range = C.player.base_range * stat('range') / 100 * L.range_mult;
-    const t = inFloor(player.x + dir.x * range, player.y + dir.y * range, 6);
-    lobs.push({ sx: player.x, sy: player.y, tx: t.x, ty: t.y, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
+    let far = range;
+    if (mouse.on && !padButton('lob')) { // 키보드 F: 커서 자리에 떨어뜨린다(사거리 안에서). 패드는 마지막 입력 방향
+      const m = mouseWorld(), dx = m.x - player.x, dy = m.y - player.y, d = Math.hypot(dx, dy);
+      if (d > 1) { dir = { x: dx / d, y: dy / d }; far = Math.max(L.min_range, Math.min(range, d)); }
+    }
+    const t = inFloor(player.x + dir.x * far, player.y + dir.y * far, 6);
+    lobs.push({ color: L.colors[Math.floor(Math.random() * L.colors.length)], sx: player.x, sy: player.y, tx: t.x, ty: t.y, t: 0, T: L.flight_time, dmg: baseDamage() * L.damage_mult, attr: player.form.attribute, el: playerElement() });
     player.lobCd = L.cooldown; tutMark('lob');
     SFX.lob();
+  }
+  // 페인트를 뒤집어쓴 적: stunT 동안 움직이지도 쏘지도 않고, 닿아도 아프지 않다. 보스는 짧게, 풀린 뒤 한동안은 다시 안 멈춘다
+  function stunEnemy(e, color) {
+    const L = C.lob;
+    if (e.dead || e.hidden || (e.isBoss && (e.invulnT > 0 || e.stunSafe > 0))) return;
+    e.stunT = e.isBoss ? L.boss_stun : L.stun;
+    if (e.isBoss) e.stunSafe = L.boss_stun + L.boss_immune;
+    e.stunColor = color; e.stunFace = player.x < e.x ? -1 : 1; e.kx = e.ky = 0;
   }
   function updateLobs(dt) {
     for (let i = lobs.length - 1; i >= 0; i--) {
@@ -392,24 +405,28 @@
         if (e.hidden && !e.isBoss) { e.hidden = false; e.state = 'up'; e.t = e.def.params.up_time; }
         const d = Math.hypot(e.x - b.tx, e.y - b.ty) || 1;
         damageEnemy(e, b.dmg, b.attr, (e.x - b.tx) / d * 60, (e.y - b.ty) / d * 60, b.el);
+        stunEnemy(e, b.color);
       }
-      splashes.push({ x: b.tx, y: b.ty, r: R * 0.8, t: 0.9, kind: 'ink', seed: Math.random() * 6 }); // 바닥에 먹물이 튄다
+      splashes.push({ x: b.tx, y: b.ty, r: R * 0.8, t: 0.9, kind: 'ink', color: b.color, seed: Math.random() * 6 }); // 바닥에 페인트가 쏟아진다
       SFX.lobLand();
     }
   }
   function drawLobs() {
     for (const b of lobs) {
       const k = b.t / b.T, x = b.sx + (b.tx - b.sx) * k, y = b.sy + (b.ty - b.sy) * k;
-      const h = 4 * C.lob.arc_height * k * (1 - k) + 6 * (1 - k);
-      ctx.strokeStyle = `rgba(30,58,138,${0.4 + 0.4 * Math.sin(time * 20)})`; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.ellipse(b.tx, b.ty, C.lob.radius, C.lob.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 4, 2, 0, 0, Math.PI * 2); ctx.fill();
-      // 먹물 병: 돌면서 날아간다
-      ctx.save(); ctx.translate(Math.round(x), Math.round(y - h)); ctx.rotate(k * Math.PI * 3);
-      ctx.fillStyle = '#111'; ctx.fillRect(-4, -5, 8, 10);
-      ctx.fillStyle = '#1e3a8a'; ctx.fillRect(-3, -2, 6, 6);
-      ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-3, 0, 6, 2);
-      ctx.fillStyle = '#111'; ctx.fillRect(-2, -7, 4, 3);
+      const rise = q => 4 * C.lob.arc_height * q * (1 - q) + 6 * (1 - q);
+      ctx.globalAlpha = 0.5 + 0.4 * Math.sin(time * 20); ctx.strokeStyle = b.color; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(b.tx, b.ty, C.lob.radius, C.lob.radius * 0.45, 0, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.beginPath(); ctx.ellipse(x, y, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = b.color; // 뒤로 흘리는 페인트 방울
+      for (let i = 1; i <= 5; i++) { const q = k - i * 0.055; if (q > 0) { const w = 4 - Math.ceil(i / 2); ctx.fillRect(Math.round(b.sx + (b.tx - b.sx) * q), Math.round(b.sy + (b.ty - b.sy) * q - rise(q) + i), w, w); } }
+      // 채우기 페인트통: 쇠 통 · 손잡이 · 넘치는 페인트. 돌면서 날아간다
+      ctx.save(); ctx.translate(Math.round(x), Math.round(y - rise(k))); ctx.rotate((b.tx < b.sx ? -1 : 1) * k * Math.PI * 2.2);
+      ctx.fillStyle = '#1c1917'; ctx.fillRect(-7, -6, 14, 13);
+      ctx.fillStyle = '#9ca3af'; ctx.fillRect(-6, -5, 12, 11);
+      ctx.fillStyle = '#e5e7eb'; ctx.fillRect(-5, -3, 2, 8);
+      ctx.fillStyle = b.color; ctx.fillRect(-6, -6, 12, 3); ctx.fillRect(0, -3, 3, 5); ctx.fillRect(4, -3, 2, 3);
+      ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, -6, 6, Math.PI, 0); ctx.stroke();
       ctx.restore();
     }
   }
@@ -1014,7 +1031,7 @@
     { text: '<b>Shift</b>를 꾹 누르면 퀵마스크! 분홍 마스크가 덮인 곳은 탄이 못 들어와요. 1초 동안 버텨요.', done: s => s.guardT >= 1 },
     { text: '<b>Q</b>는 외침 말풍선. "으악!" 말풍선이 날아가 낙서를 밀쳐요.', done: s => s.ev.shout >= 1 },
     { text: '<b>Space</b>는 대시. 지나가는 길의 탄을 지워요.', done: s => s.ev.dash >= 1 },
-    { text: '<b>F</b>는 먹물 병 던지기, <b>E</b>는 마감 집중선! 화면의 낙서 모두에게 큰 피해.', done: s => s.ev.lob >= 1 || s.ev.special >= 1 },
+    { text: '<b>F</b>는 커서 쪽으로 페인트통 던지기(맞으면 3초 정지), <b>E</b>는 마감 집중선! 화면의 낙서 모두에게 큰 피해.', done: s => s.ev.lob >= 1 || s.ev.special >= 1 },
     { text: '아이템은 주우면 바로 써요. 원고 칸 문으로 나가요!', done: s => room !== s.room }
   ];
   let tut = null, cutIn = null;
@@ -2444,6 +2461,8 @@
   function updateEnemies(dt) {
     for (const e of enemies) {
       if (e.spawnT > 0) { e.spawnT -= dt; continue; }
+      if (e.stunSafe > 0) e.stunSafe -= dt;
+      if (e.stunT > 0) { e.stunT -= dt; e.kx = e.ky = 0; if (e.flash > 0) e.flash -= dt; continue; } // 페인트에 굳음
       curEnemy = e;
       const ex0 = e.x, ey0 = e.y;
       AI[e.def.behavior](e, dt);
@@ -2921,8 +2940,20 @@
     ctx.fillStyle = 'rgba(28,25,23,0.2)'; ring(Math.max(2, Math.round(rx * 0.62)), Math.max(1, ry - 1));
   }
 
+  // 그림 모양대로 색을 입힌 사본(색마다 한 번만 만든다)
+  const tints = new WeakMap();
+  function tintSprite(img, color) {
+    let m = tints.get(img); if (!m) tints.set(img, m = {});
+    if (!m[color]) {
+      const cv = m[color] = document.createElement('canvas'), c = cv.getContext('2d');
+      cv.width = img.width; cv.height = img.height;
+      c.drawImage(img, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 0.6; c.fillStyle = color; c.fillRect(0, 0, cv.width, cv.height);
+    }
+    return m[color];
+  }
   function drawBody(x, footY, size, color, attr, label, opts) {
-    const img = sprite(opts.sprite);
+    let img = sprite(opts.sprite);
+    if (img && opts.tint) img = tintSprite(img, opts.tint);
     const cy = footY - size / 2 - (opts.h || 0);
     // 가로 4칸 움직임 시트(매니저 보스): 0 서기 · 1 걸음 · 2 힘 모으기 · 3 공격. 8칸이면 4~7은 오른쪽으로 달리기
     if (img && opts.anim != null && (img.width === img.height * 4 || img.width === img.height * 8)) {
@@ -3149,20 +3180,29 @@
       ctx.fillStyle = 'rgba(90,60,25,0.35)'; ctx.fill();
       return;
     }
+    const stun = e.stunT > 0;
+    if (stun) { // 발밑에 고인 페인트
+      ctx.fillStyle = e.stunColor; ctx.beginPath(); ctx.ellipse(e.x, e.y, drawSize * 0.5, drawSize * 0.2, 0, 0, Math.PI * 2); ctx.fill();
+    }
     drawShadow(e.x, e.y, drawSize * (def.behavior === 'flyer' ? 0.5 : 0.7));
     const warn = e.state === 'windup' || e.state === 'telegraph' || (e.state === 'tele' && !e.isBoss) || (A && (A.stage === 'tele' || A.pat.type === 'slam'));
     const invul = e.isBoss && e.invulnT > 0;
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
-    drawBody(e.x, e.y, drawSize, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
+    drawBody(e.x, e.y, drawSize, stun ? e.stunColor : warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
-      { sprite: def.sprite, facing: bossRuns(e) || (A && (A.pat.type === 'pounce' || (A.pat.type === 'ink_stream' && A.stage === 'go'))) ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
-        anim: e.isBoss ? (warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
+      { sprite: def.sprite, tint: stun && e.stunT > 0.4 || stun && Math.floor(time * 16) % 2 ? e.stunColor : null, facing: stun ? e.stunFace : bossRuns(e) || (A && (A.pat.type === 'pounce' || (A.pat.type === 'ink_stream' && A.stage === 'go'))) ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
+        anim: e.isBoss ? (stun ? 0 : warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
     ctx.globalAlpha = 1;
     if (e.bug) {
       ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.4 * Math.sin(time * 8)})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(e.x, e.y - size / 2 - e.h, size * 0.5, 0, Math.PI * 2); ctx.stroke();
     }
     const top = e.y - drawSize - e.h - 4;
+    if (stun) { // 남은 정지 시간
+      const full = e.isBoss ? C.lob.boss_stun : C.lob.stun;
+      ctx.fillStyle = '#1c1917'; ctx.fillRect(Math.round(e.x) - 10, Math.round(top) + 6, 20, 4);
+      ctx.fillStyle = e.stunColor; ctx.fillRect(Math.round(e.x) - 9, Math.round(top) + 7, Math.round(18 * e.stunT / full), 2);
+    }
     ctx.fillStyle = ATTR[e.attr].color;
     ctx.fillRect(Math.round(e.x) - 2, Math.round(top), 5, 5);
     if (!e.isBoss && virtue('analyze')) { // 분석 덕목: 적 체력 줄
@@ -3276,7 +3316,7 @@
     for (const s of splashes) {
       if (s.kind === 'ink') {
         ctx.globalAlpha = Math.min(1, s.t / 0.4) * 0.85;
-        ctx.fillStyle = '#0f172a';
+        ctx.fillStyle = s.color || '#0f172a';
         ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r * 0.75, s.r * 0.38, 0, 0, Math.PI * 2); ctx.fill();
         for (let i = 0; i < 7; i++) {
           const a = s.seed + i * 0.9, d = s.r * (0.8 + (i % 3) * 0.2);
@@ -4036,7 +4076,7 @@
       Shift <b>${N.guard || '컷 칸 막기'}</b> <span class="dim">꾹 누르는 동안 컷 칸 안에서 탄 · 몸 닿기를 ${C.guard.max}번 막음</span><br>
       Space <b>${N.move || C.move_skills.dash.label}</b> <span class="dim">미끄러지며 지나가는 길의 적 탄을 지움</span><br>
       E <b>${N.special || '마감 집중선'}</b> <span class="dim">방 안의 적 모두에게 큰 피해 · 쿨타임 ${f.special.cooldown}초</span><br>
-      F <b>${N.lob}</b> <span class="dim">던져서 바닥에 먹물 · 범위 · 숨은 적을 끌어냄</span><br>
+      F <b>${N.lob}</b> <span class="dim">커서 쪽으로 던짐 · 맞은 적은 ${C.lob.stun}초 정지(보스 ${C.lob.boss_stun}초) · 숨은 적을 끌어냄</span><br>
       1 · 2 · 3 <b>아이템 칸</b> <span class="dim">주운 소모품을 숫자 키로 씀</span>`;
   }
 

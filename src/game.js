@@ -3900,12 +3900,34 @@
     if (syncReady()) parts.push('합체 가능');
     return parts.length ? ' · ' + parts.join(' · ') : '';
   }
+  // 마우스를 올리면 뜨는 설명: 바닥 · 받침대 · 상점 아이템, 왼쪽 도구 1 · 2 · 3, 레이어 패널의 아이템 줄
+  const tipText = (name, desc) => `<b>${name}</b><br><span class="dim">${desc}</span>`;
+  function hoverTip() {
+    if (mode !== 'run' || talk || !player || player.dead) return null;
+    const mx = mouse.sx, my = mouse.sy;
+    if (mouse.on && room) {
+      const w = mouseWorld(), R = C.item_tip_radius;
+      const near = (x, y) => Math.hypot(w.x - x, w.y - y) < R;
+      const ped = roomState.pedestal;
+      if (ped && near(FCX, pedestalY() - 10)) return tipText(ITEM[ped.item].name, ITEM[ped.item].desc);
+      for (const sl of roomState.shop || []) if (sl.kind === 'item' && near(sl.x, FCY - 10))
+        return tipText(ITEM[sl.item].name, ITEM[sl.item].desc) + `<br><span class="dim">${sl.cur === 'hp' ? `체력 ${sl.price}` : `${sl.price}B`}</span>`;
+      for (const it of roomState.pickups) if (it.kind === 'item' && it.item && near(it.x, it.y - 2)) return tipText(ITEM[it.item].name, ITEM[it.item].desc);
+      return null;
+    }
+    const sy0 = UI.top + 4 + 6 * 21 + 5; // 도구 1 · 2 · 3 칸(drawHud와 같은 자리: 위 도구 6칸 아래)
+    if (mx >= 3 && mx < 23) for (let i = 0; i < C.tools.length; i++) if (my >= sy0 + i * 21 && my < sy0 + i * 21 + 20) return tipText(`${i + 1} ${C.tools[i].label}`, C.tools[i].desc);
+    const rx = W - UI.right + 3, rw = UI.right - 6, iy = (UI.top + 77 + 11 + 3 * 14.5) | 0;
+    if (mx >= rx && mx < rx + rw && my >= iy && my < iy + 14)
+      return run.items.length ? run.items.map(id => tipText(ITEM[id].name, ITEM[id].desc)).join('<br>') : tipText('아이템', '아직 없음');
+    return null;
+  }
   function updateInfo() {
     const p = player, f = p.form;
     const state = p.tempT > 0 ? `몰입 ${p.tempT.toFixed(1)}초`
       : p.exhaustT > 0 ? `지침 ${p.exhaustT.toFixed(1)}초`
       : p.bond >= C.bond.max ? '몰입 직전' : '작업 중';
-    const boss = enemies.find(e => e.isBoss && e.spawnT <= 0);
+    const boss = enemies.find(e => e.isBoss && e.spawnT <= 0), tip = hoverTip();
     const rx = W - UI.right + 3, rw = UI.right - 6, ly = UI.top + 77, ty = ly + 74;
     const rows = [
       { l: 4, t: 2.5, s: '파일　편집　페이지 관리　레이어　선택 범위　필터　창　도움말', c: 'tiny menu' },
@@ -3919,9 +3941,10 @@
       { l: rx + 23, t: ly + 41, s: `BIT ${run.bits} · KEY ${run.keys}`, c: 'tiny' },
       { l: rx + 23, t: ly + 55.5, s: `아이템 ${run.items.length}${slotText()}`, c: 'tiny' },
       { l: VP.x + 11, t: VP.y + 7.5, s: tut && !talk ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' },
+      tip && (mouse.sx > W / 2 ? { r: W - mouse.sx + 6, t: Math.min(mouse.sy + 8, H - 40), s: tip, c: 'tiny hov' } : { l: mouse.sx + 8, t: Math.min(mouse.sy + 8, H - 40), s: tip, c: 'tiny hov' }),
       { l: BOSS_PANEL.x + 4, t: BOSS_PANEL.y + 1, s: boss ? `${boss.name || boss.def.name} ${attrBadge(boss.attr)} ${elemBadge(boss.el)}` : '', c: 'tiny' }
     ];
-    const html = rows.filter(r => r.s).map(r =>
+    const html = rows.filter(r => r && r.s).map(r =>
       `<div class="row ${r.c || ''}" style="${r.r != null ? `right:${r.r * K}px` : `left:${r.l * K}px`};top:${r.t * K}px${r.w ? `;width:${r.w * K}px` : ''}">${r.s}</div>`).join('');
     if (html !== infoEl._last) { infoEl.innerHTML = html; infoEl._last = html; }
   }

@@ -233,15 +233,15 @@ GAME_DATA.config = {
   "layer":  { "bounces": 1, "tint": "rgba(167,139,250,0.10)" },
   "basecoat": { "period": 7, "warn": 1.2, "time": 5, "count": 2, "w": [56, 88], "h": [40, 60], "slow": 0.5, "colors": ["#fecaca", "#bfdbfe", "#fde68a", "#bbf7d0"], "msg": "밑색을 붓습니다" },
   "obstacles": {
-    "conti_wall":    { "label": "콘티 칸막이", "solid": "all", "thick": 6, "gap": 46 },
-    "scribble":      { "label": "연필 낙서 뭉치", "solid": "all", "hp": 6, "w": 22, "h": 14, "count": [2, 4] },
-    "ink_bottle":    { "label": "잉크병", "solid": "all", "hp": 4, "w": 12, "h": 12, "count": [2, 3],
+    "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 10, "gap": 48, "count": [4, 6], "min_w": 84, "min_h": 76, "clear": 32 },
+    "scribble":      { "label": "연필 낙서 뭉치", "solid": "all", "push": 0.65, "hp": 6, "w": 22, "h": 14, "count": [2, 4] },
+    "ink_bottle":    { "label": "잉크병", "solid": "all", "push": 0.7, "hp": 4, "w": 12, "h": 12, "count": [2, 3],
                        "pool": { "r": 18, "time": 6, "damage": 0.5, "enemy_dmg": 1.5, "color": "#0b0a12" } },
-    "paint_bucket":  { "label": "물감 양동이", "solid": "all", "hp": 4, "w": 14, "h": 12, "count": [2, 3],
+    "paint_bucket":  { "label": "물감 양동이", "solid": "all", "push": 0.6, "hp": 4, "w": 14, "h": 12, "count": [2, 3],
                        "pool": { "r": 22, "time": 6, "slow": 0.5 } },
-    "clip_plate":    { "label": "클리핑 레이어 판", "solid": "bullet", "w": 44, "h": 6, "count": [2, 3] },
+    "clip_plate":    { "label": "클리핑 레이어 판", "solid": "bullet", "push": 1, "w": 44, "h": 6, "count": [2, 3] },
     "light_beam":    { "label": "빛 번짐 줄기", "period": 5.5, "warn": 1.0, "on": 0.35, "width": 10, "damage": 0.5, "enemy_dmg": 2, "aim": 30 },
-    "speech_bubble": { "label": "떠다니는 말풍선", "solid": "all", "w": 40, "h": 22, "count": [2, 2], "speed": 26 }
+    "speech_bubble": { "label": "떠다니는 말풍선", "solid": "all", "push": 0.8, "w": 40, "h": 22, "count": [2, 2], "speed": 26 }
   },
   "deadline": { "start_hours": 48, "seconds_per_hour": 15, "clean_clear_hours": 1, "boss_hours": 3, "rush_mult": 2,
                 "late_enemy_hp": 1.3, "late_fragments": 0.5, "fragments_per_hour": 1, "warn_hours": 6 },

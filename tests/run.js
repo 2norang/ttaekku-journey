@@ -410,6 +410,18 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
     if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
   }
 });
+test('콘티 컷 나누기: 크기가 다른 네모칸, 모두 이어져 있고 문 · 방 가운데 · 다른 칸을 막지 않음', () => {
+  const O = D.config.obstacles.conti_wall, R = { x0: 10, y0: 20, x1: 10 + (D.config.room_tiles.w - 2) * 24, y1: 20 + (D.config.room_tiles.h - 2) * 24 };
+  const cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, sizes = new Set();
+  for (let seed = 0; seed < 300; seed++) {
+    const n = O.count[0] + seed % (O.count[1] - O.count[0] + 1), pg = Core.comicPage(Core.mulberry32(seed), R, O, n);
+    eq(pg.panels.length, n, 'seed ' + seed);
+    pg.panels.forEach((P, i) => { ok(P.x1 - P.x0 >= O.min_w && P.y1 - P.y0 >= O.min_h, '너무 작은 칸'); sizes.add(Math.round(P.x1 - P.x0) + 'x' + Math.round(P.y1 - P.y0)); if (i) ok(Core.comicStep(pg, 0, i), '끊긴 칸'); });
+    for (const [x, y] of [[cx, R.y0], [cx, R.y1], [R.x0, cy], [R.x1, cy], [cx, cy]]) for (const w of pg.walls) ok(Math.abs(x - w.x) > w.w / 2 + 14 || Math.abs(y - w.y) > w.h / 2 + 14, 'seed ' + seed + ' 문 · 가운데가 막힘');
+    for (const g of pg.gaps) for (const w of pg.walls) ok(Math.abs(g.x - w.x) >= (g.w + w.w) / 2 || Math.abs(g.y - w.y) >= (g.h + w.h) / 2, '틈이 벽에 막힘');
+  }
+  ok(sizes.size > 100, '칸 크기가 다양함');
+});
 test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지막은 매니저 너굴', () => {
   const f = D.worlds[0].floors, E0 = Object.fromEntries(D.enemies.map(e => [e.id, e]));
   eq(f.map(x => x.name).join(','), '콘티,스케치,펜선,밑색,채색,후보정,식자 · 마감');
@@ -431,6 +443,10 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   for (const x of f) for (const id of new Set(x.enemies)) { ok(!where[id], id + ': ' + where[id] + ' · ' + x.name + '에 겹침'); where[id] = x.name; }
   for (const x of f) for (const id of [].concat(...x.waves)) ok(x.enemies.includes(id), x.name + ' 웨이브의 ' + id + '는 그 층 목록에 있다');
   for (const x of f) for (const id of x.enemies) ok([].concat(...x.waves).includes(id), x.name + ': ' + id + ' 웨이브에 한 번은 나옴');
+  // 7스테이지에는 오가가 나오지 않는다(너굴이 부르는 나체도 오가를 부르지 않는다), 1스테이지에는 비옹
+  ok(E0.notif_popup.params.child !== 'typo_bug', '나체가 오가를 부름'); ok(f[0].enemies.includes('layer_ghost'), '콘티에 비옹');
+  // 미는 장애물: 컷 칸 선과 빛줄기만 빼고 모두 밀린다
+  f.forEach(x => { if (!['conti_wall', 'light_beam'].includes(x.obstacle)) ok(D.config.obstacles[x.obstacle].push > 0, x.obstacle + ' 밀기'); });
   // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다
   const bossNames = new Set(f.map(x => B[x.boss].name)), E = Object.fromEntries(D.enemies.map(e => [e.id, e]));
   for (const x of f) for (const id of x.enemies.concat(...x.waves)) ok(!bossNames.has(E[id].name), x.name + ': 보스와 같은 적 ' + E[id].name);

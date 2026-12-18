@@ -426,9 +426,9 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   const sl = tiers.map(id => E0[id]);
   sl.forEach((x, i) => { eq(x.params.trigger_range, 0); eq(x.name, '택사단' + (i + 1)); ok(f.some(y => y.enemies.includes(x.id)), x.id + ' 나옴'); });
   for (let i = 1; i < sl.length; i++) ok(sl[i].speed > sl[i - 1].speed, sl[i].id + ' 더 빠름');
-  // 슬라임이 아닌 유닛은 한 스테이지에만 나온다(겹치던 자리는 슬라임으로)
+  // 택청자도 슬라임도 한 스테이지에만 나온다(한 층 목록에 여러 번 적힌 것은 더 자주 뽑히라는 뜻)
   const where = {};
-  for (const x of f) for (const id of x.enemies) if (!tiers.includes(id)) { ok(!where[id], id + ': ' + where[id] + ' · ' + x.name + '에 겹침'); where[id] = x.name; }
+  for (const x of f) for (const id of new Set(x.enemies)) { ok(!where[id], id + ': ' + where[id] + ' · ' + x.name + '에 겹침'); where[id] = x.name; }
   for (const x of f) for (const id of [].concat(...x.waves)) ok(x.enemies.includes(id), x.name + ' 웨이브의 ' + id + '는 그 층 목록에 있다');
   for (const x of f) for (const id of x.enemies) ok([].concat(...x.waves).includes(id), x.name + ': ' + id + ' 웨이브에 한 번은 나옴');
   // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다

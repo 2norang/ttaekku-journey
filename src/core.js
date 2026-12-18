@@ -548,8 +548,9 @@
       bossIds.add(b.id);
       need(b.hp > 0, `${b.id}: hp 없음`);
       need(b.phases && b.phases.length > 0, `${b.id}: phases 없음`);
-      if (b.move) need((b.move.type === 'scamper' && b.move.speed > 0 && b.move.dash > 0) || (b.move.type === 'keep_away' && b.move.near > 0 && b.move.far > b.move.near),
-        `${b.id}: move는 scamper(speed · dash) 또는 keep_away(near < far)`);
+      if (b.move) need((b.move.type === 'scamper' && b.move.speed > 0 && b.move.dash > 0) || (b.move.type === 'keep_away' && b.move.near > 0 && b.move.far > b.move.near)
+        || (b.move.type === 'flap' && b.move.speed > 0 && b.move.height > 0 && b.move.leg > 0 && b.move.near > 0 && b.move.far > b.move.near),
+        `${b.id}: move는 scamper(speed · dash) · keep_away(near < far) · flap(speed · height · leg, near < far)`);
       (b.phases || []).forEach((ph, i) => {
         need(attrs.includes(ph.attribute), `${b.id} 페이즈 ${i}: 모르는 attribute`);
         elOk(ph.element, `${b.id} 페이즈 ${i}: 모르는 element ${ph.element}`);

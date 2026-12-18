@@ -2090,6 +2090,31 @@
     if (e.x < FLOOR.x0 + 10 || e.x > FLOOR.x1 - 10) { e.mvx = -e.mvx; e.faceX = e.mvx < 0 ? -1 : 1; e.x = Math.max(FLOOR.x0 + 10, Math.min(FLOOR.x1 - 10, e.x)); }
     if (e.y < FLOOR.y0 + 10 || e.y > FLOOR.y1 - 10) { e.mvy = -e.mvy; e.y = Math.max(FLOOR.y0 + 10, Math.min(FLOOR.y1 - 10, e.y)); }
   }
+  // 보스 이동 'flap'(목버드): 날개를 퍼덕이며 떠서, 플레이어 둘레(near~far)의 한 점으로 미끄러지듯 날아가고,
+  // 다다르거나 mv.leg초가 지나면 다음 점을 고른다. 패턴을 쓰는 동안은 내려앉는다(높이는 flapHeight)
+  function flapFly(e, dt, mv) {
+    const mult = e.phase > 0 ? (mv.phase_mult || 1) : 1;
+    e.wpT = (e.wpT || 0) - dt;
+    if (!e.wp || e.wpT <= 0 || Math.hypot(e.wp.x - e.x, e.wp.y - e.y) < 8) {
+      const a = Math.random() * Math.PI * 2, r = mv.near + Math.random() * (mv.far - mv.near);
+      e.wp = { x: Math.max(FLOOR.x0 + 20, Math.min(FLOOR.x1 - 20, player.x + Math.cos(a) * r)),
+        y: Math.max(FLOOR.y0 + 20, Math.min(FLOOR.y1 - 20, player.y + Math.sin(a) * r)) };
+      e.wpT = mv.leg * (0.7 + Math.random() * 0.6);
+    }
+    const dx = e.wp.x - e.x, dy = e.wp.y - e.y, d = Math.hypot(dx, dy) || 1, sp = mv.speed * mult;
+    const k = Math.min(1, dt * 3);   // 방향을 천천히 틀어 곡선으로 난다
+    e.mvx = (e.mvx || 0) + (dx / d * sp - (e.mvx || 0)) * k; e.mvy = (e.mvy || 0) + (dy / d * sp - (e.mvy || 0)) * k;
+    e.x = Math.max(FLOOR.x0 + 16, Math.min(FLOOR.x1 - 16, e.x + e.mvx * dt));
+    e.y = Math.max(FLOOR.y0 + 16, Math.min(FLOOR.y1 - 16, e.y + e.mvy * dt));
+    if (Math.abs(e.mvx) > 4) e.faceX = e.mvx < 0 ? -1 : 1;
+    e.running = true;                // 날갯짓 칸(4~7)을 그린다
+  }
+  // 'flap' 보스의 높이: 날 때(패턴 밖, 덮치기 전 옆자리로 갈 때)는 mv.height에서 날갯짓에 맞춰 출렁이고, 아니면 내려앉는다
+  function flapHeight(e, dt, mv) {
+    const A = e.act, flying = !A || (A.pat.type === 'pounce' && A.stage === 'hop');
+    const want = flying ? mv.height + Math.sin(time * 22) * (mv.bob || 0) : 0;
+    e.h = (e.h || 0) + (want - (e.h || 0)) * Math.min(1, dt * 8);
+  }
   // 보스가 지금 달리는 중인가(달리기 칸을 그린다): 뛰어다니는 이동, 덮치기 전에 옆자리로 뛰어가는 때
   function bossRuns(e) {
     const A = e.act;
@@ -2200,11 +2225,13 @@
     boss(e, dt) {
       e.hpLog = e.hpLog || [];
       if (!e.hpLog.length || time - e.hpLog[0].t > 0.5) { e.hpLog.unshift({ t: time, hp: e.hp }); e.hpLog.length = Math.min(e.hpLog.length, 12); }
+      if (e.def.move && e.def.move.type === 'flap') flapHeight(e, dt, e.def.move);
       if (e.invulnT > 0) { e.invulnT -= dt; return; }
       const ph = e.def.phases[e.phase];
       if (!e.act) {
         const dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
         if (e.def.move && e.def.move.type === 'scamper') scamper(e, dt, e.def.move, d);
+        else if (e.def.move && e.def.move.type === 'flap') flapFly(e, dt, e.def.move);
         else if (e.def.move && e.def.move.type === 'keep_away') { // 거리를 두고 먹물을 뿜는다: 가까우면 물러나고, 멀면 다가가고, 그 사이는 옆으로
           const M = e.def.move, sp = e.def.speed;
           let vx, vy;

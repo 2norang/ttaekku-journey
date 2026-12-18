@@ -1,4 +1,6 @@
 // @ts-check
+// Superseded: boss_mokbird.png now comes from mokbird_ref.py (the user's pixel-art turnaround, 8 cells with the wing
+// flap). Do not cut this sheet over it.
 // 땍꾸는 마감중 매니저 보스 목버드 (원고 1화 · 톤 · 보정): a 48 px, 4 frame strip (idle, step, windup, attack) drawn with the
 // figure kit (form tones in albedo, one outline, key from the upper left), after assets/ref/fans_clean.webp.
 // A round bird: a flat-topped pink bandana, violet hair falling in two curtains over the face, a pale mauve face, a dark

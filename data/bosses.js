@@ -592,7 +592,7 @@ GAME_DATA.bosses = [
     "id": "mokbird", "name": "목버드", "world": 0, "role": "mid",
     "hp": 56, "size": 48, "speed": 32, "contact_damage": 1, "capacity": 40,
     "code_family": "noise", "sprite": "assets/sprites/boss_mokbird.png", "color": "#e884cc",
-    "move": {"type": "scamper", "speed": 140, "dash": 0.28, "pause": 0.16, "near": 60, "far": 130, "phase_mult": 1.2},
+    "move": {"type": "flap", "speed": 95, "height": 16, "bob": 2.5, "near": 60, "far": 130, "leg": 0.9, "phase_mult": 1.2},
     "phases": [
       {
         "hp_from": 1.0, "attribute": "guard", "element": "wind",
@@ -645,7 +645,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "garyang", "name": "가량", "world": 0, "role": "mid",
-    "hp": 64, "size": 48, "speed": 30, "contact_damage": 1, "capacity": 46,
+    "hp": 64, "size": 52, "speed": 30, "contact_damage": 1, "capacity": 46,
     "code_family": "noise", "sprite": "assets/sprites/boss_garyang.png", "color": "#74848e",
     "move": {"type": "keep_away", "near": 60, "far": 120},
     "phases": [

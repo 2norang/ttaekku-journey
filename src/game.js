@@ -663,14 +663,14 @@
   const CHAT_NICKS = ['바다', '목버드', '고그', '감자깡', '가량', '오가', '우앙국', '째렁', '지니'];
   let chatLog = [];
   const isMgr = who => typeof who === 'string' && (who === '매니저' || who.startsWith('매니저 '));
-  function chatPush(who, text) {
+  function chatPush(who, text, focus) {
     const now = performance.now() / 1000;
     if (who === '채팅') {
       text.split(' / ').forEach((t, i) => {
         let hsh = 0; for (const ch of t) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
-        chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12 });
+        chatLog.push({ who: CHAT_NICKS[hsh % CHAT_NICKS.length], viewer: true, text: t, t0: now + i * 0.12, focus });
       });
-    } else chatLog.push({ who, text, t0: now, dono: !isMgr(who) });
+    } else chatLog.push({ who, text, t0: now, dono: !isMgr(who), focus });
     if (chatLog.length > 40) chatLog = chatLog.slice(-40);
   }
   // 게임 상황도 채팅에 올라온다: 시스템 줄(공격받음은 빨강, 나머지는 회색) + 가끔 시청자 반응
@@ -687,7 +687,9 @@
     if (!text || mode !== 'run') return;
     const now = performance.now() / 1000, last = chatLog[chatLog.length - 1];
     if (last && last.sys && last.text === text && now - last.t0 < 1) return; // 같은 줄 반복은 한 번만
-    chatLog.push({ sys: true, kind, text, t0: now });
+    if (kind === 'boss') for (const m of chatLog) m.focus = false;
+    chatLog.push({ sys: true, kind, text, t0: now, focus: kind === 'boss' });
+    if (kind === 'boss') chatFocusT = C.chat_focus_time;
     const pool = CHAT_REACT[kind], chance = { dono: 0.7, hit: 0.35, kill: 0.2, boss: 1, clear: 0.6, dead: 1, save: 0.5 }[kind] || 0;
     if (kind === 'clear' && Math.random() < 0.35) { const L = C.donations.manager, N = C.donations.manager_names; chatLog.push({ who: '매니저 ' + N[Math.floor(Math.random() * N.length)], text: L[Math.floor(Math.random() * L.length)], t0: now + 0.6 }); }
     if (pool && Math.random() < chance) {
@@ -806,12 +808,17 @@
     if (player && !player.dead) tag(player.x, player.y - AVATAR_SIZE - (player.h || 0) + 2 - (band ? 4 : 0), '땍꾸', '#f87171'); // 머리띠 귀 위로
     ctx.restore();
   }
-  function startTalk(lines) { if (lines && lines.length) { talk = { lines, i: 0 }; renderTalk(); } }
+  function startTalk(lines) {
+    if (!(lines && lines.length)) return;
+    const now = performance.now() / 1000; // 지난 대사의 강조는 끈다(방금 올라온 보스 등장 줄은 둔다)
+    for (const m of chatLog) if (m.focus && now - m.t0 > 0.5) m.focus = false;
+    talk = { lines, i: 0 }; renderTalk();
+  }
   function renderTalk() {
     talkEl.style.display = 'none';
     if (!talk) { if (player && player.exprT > 900) setExpr('normal', 0); return; }
     const [who, text, cue] = talk.lines[talk.i];
-    if (who === '땍꾸') talk.say = text; else { talk.say = null; chatPush(who, text); }
+    if (who === '땍꾸') talk.say = text; else { talk.say = null; chatPush(who, text, true); } // 스테이지 · 보스 대사 채팅은 강조
     talk.t0 = performance.now() / 1000;
     if (cue && cue.expr) setExpr(cue.expr, 999);
     const prev = talk.i > 0 && talk.lines[talk.i - 1][2];
@@ -907,7 +914,14 @@
     ctx.fillStyle = Math.floor(performance.now() / 500) % 2 ? PX.selLine : '#991b1b'; ctx.fillRect(x, y, w, 15);
     pxText(s, x + 8, y + 1, PX.white, true);
   }
-  let chatRect = null;
+  let chatRect = null, chatFocusT = 0;
+  // 스테이지 시작 · 보스 등장 대사가 흐르는 동안(그리고 보스 등장 뒤 잠깐) 그 채팅만 밝게, 나머지는 어둡게
+  function chatFocusOn() {
+    if (!talk && chatFocusT <= 0) return false;
+    const now = performance.now() / 1000; // 강조할 채팅이 실제로 올라와 있을 때만(땍꾸 말풍선만 나올 때는 그대로)
+    for (let i = chatLog.length - 1; i >= 0 && i >= chatLog.length - 12; i--) if (chatLog[i].focus && chatLog[i].t0 <= now && now - chatLog[i].t0 < 30) return true;
+    return false;
+  }
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
     // 흰 바탕 · 붉은 1px 테. 위: LIVE 머리줄 · 고정 메시지(땍꾸 강좌), 아래: 새 메시지가 밑에서 올라온다
@@ -924,6 +938,7 @@
       const bh = lay.y - top + 3;
       ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? PX.sel : '#f5f5f4'; ctx.fillRect(ix, top, iw, bh);
       for (const o of lay.ops) drawOp(o);
+      if (chatFocusOn()) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(ix, top, iw, bh); }
       top += bh + 2;
       ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, top - 1, w - 2, 1);
     }
@@ -946,19 +961,25 @@
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
       const dy = yy + slide;
-      if (i === chatLog.length - 1 && talk) { ctx.fillStyle = PX.sel; ctx.fillRect(x + 1, dy - 1, w - 2, mh); }
-      if (m.dono) { // 후원 메시지(보스 = 후원한 시청자): 노란 상자 · 금색 테
+      const focus = chatFocusOn(), lit = focus && m.focus;
+      if (lit) { // 강조: 밝은 노랑 바탕 · 빨간 테
+        ctx.fillStyle = PX.selLine; ctx.fillRect(x + 1, dy - 2, w - 2, mh + 1);
+        ctx.fillStyle = i === chatLog.length - 1 && talk ? '#fde047' : '#fef08a'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
+      }
+      if (m.dono && !lit) { // 후원 메시지(보스 = 후원한 시청자): 노란 상자 · 금색 테
         ctx.fillStyle = '#fef9c3'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
         ctx.fillStyle = '#ca8a04'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
         ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
       }
-      if (isMgr(m.who)) { // 매니저: 파란 1px 테두리 상자
+      if (isMgr(m.who) && !lit) { // 매니저: 파란 1px 테두리 상자
         ctx.fillStyle = '#eff6ff'; ctx.fillRect(x + 2, dy - 1, w - 4, mh - 1);
         ctx.fillStyle = '#2563eb'; ctx.fillRect(x + 2, dy - 1, w - 4, 1); ctx.fillRect(x + 2, dy + mh - 3, w - 4, 1);
         ctx.fillRect(x + 2, dy - 1, 1, mh - 1); ctx.fillRect(x + w - 3, dy - 1, 1, mh - 1);
       }
       for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { y: o.y + dy }));
+      if (focus && !m.focus) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
     }
+    if (chatFocusOn() && yy > top) { ctx.fillStyle = 'rgba(28,25,23,0.5)'; ctx.fillRect(x + 1, top, w - 2, yy - 1 - top); } // 빈 칸도
     ctx.restore();
   }
   function updateTalk() {
@@ -1920,7 +1941,7 @@
 
   function spawnBoss(def) {
     const scale = 1 + floor.index * C.dungeon.boss_hp_per_floor;
-    const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FLOOR.y0 + 36);
+    const e = makeEnemy({ ...def, behavior: 'boss', params: {} }, FCX, FCY); // 맵 한가운데서 등장
     e.isBoss = true; voice('boss'); warnT = C.boss_warning.time; SFX.warning();
     e.hp = e.maxHp = def.hp * scale * DIFF.enemy_hp * (C.boss.hp_mult || 1);
     e.phase = 0; e.attr = def.phases[0].attribute; e.el = def.phases[0].element; e.invulnT = 0;
@@ -4371,7 +4392,7 @@
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
-      updateDono(dt);
+      updateDono(dt); if (chatFocusT > 0) chatFocusT -= dt;
       updateIdleVoice(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!roomState.cleared && roomState.spawned && enemies.length === 0) onRoomCleared();

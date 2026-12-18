@@ -79,6 +79,7 @@ GAME_DATA.config = {
     { "id": "brush", "label": "붓", "desc": "마우스로 끌어서 먹선을 긋는다. 선에 닿은 적은 피해(방향키로는 펜처럼 쏜다)", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
   "boss_warning": { "time": 1.8 },
+  "chat_focus_time": 4,
   "brush": { "cooldown": 1.2, "max_len": 420, "life": 1.2, "width": 4, "dmg_mult": 1.4, "tick": 0.35 },
 
   "enemy": {

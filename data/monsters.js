@@ -7,7 +7,7 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.monsters = [
   {
     "id": "zik", "name": "신인 땍꾸", "stage": 1, "attribute": "guard", "element": "fire",
-    "attacks": { "shot": "펜촉 콕", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "펜촉 콕", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "move_skill": "dash",
     "stats": { "hp": 3, "speed": 100, "attack": 100, "fire_rate": 100, "range": 100 },
     "shot": "single",
@@ -16,7 +16,7 @@ GAME_DATA.monsters = [
   },
   {
     "id": "flareback", "name": "연재 땍꾸", "stage": 2, "attribute": "guard", "element": "fire",
-    "attacks": { "shot": "펜촉 두 줄", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "펜촉 두 줄", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "move_skill": "fly",
     "stats": { "hp": 3, "speed": 105, "attack": 140, "fire_rate": 110, "range": 110 },
     "shot": "double",
@@ -25,7 +25,7 @@ GAME_DATA.monsters = [
   },
   {
     "id": "volcano", "name": "깔끔 펜선", "stage": 3, "attribute": "guard", "element": "earth",
-    "attacks": { "shot": "깔끔한 펜선", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "깔끔한 펜선", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "style": "펜선이 적을 꿰뚫는다(관통 2)",
     "move_skill": "dash",
     "stats": { "hp": 3, "speed": 100, "attack": 180, "fire_rate": 105, "range": 120 },
@@ -35,7 +35,7 @@ GAME_DATA.monsters = [
   },
   {
     "id": "corona_drake", "name": "펜선 장인", "stage": 4, "attribute": "guard", "element": "light",
-    "attacks": { "shot": "장인의 펜선", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "장인의 펜선", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "style": "세 갈래 펜선이 적을 꿰뚫는다(관통 · 3줄)",
     "move_skill": "fly",
     "stats": { "hp": 3, "speed": 110, "attack": 230, "fire_rate": 115, "range": 130 },
@@ -45,7 +45,7 @@ GAME_DATA.monsters = [
   },
   {
     "id": "bluefuse", "name": "디지털 브러시", "stage": 3, "attribute": "logic", "element": "thunder",
-    "attacks": { "shot": "브러시 탄", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "브러시 탄", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "style": "브러시 탄이 적을 따라간다(유도 2발)",
     "move_skill": "dash",
     "stats": { "hp": 3, "speed": 110, "attack": 170, "fire_rate": 100, "range": 140 },
@@ -55,7 +55,7 @@ GAME_DATA.monsters = [
   },
   {
     "id": "thermal_run", "name": "거친 붓 · 각성 작가", "stage": 3, "attribute": "corrupt", "element": "fire",
-    "attacks": { "shot": "거친 붓질", "melee": "외침 말풍선", "lob": "먹물 병" },
+    "attacks": { "shot": "거친 붓질", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "style": "커피 각성! 붓질이 넓게 퍼진다(범위 5줄)",
     "move_skill": "dash",
     "stats": { "hp": 3, "speed": 105, "attack": 200, "fire_rate": 120, "range": 110 },

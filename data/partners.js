@@ -12,7 +12,7 @@ GAME_DATA.partners = [
     "child": "땍꾸",
     "avatar": "assets/sprites/ttaekku.png?v=15",
     "avatar_sheet": { "cell": 80, "poses": 22, "rows": { "idle": 0, "walk": 1, "run": 5, "crouch": 9, "breath": 10, "blink": 16 }, "exprs": ["normal", "smile", "angry"] },
-    "skill_names": { "shot": "펜촉 콕", "melee": "외침 말풍선", "guard": "컷 칸 막기", "move": "지우개 대시", "lob": "먹물 병", "special": "마감 집중선", "temp": "몰입 모드" },
+    "skill_names": { "shot": "펜촉 콕", "melee": "외침 말풍선", "guard": "컷 칸 막기", "move": "지우개 대시", "lob": "페인트통 던지기", "special": "마감 집중선", "temp": "몰입 모드" },
     "virtue": "끈기",
     "virtue_passive": { "id": "low_hp_attack_up", "hp_at_most": 1, "attack_mult": 1.3 },
     "start_monster": "zik",

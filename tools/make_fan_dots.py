@@ -22,7 +22,8 @@ BOX = {
     'dasima': (572, 724, 595, 774), 'gamjakkang': (741, 921, 595, 774), 'saseumkun': (952, 1037, 595, 774),
 }
 CELL = 32   # 기본 칸(일반 적). 40px 적은 40으로(아래 SIZE)
-SIZE = {'jeonggury': 40, 'rigom': 40, 'biong': 40, 'mabeubang': 40}
+SIZE = {'jeonggury': 40, 'rigom': 40, 'biong': 40, 'mabeubang': 40, 'wolhyangmi': 28, 'suga': 28}  # 작은 캐릭터는 28
+HAND = {'biber'}  # 손으로 찍은 그림(tools/fan_biber_px.py): 여기서 다시 만들지 않는다
 COLORS = 20
 
 
@@ -98,6 +99,8 @@ def main():
     im = Image.open(SRC)
     out = {}
     for name in BOX:
+        if name in HAND:
+            out[name] = Image.open(f'assets/sprites/fan_{name}.png').convert('RGBA'); continue
         s = make(name, im)
         s.save(f'assets/sprites/fan_{name}.png')
         out[name] = s

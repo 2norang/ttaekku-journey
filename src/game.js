@@ -80,7 +80,7 @@
   function updateCamera() {
     const vw = VP.w / VIEW.z, vh = VP.h / VIEW.z;
     const fx = player ? player.x : RX + RW / 2, fy = player ? player.y - 8 : RY + RH / 2;
-    cam.x = RW <= vw ? RX + RW / 2 : Math.max(RX + vw / 2, Math.min(RX + RW - vw / 2, fx));
+    cam.x = RW <= vw ? RX + RW / 2 : Math.max(RX + vw / 2, Math.min(RX + RW - vw / 2, guideShown() ? fx - vw / 2 + 40 : fx)); // 설명이 있는 방은 왼쪽에 붙여 두고, 오른쪽 끝에 다가갈 때만 따라간다
     const ry = RY - WALL_UP, rh = RH + WALL_UP;
     cam.y = rh <= vh ? ry + rh / 2 : Math.max(ry + vh / 2, Math.min(ry + rh - vh / 2, fy));
   }
@@ -715,12 +715,33 @@
     lectureT = 3;
     tut = null;
     if (i === 0 && WORLD.deadline && !tutorialSeen()) startTutorial();
+    guideOn = true; guideFade = 0;
     if (th.story) startTalk(th.story.intro);
+    if (i === 0) { if (talk) guideOn = false; else arriveAtTop(); }
     if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
 
   // ---------- 이야기 (정해진 대사, Enter로 넘김 · Esc 건너뛰기) ----------
   let talk = null, lectureT = 0;
+  // 첫 방: 방송 중에는 바닥 설명을 숨겼다가, 원고로 빨려 들어갈 때(또는 대사를 건너뛰면) 어두워졌다 밝아지면서 맵 위쪽에서 시작하고 설명이 보인다
+  let guideOn = true, guideFade = 0;
+  const GUIDE_OUT = 0.4, GUIDE_IN = 0.8;
+  function startGuideFade() { if (!guideOn && !(guideFade > 0)) guideFade = GUIDE_OUT + GUIDE_IN; }
+  function arriveAtTop() {
+    guideOn = true; // 설명 글 오른쪽, 말풍선이 얼굴을 가리지 않는 높이에 선다
+    player.x = RX + 200; player.y = FLOOR.y0 + 60; player.vx = player.vy = 0;
+    if (tut) { tut.lx = player.x; tut.ly = player.y; }
+  }
+  function updateGuideFade(dt) {
+    if (!guideOn && !talk) startGuideFade();
+    if (guideFade > 0) guideFade -= dt;
+    if (!guideOn && guideFade > 0 && guideFade <= GUIDE_IN) arriveAtTop(); // 가장 어두울 때 자리를 옮긴다
+  }
+  function drawGuideFade() {
+    if (!(guideFade > 0)) return;
+    const a = guideFade > GUIDE_IN ? (GUIDE_OUT + GUIDE_IN - guideFade) / GUIDE_OUT : guideFade / (GUIDE_IN - 0.15);
+    ctx.fillStyle = `rgba(0,0,0,${Math.min(1, a)})`; ctx.fillRect(0, 0, W, H);
+  }
   // 땍꾸는 채팅을 치지 않는다: 땍꾸 대사는 방송에서 말하듯 머리 위 말풍선. 채팅창은 시청자 · 후원 · 매니저만.
   // '채팅' 줄은 시청자들이 ' / '로 나눠 여러 줄을 달고, '매니저 ○○'은 파란 상자, 그 밖의 이름은 후원 메시지 상자로 올라온다
   const CHAT_NICKS = ['바다', '목버드', '고그', '감자깡', '가량', '오가', '우앙국', '째렁', '지니'];
@@ -886,7 +907,7 @@
     talk.t0 = performance.now() / 1000;
     if (cue && cue.expr) setExpr(cue.expr, 999);
     const prev = talk.i > 0 && talk.lines[talk.i - 1][2];
-    if (cue && cue.fx === 'arrive' && !(prev && prev.fx === 'arrive')) flashT = 0.33; // 빨려 들어간 뒤: 하얗게 번쩍하고 원고 파일 안
+    if (cue && cue.fx === 'arrive' && !(prev && prev.fx === 'arrive')) startGuideFade(); // 빨려 들어간 뒤: 어두워졌다 밝아지면 원고 안
   }
   // 대사에 붙은 연출(fx): live 방송 화면 · suck 화면이 빨려 듦 · arrive 도착해서 두리번 · ready 준비
   function talkFx() { const cue = talk && talk.lines[talk.i][2]; return cue ? cue.fx : null; }
@@ -2946,18 +2967,19 @@
 
   // 그림자: 납작한 도트 타원(가장자리 계단, 번짐 없음) 두 겹 — 바깥은 옅게, 발 밑 가운데는 진하게
   // 첫 방 바닥에 흐리게 칠한 조작법: 왼쪽에 여백을 두고 위에서 아래로 한 줄씩. 키 그림 · 이름 · 설명(조금 더 흐리게)
+  function guideShown() { return !!run && run.floorIndex === 0 && !!room && room.type === 'start' && guideOn; }
   function drawFloorGuide() {
-    if (!run || run.floorIndex !== 0 || room.type !== 'start') return;
+    if (!guideShown()) return;
     const z = VIEW.z, base = floor.theme.tiles.floor[0], c = shade(base, -0.32), dim = shade(base, -0.28);
-    const x0 = FLOOR.x0 * z + 28, y0 = FLOOR.y0 * z + 40, tx = x0 + 70, rowH = 46; // 글은 모두 tx에서 시작
+    const x0 = FLOOR.x0 * z + 18, y0 = FLOOR.y0 * z + 40, tx = x0 + 70, rowH = 46; // 글은 모두 tx에서 시작
     const rows = [
-      ['WASD', '이동', '위, 왼쪽, 아래, 오른쪽으로 걷습니다.'],
-      ['left', '펜 쏘기', '누르고 있으면 커서 쪽으로 펜이 계속 나갑니다.'],
-      ['right', '붓', '누른 채 끌어서 선을 긋습니다. 선에 닿은 적이 다칩니다.'],
+      ['WASD', '이동', '위아래, 왼쪽 오른쪽으로 걷습니다.'],
+      ['left', '펜 쏘기', '커서 쪽으로 펜이 나갑니다.'],
+      ['right', '붓', '누른 채 끌어 선을 긋습니다. 닿은 적이 다칩니다.'],
       ['Space', '대시', '빠르게 미끄러지며 지나가는 길의 탄을 지웁니다.'],
       ['Shift', '퀵마스크 막기', `누르는 동안 탄과 몸 닿기를 ${C.guard.max}번 막습니다.`],
       ['Q', '외침', '말풍선이 날아가 적을 밀치고 탄을 터뜨립니다.'],
-      ['F', '페인트통', `커서 쪽으로 던집니다. 맞은 적은 ${C.lob.stun}초 동안 못 움직입니다.`],
+      ['F', '페인트통', `커서 쪽으로 던집니다. 맞은 적은 ${C.lob.stun}초 동안 정지.`],
       ['E', '전자담배의 호흡', `${C.vape.time}초 동안 나만 빼고 모두 느려집니다.`],
       ['1', '펜', '기본 도구입니다. 다른 도구에서 펜으로 돌아갑니다.'],
       ['2', '지우개', '짧은 거리를 넓게 지웁니다.'],
@@ -4678,6 +4700,7 @@
     if (flashT > 0) flashT -= dt; // 대사 연출의 번쩍임도 대화 중에 사라진다
     if (hurtFlashT > 0) hurtFlashT -= dt;
     if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
+    updateGuideFade(dt);
 
     ctx.fillStyle = '#121218'; ctx.fillRect(0, 0, W, H);
     applyTalkFx();
@@ -4724,6 +4747,7 @@
     }
     if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * 3})`; ctx.fillRect(0, 0, W, H); }
     if (fadeT > 0) { ctx.fillStyle = `rgba(0,0,0,${fadeT / 0.15})`; ctx.fillRect(0, 0, W, H); }
+    drawGuideFade();
     if (mapOpen) drawBigMap();
     updatePanel(mapOpen);
     updateInfo();

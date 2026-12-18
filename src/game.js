@@ -160,7 +160,7 @@
   // 한 번에 한 목소리만(우선순위가 높으면 끊고 튼다), 상황마다 쉬는 간격이 있다. M(소리 끔)이면 안 난다
   const VOICE = C.voice || { clips: {}, volume: 0 };
   const voiceBuf = {};
-  let voiceNow = null, voiceEnd = 0;
+  let voiceQ = []; // 나오는 중 · 이어 틀 목소리: { src, pri, s 시작, e 끝 }
   const voiceLast = {};
   function loadVoices() {
     if (!audio) return;
@@ -181,20 +181,25 @@
       if (voiceLast[name] != null && t - voiceLast[name] < (v.cooldown || 0)) return;
       if (v.chance != null && Math.random() > v.chance) return;
       let at = t;
-      if (voiceNow && t < voiceEnd) {
-        if (after) at = voiceEnd + 0.08;
-        else { if (pri <= voiceNow.pri) return; for (const x of voiceNow.srcs) try { x.stop(); } catch (e) { /* 이미 끝남 */ } } // 이어 틀려고 잡아 둔 것까지 모두 끊는다
+      voiceQ = voiceQ.filter(q => q.e > t); // 끝난 것은 뺀다
+      if (voiceQ.length) {
+        if (after) at = voiceQ[voiceQ.length - 1].e + 0.08;
+        else { // 지금 나오는 목소리의 우선순위만 본다(뒤에 잡아 둔 것은 제 우선순위)
+          const cur = voiceQ.find(q => q.s <= t) || voiceQ[0];
+          if (pri <= cur.pri) return;
+          for (const q of voiceQ) try { q.src.stop(); } catch (e) { /* 이미 끝남 */ } // 이어 틀려고 잡아 둔 것까지 모두 끊는다
+          voiceQ = [];
+        }
       }
       const f = v.files[Math.floor(Math.random() * v.files.length)], buf = voiceBuf[f];
       if (!buf) return; // 아직 못 읽었으면 이번엔 건너뛴다
       const src = audio.createBufferSource(), g = audio.createGain();
       src.buffer = buf; g.gain.value = VOICE.volume;
       src.connect(g).connect(audio.destination); src.start(at);
-      const keep = after && voiceNow && t < voiceEnd ? voiceNow.srcs : [];
-      voiceNow = { srcs: keep.concat(src), pri: Math.max(pri, keep.length ? voiceNow.pri : 0) }; voiceEnd = at + buf.duration; voiceLast[name] = at;
+      voiceQ.push({ src, pri, s: at, e: at + buf.duration }); voiceLast[name] = at;
     } catch (e) { /* 목소리는 없어도 된다 */ }
   }
-  function voiceBusy() { return !!(audio && voiceNow && audio.currentTime < voiceEnd); }
+  function voiceBusy() { return !!(audio && voiceQ.some(q => q.e > audio.currentTime)); }
   // 혼잣말: 아무 목소리 · 대사도 없을 때 가끔(voice.idle_every 초). 채팅 · 후원이 몰리면 '바쁘니까 말 걸지 마세요'
   let idleVoiceT = 40;
   function updateIdleVoice(dt) {
@@ -1721,6 +1726,7 @@
     const now = time;
     player.hurtCombo = now - (player.lastHurtT ?? -99) <= (VOICE.hurt_combo_time || 8) ? (player.hurtCombo || 0) + 1 : 1;
     player.lastHurtT = now;
+    // 맞는 소리는 스테이지 · 보스 대사(7)보다 먼저: hurt 8, hurt_again 8.5('아!'를 끊고 '아오 빡쳐'). 같은 소리가 나오는 중이면 겹치지 않고 건너뛴다
     if (player.hp > 0) voice(player.hurtCombo >= 2 ? 'hurt_again' : 'hurt');
     if (player.hp > 0 && player.hp <= 1) voice('low_hp', true); // 체력 1칸: '아오 힘들다'(맞는 소리 뒤에)
     const faith = virtue('revive_once');
@@ -4526,6 +4532,6 @@
     // 점검용: 화면이 숨어 있어도 n프레임(1/60초씩)을 바로 진행한다(그동안 다음 프레임 예약은 막는다)
     step(n) { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; try { for (let i = 0; i < n; i++) { const t = performance.now(); last = t - 1000 / 60; frame(t); } } finally { window.requestAnimationFrame = raf; } },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { beam, zones }; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state }; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { beam, zones }; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state, now: audio && audio.currentTime, q: voiceQ.map(q => ({ s: q.s, e: q.e, pri: q.pri })) }; }
   };
 })();

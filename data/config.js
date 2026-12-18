@@ -358,8 +358,8 @@ GAME_DATA.config = {
   "voice": {
     "volume": 0.8,
     "clips": {
-      "hurt":        { "files": ["hurt_a"], "priority": 6 },
-      "hurt_again":  { "files": ["boss_angry"], "priority": 6 },
+      "hurt":        { "files": ["hurt_a"], "priority": 8 },
+      "hurt_again":  { "files": ["boss_angry"], "priority": 8.5 },
       "dead":        { "files": ["dead_quit"], "priority": 9 },
       "room_clear":  { "files": ["clear_hard", "clear_tired"], "cooldown": 6, "chance": 0.6, "priority": 2 },
       "floor_clear": { "files": ["floor_clear"], "priority": 8 },

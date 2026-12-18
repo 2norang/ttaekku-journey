@@ -545,7 +545,7 @@
       baseForm: start, form: start, route: 'normal',
       hp: start.stats.hp * C.player.hp_per_cell + bonus.start_hp,
       invuln: 0, fireCd: 0, specialCd: 0, bond: save.awakened[PARTNER.id] ? C.bond.max : 0,
-      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, look: { x: 0, y: 1 }, facing: 1, dead: false,
+      tempT: 0, exhaustT: 0, aim: { x: 0, y: 1 }, inputDir: { x: 0, y: 1 }, look: { x: 0, y: 1 }, facing: 1, dead: false,
       vx: 0, vy: 0, meleeCd: 0, moveCd: 0, dashT: 0, dashDir: { x: 0, y: 1 }, dashHits: [], flyT: 0, h: 0,
       swing: null
     };
@@ -1520,7 +1520,7 @@
     const p = player, S = C.move_skills.dash, hb = run.mods.headband;
     const catAgain = hb === 'cat' && p.catT > 0; // 고양이: 대시 끝나고 잠깐 동안 한 번 더
     if ((p.moveCd > 0 && !catAgain) || p.dashT > 0 || p.flyT > 0) return;
-    const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.aim;
+    const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.inputDir; // 멈춰 있으면 마지막 입력 방향
     p.dashDir = { x: d.x, y: d.y };
     p.dashT = S.duration * (hb === 'rabbit' ? HB.rabbit_time : 1);
     p.dashHits.length = 0; tutMark('dash');
@@ -1767,6 +1767,8 @@
 
     // 이동 기술: 돌진 / 날기
     p.moveCd = Math.max(0, p.moveCd - dt);
+    // 마지막으로 직접 입력한 방향(이동 키 · 쏘기 입력). 자동 조준(p.aim)은 적을 따라 뒤를 볼 수도 있어서 대시 · 먹물은 이것을 쓴다
+    if (mv.x || mv.y) p.inputDir = Core.normalizeMove(mv.x * 10, mv.y * 10);
     if (pressed('move_skill')) useMoveSkill(mv);
     const FLY = C.move_skills.fly;
     if (p.flyT > 0) { p.flyT = Math.max(0, p.flyT - dt); speed *= FLY.speed_mult; }
@@ -1824,6 +1826,7 @@
     const manual = stroke ? null : shootInput(), dir = manual || (stroke ? null : autoAim());
     const shotPat = C.shot_patterns[shotId()];
     p.fireCd -= dt;
+    if (manual) p.inputDir = { x: manual.x, y: manual.y };
     if (shotPat.charge_time && manual) { // 충전형: 누르는 동안 모으고, 떼면 쏜다
       p.aim = manual; p.look = manual;
       if (manual.x) p.facing = Math.sign(manual.x);
@@ -1845,9 +1848,9 @@
     }
     if (p.fireCd < 0 && !dir) p.fireCd = 0;
 
-    // 간접 공격 (F): 마지막 공격 방향
+    // 간접 공격 (F): 마지막으로 입력한 방향(이동 키 · 쏘기)
     p.lobCd = Math.max(0, (p.lobCd || 0) - dt);
-    if (held('lob') && p.lobCd <= 0 && !p.guarding) fireLob(p.aim);
+    if (held('lob') && p.lobCd <= 0 && !p.guarding) fireLob(p.inputDir);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     // 외침 말풍선 (Q): 숨 한 번 모았다가(아주 짧게) 마지막 공격 방향으로

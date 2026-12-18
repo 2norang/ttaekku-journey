@@ -1865,9 +1865,9 @@
     if (held('lob') && p.lobCd <= 0 && !p.guarding) fireLob(p.inputDir);
     // 근접 공격 (Shift): 마지막 공격 방향
     p.meleeCd = Math.max(0, p.meleeCd - dt);
-    // 외침 말풍선 (Q): 숨 한 번 모았다가(아주 짧게) 마지막 공격 방향으로
+    // 외침 말풍선 (Q): 숨 한 번 모았다가(아주 짧게) 마지막으로 입력한 방향으로
     if (held('melee') && p.meleeCd <= 0 && !(p.shoutT > 0) && !p.guarding) {
-      p.shoutT = C.shout.windup; p.shoutDir = { x: p.aim.x, y: p.aim.y }; p.meleeCd = C.shout.cooldown; tutMark('shout');
+      p.shoutT = C.shout.windup; p.shoutDir = { x: p.inputDir.x, y: p.inputDir.y }; p.meleeCd = C.shout.cooldown; tutMark('shout');
     }
     if (p.shoutT > 0) { p.shoutT -= dt; if (p.shoutT <= 0) { shoutBubble(p.shoutDir); voice('shout'); } }
 

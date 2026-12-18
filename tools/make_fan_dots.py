@@ -21,6 +21,10 @@ BOX = {
     'nache': (99, 239, 595, 774), 'oga': (277, 412, 595, 774), 'suga': (450, 540, 595, 774),
     'dasima': (572, 724, 595, 774), 'gamjakkang': (741, 921, 595, 774), 'saseumkun': (952, 1037, 595, 774),
 }
+# 두 번째 그림(assets/ref/fans2_sheet.png, 사용자가 더 보낸 5명): 이름 → (x0, x1, y0, y1)
+SRC2 = 'assets/ref/fans2_sheet.png'
+BOX2 = {'sh': (23, 160, 12, 248), 'quokka': (369, 583, 12, 248), 'sergeant': (783, 927, 12, 248),
+        'neogulkim': (1144, 1336, 12, 248), 'rolurala': (1534, 1707, 12, 248)}
 CELL = 32   # 기본 칸(일반 적). 40px 적은 40으로(아래 SIZE)
 SIZE = {'jeonggury': 40, 'rigom': 40, 'biong': 40, 'mabeubang': 40, 'wolhyangmi': 28, 'suga': 28}  # 작은 캐릭터는 28
 HAND = {'biber'}  # 손으로 찍은 그림(tools/fan_biber_px.py): 여기서 다시 만들지 않는다
@@ -89,9 +93,9 @@ def outline(a):
     return b
 
 
-def make(name, im):
+def make(name, im, box=None):
     cell = SIZE.get(name, CELL)
-    c = cut(im, BOX[name])
+    c = cut(im, box or BOX[name])
     return Image.fromarray(outline(quantize(shrink(c, cell))), 'RGBA')
 
 
@@ -102,6 +106,11 @@ def main():
         if name in HAND:
             out[name] = Image.open(f'assets/sprites/fan_{name}.png').convert('RGBA'); continue
         s = make(name, im)
+        s.save(f'assets/sprites/fan_{name}.png')
+        out[name] = s
+    im2 = Image.open(SRC2)
+    for name, box in BOX2.items():
+        s = make(name, im2, box)
         s.save(f'assets/sprites/fan_{name}.png')
         out[name] = s
     if '--sheet' in sys.argv:

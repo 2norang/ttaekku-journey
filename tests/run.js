@@ -421,10 +421,16 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b])), adds = id => B[id].phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy);
   ok(adds('layer_knot').includes('typo_bug'), '주황문어 판에 오가'); ok(adds('shaky_hand').includes('notif_popup'), '너굴 판에 나체');
   ok(D.worlds[0].deadline, '마감 시계');
-  // 택청자 1~4 슬라임: 돌진 없이 걷기만(trigger_range 0), 단계가 오를수록 빨라진다
-  const sl = ['slime_blue', 'slime_halo', 'slime_star', 'slime_crown'].map(id => E0[id]);
-  sl.forEach(x => eq(x.params.trigger_range, 0));
+  // 택사단 1~10 슬라임: 돌진 없이 걷기만(trigger_range 0), 단계가 오를수록 빨라진다. 모두 어느 스테이지엔가 나온다
+  const tiers = ['slime_blue', 'slime_water', 'slime_fire', 'slime_leaf', 'slime_spark', 'slime_star', 'slime_pirate', 'slime_spike', 'slime_halo', 'slime_crown'];
+  const sl = tiers.map(id => E0[id]);
+  sl.forEach((x, i) => { eq(x.params.trigger_range, 0); eq(x.name, '택사단' + (i + 1)); ok(f.some(y => y.enemies.includes(x.id)), x.id + ' 나옴'); });
   for (let i = 1; i < sl.length; i++) ok(sl[i].speed > sl[i - 1].speed, sl[i].id + ' 더 빠름');
+  // 슬라임이 아닌 유닛은 한 스테이지에만 나온다(겹치던 자리는 슬라임으로)
+  const where = {};
+  for (const x of f) for (const id of x.enemies) if (!tiers.includes(id)) { ok(!where[id], id + ': ' + where[id] + ' · ' + x.name + '에 겹침'); where[id] = x.name; }
+  for (const x of f) for (const id of [].concat(...x.waves)) ok(x.enemies.includes(id), x.name + ' 웨이브의 ' + id + '는 그 층 목록에 있다');
+  for (const x of f) for (const id of x.enemies) ok([].concat(...x.waves).includes(id), x.name + ': ' + id + ' 웨이브에 한 번은 나옴');
   // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다
   const bossNames = new Set(f.map(x => B[x.boss].name)), E = Object.fromEntries(D.enemies.map(e => [e.id, e]));
   for (const x of f) for (const id of x.enemies.concat(...x.waves)) ok(!bossNames.has(E[id].name), x.name + ': 보스와 같은 적 ' + E[id].name);

@@ -3102,6 +3102,7 @@
 
   function drawEnemy(e) {
     const def = e.def, size = def.size * (e.sizeMult || 1);
+    const drawSize = (def.draw_size || def.size) * (e.sizeMult || 1); // 그림만 크게(맞는 범위는 size 그대로)
     if (e.spawnT > 0) {
       if (Math.floor(e.spawnT * 12) % 2) {
         ctx.strokeStyle = ATTR[e.attr].color; ctx.lineWidth = 1;
@@ -3119,11 +3120,11 @@
       ctx.fillStyle = 'rgba(90,60,25,0.35)'; ctx.fill();
       return;
     }
-    drawShadow(e.x, e.y, size * (def.behavior === 'flyer' ? 0.5 : 0.7));
+    drawShadow(e.x, e.y, drawSize * (def.behavior === 'flyer' ? 0.5 : 0.7));
     const warn = e.state === 'windup' || e.state === 'telegraph' || (e.state === 'tele' && !e.isBoss) || (A && (A.stage === 'tele' || A.pat.type === 'slam'));
     const invul = e.isBoss && e.invulnT > 0;
     if (invul) ctx.globalAlpha = 0.5 + 0.3 * Math.sin(time * 30);
-    drawBody(e.x, e.y, size, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
+    drawBody(e.x, e.y, drawSize, warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
       { sprite: def.sprite, facing: bossRuns(e) || (A && (A.pat.type === 'pounce' || (A.pat.type === 'ink_stream' && A.stage === 'go'))) ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
         anim: e.isBoss ? (warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
@@ -3132,7 +3133,7 @@
       ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.4 * Math.sin(time * 8)})`; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(e.x, e.y - size / 2 - e.h, size * 0.5, 0, Math.PI * 2); ctx.stroke();
     }
-    const top = e.y - size - e.h - 4;
+    const top = e.y - drawSize - e.h - 4;
     ctx.fillStyle = ATTR[e.attr].color;
     ctx.fillRect(Math.round(e.x) - 2, Math.round(top), 5, 5);
     if (!e.isBoss && virtue('analyze')) { // 분석 덕목: 적 체력 줄

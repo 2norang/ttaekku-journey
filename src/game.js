@@ -159,15 +159,15 @@
   // 땍꾸 목소리(assets/voice, TTS 녹음을 다듬은 것): 상황 이름 → 파일 여러 개 중 하나.
   // 한 번에 한 목소리만(우선순위가 높으면 끊고 튼다), 상황마다 쉬는 간격이 있다. M(소리 끔)이면 안 난다
   const VOICE = C.voice || { clips: {}, volume: 0 };
-  const voiceBuf = {};
-  let voiceQ = []; // 나오는 중 · 이어 틀 목소리: { src, pri, s 시작, e 끝 }
+  // 바탕화면 바로가기는 file://로 여는데 거기서는 fetch가 막힌다. 그래서 <audio>로 읽고 튼다
+  const voiceEl = {};
+  let voiceQ = []; // 나오는 중 · 이어 틀 목소리: { el, timer, pri, s 시작, e 끝 }(초)
   const voiceLast = {};
   function loadVoices() {
-    if (!audio) return;
     for (const list of Object.values(VOICE.clips)) for (const f of list.files) {
-      if (voiceBuf[f] !== undefined) continue;
-      voiceBuf[f] = null;
-      fetch('assets/voice/' + f + '.wav').then(r => r.arrayBuffer()).then(b => audio.decodeAudioData(b)).then(buf => { voiceBuf[f] = buf; }).catch(() => {});
+      if (voiceEl[f]) continue;
+      const el = voiceEl[f] = new Audio('assets/voice/' + f + '.wav');
+      el.preload = 'auto'; el.volume = VOICE.volume;
     }
   }
   // after: 지금 나오는 목소리를 끊지 않고 끝난 뒤에 이어서 튼다(후원 감사 → 룰렛 안내처럼)
@@ -175,9 +175,8 @@
     const v = VOICE.clips[name];
     if (muted || !v) return;
     try {
-      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
       loadVoices();
-      const t = audio.currentTime, pri = v.priority || 0;
+      const t = performance.now() / 1000, pri = v.priority || 0;
       if (voiceLast[name] != null && t - voiceLast[name] < (v.cooldown || 0)) return;
       if (v.chance != null && Math.random() > v.chance) return;
       let at = t;
@@ -187,19 +186,19 @@
         else { // 지금 나오는 목소리의 우선순위만 본다(뒤에 잡아 둔 것은 제 우선순위)
           const cur = voiceQ.find(q => q.s <= t) || voiceQ[0];
           if (pri <= cur.pri) return;
-          for (const q of voiceQ) try { q.src.stop(); } catch (e) { /* 이미 끝남 */ } // 이어 틀려고 잡아 둔 것까지 모두 끊는다
+          for (const q of voiceQ) { clearTimeout(q.timer); q.el.pause(); } // 이어 틀려고 잡아 둔 것까지 모두 끊는다
           voiceQ = [];
         }
       }
-      const f = v.files[Math.floor(Math.random() * v.files.length)], buf = voiceBuf[f];
-      if (!buf) return; // 아직 못 읽었으면 이번엔 건너뛴다
-      const src = audio.createBufferSource(), g = audio.createGain();
-      src.buffer = buf; g.gain.value = VOICE.volume;
-      src.connect(g).connect(audio.destination); src.start(at);
-      voiceQ.push({ src, pri, s: at, e: at + buf.duration }); voiceLast[name] = at;
+      const el = voiceEl[v.files[Math.floor(Math.random() * v.files.length)]];
+      if (!(el.duration > 0)) return; // 아직 못 읽었으면 이번엔 건너뛴다
+      const play = () => { if (muted) return; el.currentTime = 0; el.play().catch(() => {}); };
+      const q = { el, timer: 0, pri, s: at, e: at + el.duration };
+      if (at > t) q.timer = setTimeout(play, (at - t) * 1000); else play();
+      voiceQ.push(q); voiceLast[name] = at;
     } catch (e) { /* 목소리는 없어도 된다 */ }
   }
-  function voiceBusy() { return !!(audio && voiceQ.some(q => q.e > audio.currentTime)); }
+  function voiceBusy() { return voiceQ.some(q => q.e > performance.now() / 1000); }
   // 혼잣말: 아무 목소리 · 대사도 없을 때 가끔(voice.idle_every 초). 채팅 · 후원이 몰리면 '바쁘니까 말 걸지 마세요'
   let idleVoiceT = 40;
   function updateIdleVoice(dt) {
@@ -483,7 +482,7 @@
 
   // ---------- 상태 ----------
   // run: 한 판 전체. floor: 지금 층. room: 지금 방.
-  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, hurtFlashT = 0, flashT = 0, fadeT = 0, warnT = 0;
+  let run, floor, room, roomState, player, enemies, paused, showHitbox = false, time = 0, wtime = 0 /* 적의 시간: 안개 속에서 느리게 흐른다 */, hurtFlashT = 0, flashT = 0, fadeT = 0, warnT = 0;
   let evoMenu = null; // { cands, sel }
   let choiceMenu = null; // 이벤트 선택지 { ev, sel }
   let hitThisRoom = false;
@@ -1031,7 +1030,7 @@
     { text: '<b>Shift</b>를 꾹 누르면 퀵마스크! 분홍 마스크가 덮인 곳은 탄이 못 들어와요. 1초 동안 버텨요.', done: s => s.guardT >= 1 },
     { text: '<b>Q</b>는 외침 말풍선. "으악!" 말풍선이 날아가 낙서를 밀쳐요.', done: s => s.ev.shout >= 1 },
     { text: '<b>Space</b>는 대시. 지나가는 길의 탄을 지워요.', done: s => s.ev.dash >= 1 },
-    { text: '<b>F</b>는 커서 쪽으로 페인트통 던지기(맞으면 3초 정지), <b>E</b>는 마감 집중선! 화면의 낙서 모두에게 큰 피해.', done: s => s.ev.lob >= 1 || s.ev.special >= 1 },
+    { text: '<b>F</b>는 커서 쪽으로 페인트통 던지기(맞으면 3초 정지), <b>E</b>는 전자담배의 호흡! 안개 속에서 10초 동안 나만 빼고 다 느려져요.', done: s => s.ev.lob >= 1 || s.ev.special >= 1 },
     { text: '아이템은 주우면 바로 써요. 원고 칸 문으로 나가요!', done: s => room !== s.room }
   ];
   let tut = null, cutIn = null;
@@ -1447,12 +1446,11 @@
       c.t -= dt; c.x += c.vx * dt; c.y += c.vy * dt; c.vx *= 0.9; c.vy *= 0.9;
       if (c.t <= 0) crumbs.splice(i, 1);
     }
-    if (deadlineFx) { deadlineFx.t -= dt; if (deadlineFx.t <= 0) deadlineFx = null; }
   }
-  function addCrumbs(x, y, n) {
+  function addCrumbs(x, y, n, dust) { // dust: 태클로 이는 흙먼지(분홍 가루 없이 회색만)
     for (let k = 0; k < n; k++) {
       const a = Math.random() * Math.PI * 2, v = 10 + Math.random() * 30;
-      crumbs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, t: 0.4 + Math.random() * 0.3, c: k % 3 ? '#e7e5e4' : '#fda4af' });
+      crumbs.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.6, t: 0.4 + Math.random() * 0.3, c: dust ? (Math.random() < 0.5 ? '#a8a29e' : '#d6d3d1') : k % 3 ? '#e7e5e4' : '#fda4af' });
     }
   }
   // 말풍선 도트: 흰 둥근 칸 + 검은 테두리 + 꼬리(땍꾸 쪽) + 굵은 글자
@@ -1476,19 +1474,10 @@
     ctx.fillStyle = '#dc2626'; ctx.fillText(u.word, Math.round(u.x), Math.round(u.y + 1));
     ctx.globalAlpha = 1;
   }
-  // Space 지우개 도트: 흰 지우개 + 파란 종이 띠, 대시 방향 앞쪽 발밑
-  function drawEraser(x, y, dir) {
-    const ex = Math.round(x + dir.x * 8) - 6, ey = Math.round(y + dir.y * 4) - 3;
-    ctx.fillStyle = '#1c1917'; ctx.fillRect(ex - 1, ey - 1, 14, 8);
-    ctx.fillStyle = '#f8fafc'; ctx.fillRect(ex, ey, 12, 6);
-    ctx.fillStyle = '#2563eb'; ctx.fillRect(ex + 4, ey, 6, 6);
-    ctx.fillStyle = '#93c5fd'; ctx.fillRect(ex + 5, ey + 1, 4, 1);
-    ctx.fillStyle = '#d6d3d1'; ctx.fillRect(ex, ey + 5, 4, 1);
-  }
-  // E 마감 집중선: 방 둘레에서 땍꾸 쪽으로 몰리는 검은 집중선 + 빨간 "마감!" 도장
+  // 보스 등장 집중선: 방 둘레에서 보스 쪽으로 몰리는 검은 만화 집중선
   function drawDeadlineFx() {
     const L = C.deadline_lines, fx = deadlineFx, k = fx.t / L.fx_time, age = L.fx_time - fx.t;
-    const cx = fx.x, cy = fx.y - 18;
+    const cx = fx.x, cy = fx.y;
     ctx.save();
     ctx.globalAlpha = Math.min(1, k * 2.5);
     ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(FLOOR.x0 - 40, FLOOR.y0 - 40, FLOOR.x1 - FLOOR.x0 + 80, FLOOR.y1 - FLOOR.y0 + 80);
@@ -1502,14 +1491,6 @@
       ctx.lineTo(cx + Math.cos(a + wd) * r1, cy + Math.sin(a + wd) * r1);
       ctx.closePath(); ctx.fill();
     }
-    // 도장: 처음엔 크게 찍혔다가 제자리로
-    const sc = age < 0.12 ? 2 - age / 0.12 : 1;
-    ctx.translate(Math.round(cx), Math.round(cy - 26)); ctx.rotate(-0.18); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.fillRect(-21, -9, 42, 18);
-    ctx.strokeStyle = '#dc2626'; ctx.lineWidth = 2; ctx.strokeRect(-20, -8, 40, 16);
-    ctx.lineWidth = 1; ctx.strokeRect(-17, -5, 34, 10);
-    ctx.font = 'bold 10px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#dc2626'; ctx.fillText('마감!', 0, 1);
     ctx.restore();
   }
   function drawSkillFx() {
@@ -1553,7 +1534,7 @@
     p.dashT = S.duration * (hb === 'rabbit' ? HB.rabbit_time : 1);
     p.dashHits.length = 0; tutMark('dash');
     breath(0.18, 2600, 1200, 0.7, false);
-    addCrumbs(p.x, p.y, 4);
+    addCrumbs(p.x, p.y, 4, true);
     if (catAgain) p.catT = 0;
     else { p.moveCd = S.cooldown * run.mods.move_cd; p.catT = hb === 'cat' ? S.duration + HB.cat_window : 0; }
     if (hb === 'fox') { // 여우: 뒤로 여우불 3발
@@ -1676,19 +1657,58 @@
       px(0, 0, 1, 1, PX.red);
     }
   }
-  // 궁극기 마감 집중선 (E): 방 안의 보이는 적 모두에게 큰 피해, 바깥으로 밀어낸다
+  // 필살기 전자담배의 호흡 (E): 뿌연 안개가 깔리고 C.vape.time초 동안 땍꾸와 땍꾸의 공격만 빼고 모두 C.vape.slow배로 느려진다
+  // (적 · 적 탄 · 장애물 · 바닥 기믹). 쿨타임은 안개가 걷힌 뒤부터 센다
   function useSpecial() {
-    const f = player.form, L = C.deadline_lines;
-    const dmg = baseDamage() * L.damage_mult;
-    for (const e of enemies) {
-      if (e.dead || e.spawnT > 0 || e.hidden) continue;
-      const dx = e.x - player.x, dy = e.y - player.y, n = Math.hypot(dx, dy) || 1;
-      damageEnemy(e, dmg, f.attribute, dx / n * L.knockback, dy / n * L.knockback, playerElement());
+    const V = C.vape;
+    player.vapeT = V.time; tutMark('special');
+    player.specialCd = V.time + player.form.special.cooldown * run.mods.special_cd;
+    breath(0.35, 1400, 2600, 0.7, true); setTimeout(() => breath(1.6, 1500, 500, 1, false), 380);
+    voice('vape');
+    cutIn = { t: 0.9, title: '필살기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || '전자담배의 호흡!' };
+  }
+  const worldSlow = () => player && player.vapeT > 0 ? C.vape.slow : 1;
+  // 안개 덩이: 가운데가 짙은 둥근 구름을 도트로 한 번 그려 두고 여러 개를 흘려보낸다
+  const puffImg = [];
+  function fogPuff(dark) { // dark: 흰 원고 위에서도 보이는 회색 구름
+    const at = dark ? 1 : 0;
+    if (puffImg[at]) return puffImg[at];
+    const n = 48, cv = document.createElement('canvas'); cv.width = cv.height = n;
+    const g = cv.getContext('2d');
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = x - n / 2 + 0.5, dy = y - n / 2 + 0.5, a = Math.atan2(dy, dx);
+      const d = Math.hypot(dx, dy) / (n / 2) / (0.86 + 0.08 * Math.sin(a * 5) + 0.06 * Math.sin(a * 3 + 1));
+      const lv = Math.ceil(Math.max(0, 1 - d) * 5) / 5; // 다섯 단계로 끊어 도트 느낌
+      if (lv > 0) { g.fillStyle = `rgba(${dark ? '130,143,163' : '241,245,249'},${lv * (dark ? 0.4 : 0.5)})`; g.fillRect(x, y, 1, 1); }
     }
-    player.specialCd = f.special.cooldown * run.mods.special_cd; tutMark('special');
-    SFX.special(); setTimeout(() => SFX.lobLand(), 120);
-    deadlineFx = { t: L.fx_time, x: player.x, y: player.y }; setExpr('angry', 1);
-    cutIn = { t: 0.9, title: '궁극기 · E', text: (PARTNER.skill_names && PARTNER.skill_names.special) || '마감 집중선' };
+    return (puffImg[at] = cv);
+  }
+  function drawVapeFog() {
+    const V = C.vape, p = player;
+    if (!(p.vapeT > 0)) return;
+    const age = V.time - p.vapeT, spread = Math.min(1, age / 0.9), k = Math.min(1, age / 0.5, p.vapeT / 1.2);
+    const ease = 1 - (1 - spread) * (1 - spread), x0 = cam.x - VIEW.cx / VIEW.z, y0 = cam.y - VIEW.cy / VIEW.z;
+    const w = W / VIEW.z, h = H / VIEW.z, mx = p.x + p.look.x * 8, my = p.y - 26;
+    ctx.save();
+    ctx.fillStyle = `rgba(203,211,222,${0.4 * k})`; ctx.fillRect(x0, y0, w, h);
+    ctx.imageSmoothingEnabled = false;
+    for (let i = 0; i < 34; i++) { // 입에서 뿜어져 나와 화면 전체로 퍼진 뒤 천천히 흐른다
+      const s = 70 + (i * 37) % 60, drift = age * (4 + i % 5) * (i % 2 ? 1 : -1);
+      const tx = x0 - 60 + (((i * 97.3 + drift) % (w + 120)) + w + 120) % (w + 120), ty = y0 - 20 + (i * 61.7) % (h + 40) + Math.sin(age * 0.6 + i) * 5;
+      const r = s * (0.25 + 0.75 * ease);
+      ctx.globalAlpha = k * (0.55 + (i % 4) * 0.12);
+      ctx.drawImage(fogPuff(i % 2 === 0), Math.round(mx + (tx - mx) * ease - r / 2), Math.round(my + (ty - my) * ease - r / 2), Math.round(r), Math.round(r));
+    }
+    // 안개 속에서도 적 탄은 보이게 짙은 테를 둘러 준다
+    ctx.globalAlpha = k; ctx.strokeStyle = 'rgba(127,29,29,0.85)'; ctx.lineWidth = 1;
+    for (const b of bullets) if (b.active && !b.friendly) { ctx.beginPath(); ctx.arc(Math.round(b.x), Math.round(b.y - 4), b.r + 1, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.restore();
+  }
+  // 전자담배 한 모금: 입에 문 작은 기기(끝에 불빛)
+  function drawVapePen(p) {
+    const s = p.look.x < 0 ? -1 : 1, x = Math.round(p.x + s * 5), y = Math.round(p.y - 25);
+    const r = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(s > 0 ? x + a : x - a - w, y + b, w, h); };
+    r(-1, -1, 12, 4, '#111'); r(0, 0, 2, 2, '#e7e5e4'); r(2, 0, 7, 2, '#64748b'); r(9, 0, 1, 2, '#38bdf8');
   }
 
   // 동기화 합체: 정점형 + 짝 두 사람의 유대 물건을 모두 가졌을 때
@@ -1813,7 +1833,7 @@
       if (hop) { // 토끼: 포물선으로 뛰고(속도는 낮게) 착지할 때 주변을 친다
         p.h = Math.sin(Math.PI * (1 - p.dashT / T)) * 14;
         if (p.dashT === 0) {
-          p.h = 0; addCrumbs(p.x, p.y, 8); SFX.lobLand();
+          p.h = 0; addCrumbs(p.x, p.y, 8, true); SFX.lobLand();
           for (const e of enemies) if (!e.dead && !(e.spawnT > 0) && !e.hidden && Math.hypot(e.x - p.x, e.y - p.y) < HB.rabbit_radius + enemyRadius(e)) {
             const dx = e.x - p.x, dy = e.y - p.y, nn = Math.hypot(dx, dy) || 1;
             damageEnemy(e, baseDamage() * HB.rabbit_dmg, p.form.attribute, dx / nn * 140, dy / nn * 140);
@@ -1827,9 +1847,9 @@
       p.y += p.dashDir.y * speed * dm * step;
       if (bolt && boltFx) { clampPlayerToRoom(); boltFx.x1 = p.x; boltFx.y1 = p.y; }
       const dmg = baseDamage() * (bolt ? HB.bolt_dmg : S.damage_mult);
-      // 지우개: 지나가는 길의 적 탄을 지우고 가루를 남긴다
-      for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < S.erase_radius + b.r) { b.active = false; addCrumbs(b.x, b.y, 3); }
-      if (Math.random() < 0.8) addCrumbs(p.x - p.dashDir.x * 6, p.y, 1);
+      // 지나가는 길의 적 탄을 지우고 흙먼지를 남긴다
+      for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < S.erase_radius + b.r) { b.active = false; addCrumbs(b.x, b.y, 3, true); }
+      if (Math.random() < 0.8) addCrumbs(p.x - p.dashDir.x * 6, p.y, 1, true);
       for (const e of enemies) {
         if (e.dead || e.spawnT > 0 || e.hidden || p.dashHits.includes(e)) continue;
         if (Math.hypot(e.x - p.x, e.y - p.y) < enemyRadius(e) + P.hit_radius + 4) {
@@ -1897,7 +1917,7 @@
     }
     for (let i = run.buffs.length - 1; i >= 0; i--) if ((run.buffs[i].t -= dt) <= 0) run.buffs.splice(i, 1);
     if (sipT > 0) sipT -= dt;
-    p.specialCd = Math.max(0, p.specialCd - dt);
+    p.specialCd = Math.max(0, p.specialCd - dt); if (p.vapeT > 0) p.vapeT -= dt;
     if (pressed('special') && p.specialCd <= 0) useSpecial();
     if (p.bond >= C.bond.max && p.tempT <= 0 && enemies.some(e => !e.dead)) tryTempEvolve(); // 몰입은 저절로
     if (p.invuln > 0) p.invuln -= dt;
@@ -1987,6 +2007,7 @@
     e.patternIdx = 0; e.waitT = 1.2; e.act = null;
     e.spawnT = 0.8;
     enemies.push(e);
+    deadlineFx = { t: C.deadline_lines.fx_time, x: e.x, y: e.y - (def.size || 48) / 2 };
   }
 
   // 적 탄 속도 = 패턴 값 × 난이도 × 접근성(느린 탄)
@@ -2129,7 +2150,7 @@
   // 'flap' 보스의 높이: 날 때(패턴 밖, 덮치기 전 옆자리로 갈 때)는 mv.height에서 날갯짓에 맞춰 출렁이고, 아니면 내려앉는다
   function flapHeight(e, dt, mv) {
     const A = e.act, flying = !A || (A.pat.type === 'pounce' && A.stage === 'hop');
-    const want = flying ? mv.height + Math.sin(time * 22) * (mv.bob || 0) : 0;
+    const want = flying ? mv.height + Math.sin(wtime * 22) * (mv.bob || 0) : 0;
     e.h = (e.h || 0) + (want - (e.h || 0)) * Math.min(1, dt * 8);
   }
   // 보스가 지금 달리는 중인가(달리기 칸을 그린다): 뛰어다니는 이동, 덮치기 전에 옆자리로 뛰어가는 때
@@ -2243,7 +2264,7 @@
     // 공용 보스 컨트롤러: 지금 페이즈의 패턴을 차례로 쓴다
     boss(e, dt) {
       e.hpLog = e.hpLog || [];
-      if (!e.hpLog.length || time - e.hpLog[0].t > 0.5) { e.hpLog.unshift({ t: time, hp: e.hp }); e.hpLog.length = Math.min(e.hpLog.length, 12); }
+      if (!e.hpLog.length || wtime - e.hpLog[0].t > 0.5) { e.hpLog.unshift({ t: wtime, hp: e.hp }); e.hpLog.length = Math.min(e.hpLog.length, 12); }
       if (e.def.move && e.def.move.type === 'flap') flapHeight(e, dt, e.def.move);
       if (e.invulnT > 0) { e.invulnT -= dt; return; }
       const ph = e.def.phases[e.phase];
@@ -2256,7 +2277,7 @@
           let vx, vy;
           if (d < M.near) { vx = -dx / d * sp * 1.6; vy = -dy / d * sp * 1.6; }
           else if (d > M.far) { vx = dx / d * sp; vy = dy / d * sp; }
-          else { const s = Math.sin(time * 0.7 + e.x * 0.01) < 0 ? -1 : 1; vx = -dy / d * sp * 0.6 * s; vy = dx / d * sp * 0.6 * s; }
+          else { const s = Math.sin(wtime * 0.7 + e.x * 0.01) < 0 ? -1 : 1; vx = -dy / d * sp * 0.6 * s; vy = dx / d * sp * 0.6 * s; }
           e.x = Math.max(FLOOR.x0 + 16, Math.min(FLOOR.x1 - 16, e.x + vx * dt));
           e.y = Math.max(FLOOR.y0 + 34, Math.min(FLOOR.y1 - 16, e.y + vy * dt));
         }
@@ -2337,7 +2358,7 @@
         A.t -= dt;
         if (A.t <= 0) {
           for (const b of bullets) if (b.active && !b.friendly) { b.vx = -b.vx; b.vy = -b.vy; b.life = Math.max(b.life, 1.5); }
-          const old = (e.hpLog || []).find(h => time - h.t >= pat.back);
+          const old = (e.hpLog || []).find(h => wtime - h.t >= pat.back);
           if (old && old.hp > e.hp) e.hp = Math.min(e.maxHp, e.hp + Math.min(old.hp - e.hp, e.maxHp * pat.heal_max));
           floatText(e.x, e.y - 40, '되감기', '#67e8f9'); SFX.bossPhase();
           e.act = null; e.waitT = pat.wait;
@@ -2559,10 +2580,12 @@
   }
 
   // ---------- 탄 ----------
-  function updateBullets(dt) {
+  function updateBullets(rdt) {
+    const slow = worldSlow();
     for (let i = 0; i < POOL_SIZE; i++) {
       const b = bullets[i];
       if (!b.active) continue;
+      const dt = b.friendly ? rdt : rdt * slow; // 적 탄만 느려진다
       if (b.homing && b.friendly) { // 약한 유도: 가까운 적 쪽으로 조금씩 꺾는다
         let best = null, bd = 90;
         for (const e of enemies) { if (e.dead || e.hidden || e.spawnT > 0) continue; const d = Math.hypot(e.x - b.x, e.y - b.y); if (d < bd) { bd = d; best = e; } }
@@ -2916,13 +2939,13 @@
     // 왼쪽 아래: Shift 숨기 · Space 대시
     let x = key(x0, y1 - 48, 44, 'Shift'); label('퀵마스크 막기', x + 8, y1 - 44);
     x = key(x0, y1 - 22, 76, 'Space'); label('대시', x + 8, y1 - 18);
-    // 오른쪽 아래: Q 외침 · F 먹물 · E 집중선, 1 2 3 아이템
+    // 오른쪽 아래: Q 외침 · F 먹물 · E 전자담배, 1 2 3 아이템
     const row = (items, y) => {
       const wOf = it => 22 + 4 + pxWidth(it[1], true);
       let xx = x1 - items.reduce((a, it) => a + wOf(it), 0) - (items.length - 1) * 10;
       for (const [k, t] of items) { const e = key(xx, y, 22, k); label(t, e + 4, y + 4); xx += wOf([k, t]) + 10; }
     };
-    row([['Q', '외침'], ['F', '먹물'], ['E', '집중선']], y1 - 48);
+    row([['Q', '외침'], ['F', '먹물'], ['E', '전자담배']], y1 - 48);
     row([['1', '펜'], ['2', '지우개'], ['3', '붓']], y1 - 22);
     ctx.restore();
   }
@@ -3028,7 +3051,7 @@
 
 
   const AVATAR_SIZE = 40; // 땍꾸 그림(80×80 칸)은 단계와 상관없이 이 크기로 그린다(화면 2배라 1:1)
-  // 땍꾸 자세 · 표정: 막기 = 앉기, 대시 · 빠를 때 = 뛰기, 움직이면 걷기. 걸은 거리로 프레임을 넘긴다
+  // 땍꾸 자세 · 표정: 막기 = 앉기, 대시 = 태클, 빠를 때 = 뛰기, 움직이면 걷기. 걸은 거리로 프레임을 넘긴다
   // 서 있으면 숨쉬기 6칸(2.4초에 한 번), 가끔 눈을 깜빡인다(7.4초에 세 번, 0.12초씩). 숨쉬기 칸이 없는 시트는 서기 한 칸
   function idlePose(path) {
     const m = AVATAR_SHEET[path];
@@ -3037,37 +3060,20 @@
     return [bt < 0.12 || (bt > 3.7 && bt < 3.82) || (bt > 4.0 && bt < 4.12) ? 'blink' : 'breath', Math.floor(t * 2.5) % 6];
   }
   function idleRow(path, expr) { const [pose, fr] = idlePose(path); return avatarRow(path, pose, fr, expr); }
+  const playerLook = p => p.dashT > 0 ? p.dashDir : p.look; // 태클은 조준이 아니라 미끄러지는 쪽을 본다
   function playerRow(p) {
     const sp = Math.hypot(p.vx, p.vy), base = C.player.base_move_speed;
     let pose = 'idle', fr = 0;
     if (p.guarding) pose = 'crouch';
-    else if (p.dashT > 0 || sp > base * 1.12) { pose = 'run'; fr = Math.floor((p.stride || 0) / 9) % 4; }
+    else if (p.dashT > 0) pose = run.mods.headband === 'rabbit' ? 'crouch' : 'slide'; // 대시 = 축구 태클, 토끼 귀는 무릎을 접고 깡충
+    else if (sp > base * 1.12) { pose = 'run'; fr = Math.floor((p.stride || 0) / 9) % 4; }
     else if (sp > 12) { pose = 'walk'; fr = Math.floor((p.stride || 0) / 7) % 4; }
     else [pose, fr] = idlePose(PARTNER.avatar);
     const expr = p.guarding || p.shoutT > 0 || p.exprT > 0 && p.expr === 'angry' ? 'angry' : p.exprT > 0 ? p.expr : 'normal';
     return avatarRow(PARTNER.avatar, pose, fr, expr);
   }
-  // 머리띠: 먹은 머리띠를 움직이는 땍꾸 머리 위에 그린다. 칸(80×80)마다 머리 꼭대기 · 폭을 그림에서 재서(숨쉬기 · 걷기로 오르내려도 붙어 있게)
+  // 머리띠: 먹은 머리띠를 움직이는 땍꾸 머리 위에 그린다. 칸(80×80)마다 미리 재 둔 머리 꼭대기 · 폭(data/avatar_head.js)에 맞춰서 숨쉬기 · 걷기로 오르내려도 붙어 있다
   // 칸 1px = 화면 1px(땍꾸는 40으로 그리고 화면 2배). 귀 모양은 머리띠마다, 색은 아이템 색 + 어두운 테두리 + 안쪽 밝은 색
-  const headCache = {};
-  function headMetric(img, cell, row, frame) {
-    const k = row + ':' + frame;
-    if (headCache[k] !== undefined) return headCache[k];
-    let out = null;
-    try {
-      const cv = document.createElement('canvas'); cv.width = cell; cv.height = cell;
-      const g = cv.getContext('2d'); g.drawImage(img, frame * cell, row * cell, cell, cell, 0, 0, cell, cell);
-      const a = g.getImageData(0, 0, cell, cell).data, op = (x, y) => a[(y * cell + x) * 4 + 3] > 0;
-      let top = -1;
-      for (let y = 0; y < cell && top < 0; y++) { let n = 0; for (let x = 0; x < cell; x++) if (op(x, y)) n++; if (n >= 4) top = y; }
-      if (top >= 0) {
-        const yy = top + 6; let l = -1, r = -1;
-        for (let x = 0; x < cell; x++) if (op(x, yy)) { if (l < 0) l = x; r = x; }
-        out = { top, l, r };
-      }
-    } catch (e) { out = null; }
-    return (headCache[k] = out);
-  }
   const EARS = { // 귀 한 쪽: 줄마다 [왼쪽 끝, 폭](밑동 가운데 기준, 위로)
     fox: [[-4, 9], [-4, 8], [-3, 7], [-3, 6], [-2, 5], [-2, 4], [-1, 3], [-1, 2], [0, 1]],
     cat: [[-4, 8], [-3, 7], [-3, 6], [-2, 5], [-2, 4], [-1, 2]],
@@ -3080,8 +3086,9 @@
     const kind = ITEM[id].effects.find(ef => ef.type === 'headband').gimmick, shape = EARS[kind];
     const img = sprite(PARTNER.avatar), meta = AVATAR_SHEET[PARTNER.avatar];
     if (!img || !meta || !shape) return;
-    const sf = Core.spriteFrame(p.look.x, p.look.y), cell = meta.cell, m = headMetric(img, cell, playerRow(p), sf.frame);
-    if (!m) return;
+    const sf = Core.spriteFrame(playerLook(p).x, playerLook(p).y), cell = meta.cell, head = D.avatar_head.cells[playerRow(p) * 5 + sf.frame];
+    if (!head) return;
+    const m = { top: head[0], l: head[1], r: head[2] };
     const u = sz / cell, x0 = p.x - sz / 2, y0 = p.y - sz - (p.h || 0);
     const X = cx => sf.flip ? x0 + (cell - cx) * u : x0 + cx * u; // 칸 좌표 → 세계(뒤집으면 좌우 반전)
     const px = (cx, cy, w, h, c) => { ctx.fillStyle = c; const a = X(cx), b = X(cx + w); ctx.fillRect(Math.min(a, b), y0 + cy * u, Math.abs(b - a), h * u); };
@@ -3091,7 +3098,7 @@
     px(m.l + 1, base - 1, w - 1, 1, dark); px(m.l + 1, base, w - 1, 2, col);
     const ears = kind === 'bolt' ? [cx + Math.round(w * 0.22)] : side ? [cx - Math.round(w * 0.12), cx + Math.round(w * 0.12)] : [cx - Math.round(w * 0.28), cx + Math.round(w * 0.28)];
     ears.forEach((ex, n) => {
-      const far = side && n === 0; // 옆모습: 뒤쪽 귀는 어둡게 조금 뒤로
+      const far = side && n === 0 && ears.length > 1; // 옆모습: 뒤쪽 귀는 어둡게 조금 뒤로
       for (let i = 0; i < shape.length; i++) {
         const [l, ww] = shape[i], y = base - 1 - i;
         px(ex + l - 1, y, ww + 2, 1, dark);
@@ -3119,18 +3126,18 @@
     }
     if (p.dashT > 0) {
       ctx.globalAlpha = 0.35 * ghost;
-      if (run.mods.headband !== 'bolt') for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, row: playerRow(p) });
+      if (run.mods.headband !== 'bolt') for (let i = 1; i <= 2; i++) drawBody(p.x - p.dashDir.x * i * 8, p.y - p.dashDir.y * i * 8, sz, f.color, f.attribute, '', { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: playerLook(p), row: playerRow(p) });
       ctx.globalAlpha = ghost;
-      drawEraser(p.x, p.y, p.dashDir); // 지우개로 바닥을 문지르며 미끄러진다
     }
     // 주인공 그림(avatar)이 있으면 형태가 바뀌어도 그 그림으로 그린다(크기만 단계를 따름)
-    drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: p.look, h: p.h, row: playerRow(p) });
+    drawBody(p.x, p.y, sz, f.color, f.attribute, String(f.stage), { sprite: PARTNER.avatar || f.sprite, facing: p.facing, dir: playerLook(p), h: p.h, row: playerRow(p) });
     drawHeadband(p, sz);
     if (p.guarding) drawPanelGuard(p, sz);
     if (p.shoutT > 0) { // 외치기 직전: 입 앞에 삐침 세 줄
       const d = p.shoutDir, hx = Math.round(p.x + d.x * 9), hy = Math.round(p.y - 22 + d.y * 4);
       ctx.fillStyle = '#111'; ctx.fillRect(hx - 4, hy - 4, 1, 3); ctx.fillRect(hx, hy - 6, 1, 3); ctx.fillRect(hx + 4, hy - 4, 1, 3);
     }
+    if (p.vapeT > C.vape.time - 0.9) drawVapePen(p);
     if (sipT > 0) drawCup(Math.round(p.x + 8), Math.round(p.y - 26 - (0.5 - sipT) * 6), 1);
     if (p.guardHp != null && (p.guarding || p.guardHp < C.guard.max)) { // 방어 칸 표시
       for (let i = 0; i < C.guard.max; i++) {
@@ -3191,7 +3198,7 @@
     drawBody(e.x, e.y, drawSize, stun ? e.stunColor : warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color, e.attr,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
       { sprite: def.sprite, tint: stun && e.stunT > 0.4 || stun && Math.floor(time * 16) % 2 ? e.stunColor : null, facing: stun ? e.stunFace : bossRuns(e) || (A && (A.pat.type === 'pounce' || (A.pat.type === 'ink_stream' && A.stage === 'go'))) ? e.faceX || 1 : player.x < e.x ? -1 : 1, flash: e.flash > 0, h: e.h,
-        anim: e.isBoss ? (stun ? 0 : warn ? 2 : bossRuns(e) ? 4 + Math.floor(time * 14) % 4 : A ? 3 : Math.floor(time * 3) % 2) : null });
+        anim: e.isBoss ? (stun ? 0 : warn ? 2 : bossRuns(e) ? 4 + Math.floor(wtime * 14) % 4 : A ? 3 : Math.floor(wtime * 3) % 2) : null });
     ctx.globalAlpha = 1;
     if (e.bug) {
       ctx.strokeStyle = `rgba(239,68,68,${0.6 + 0.4 * Math.sin(time * 8)})`; ctx.lineWidth = 1;
@@ -3903,7 +3910,7 @@
       { icon: 'frame', key: 'SH', ready: !(p.guardBreak > 0), cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.max), active: !!p.guarding },
       { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
       { icon: 'dash', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 },
-      { icon: 'stamp', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: false },
+      { icon: 'stamp', key: 'E', ready: p.specialCd <= 0, cd: Math.min(1, p.specialCd / (p.form.special.cooldown * run.mods.special_cd)), active: p.vapeT > 0 },
       { icon: 'bolt', key: '', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
     tools.forEach((t, i) => drawTool(3, UI.top + 4 + i * 21, t));
@@ -4075,7 +4082,7 @@
       Q <b>${N.melee}</b> <span class="dim">"악!" 말풍선이 날아가 적을 밀치고 적 탄을 터뜨림</span><br>
       Shift <b>${N.guard || '컷 칸 막기'}</b> <span class="dim">꾹 누르는 동안 컷 칸 안에서 탄 · 몸 닿기를 ${C.guard.max}번 막음</span><br>
       Space <b>${N.move || C.move_skills.dash.label}</b> <span class="dim">미끄러지며 지나가는 길의 적 탄을 지움</span><br>
-      E <b>${N.special || '마감 집중선'}</b> <span class="dim">방 안의 적 모두에게 큰 피해 · 쿨타임 ${f.special.cooldown}초</span><br>
+      E <b>${N.special || '전자담배의 호흡!'}</b> <span class="dim">안개가 깔리고 ${C.vape.time}초 동안 나만 빼고 모두 ${C.vape.slow * 100}% 속도 · 쿨타임 ${f.special.cooldown}초</span><br>
       F <b>${N.lob}</b> <span class="dim">커서 쪽으로 던짐 · 맞은 적은 ${C.lob.stun}초 정지(보스 ${C.lob.boss_stun}초) · 숨은 적을 끌어냄</span><br>
       1 · 2 · 3 <b>아이템 칸</b> <span class="dim">주운 소모품을 숫자 키로 씀</span>`;
   }
@@ -4610,14 +4617,16 @@
       if (deathT > 0) { deathT -= dt; if (deathT <= 0) { endRun('dead'); requestAnimationFrame(frame); return; } }
       time += dt;
       updatePlayer(dt);
-      updateStorm(dt);
+      const wdt = dt * worldSlow(); // 전자담배의 호흡: 땍꾸 말고는 느리게
+      wtime += wdt;
+      updateStorm(wdt);
       updateDeadline(dt);
-      updateCollapse(dt);
-      updateObstacles(dt);
-      updateEnemies(dt);
+      updateCollapse(wdt);
+      updateObstacles(wdt);
+      updateEnemies(wdt);
       updateBullets(dt);
       updateLobs(dt);
-      updateInk(dt);
+      updateInk(wdt);
       updateSkillFx(dt);
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
@@ -4632,6 +4641,7 @@
       if (msgT > 0 && msgT < 9000) { msgT -= dt; if (msgT <= 0) msgEl.textContent = ''; }
     }
     if (warnT > 0) warnT -= dt;
+    if (deadlineFx && (deadlineFx.t -= dt) <= 0) deadlineFx = null; // WARNING처럼 보스 대사 중에도 지나간다
     if (flashT > 0) flashT -= dt; // 대사 연출의 번쩍임도 대화 중에 사라진다
     if (hurtFlashT > 0) hurtFlashT -= dt;
     if (fadeT > 0) fadeT -= dt; // 대화 · 메뉴 중에도 화면 전환은 끝난다
@@ -4652,6 +4662,7 @@
     drawInkCloud();
     drawLobs();
     drawSkillFx();
+    drawVapeFog();
     drawStorm();
     ctx.restore();
     drawNameTags();
@@ -4702,6 +4713,6 @@
     // 점검용: 화면이 숨어 있어도 n프레임(1/60초씩)을 바로 진행한다(그동안 다음 프레임 예약은 막는다)
     step(n) { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; try { for (let i = 0; i < n; i++) { const t = performance.now(); last = t - 1000 / 60; frame(t); } } finally { window.requestAnimationFrame = raf; } },
     bullets, spawnEnemy, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor,
-    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { beam, zones }; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceBuf).filter(Boolean).length, last: { ...voiceLast }, state: audio && audio.state, now: audio && audio.currentTime, q: voiceQ.map(q => ({ s: q.s, e: q.e, pri: q.pri })) }; }
+    spawnBoss: id => spawnBoss(BOSS[id]), pickUpItem, damageEnemy, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { beam, zones }; }, get ending() { return ending; }, get dono() { return dono; }, get view() { return { VIEW, cam, VP }; }, get voice() { return { loaded: Object.values(voiceEl).filter(el => el.duration > 0).length, last: { ...voiceLast }, now: performance.now() / 1000, q: voiceQ.map(q => ({ s: q.s, e: q.e, pri: q.pri })) }; }
   };
 })();

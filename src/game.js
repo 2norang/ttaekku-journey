@@ -2799,8 +2799,8 @@
   function noticePlayer(e) { e.farT = 0; if (!e.alert) { e.alert = true; e.alertT = 0.7; } }
   // lose_range보다 멀어진 채 lose_time초가 지나면 추격을 그만둔다(맞으면 다시 센다). 공격하던 동작은 마치고, 그 자리에서 어슬렁거린다. 보스방 졸개는 그대로 따라온다
   function losePlayer(e, dt) {
-    const E = C.enemy;
-    if (e.isBoss || room.type === 'boss' || Math.hypot(player.x - e.x, player.y - e.y) <= E.lose_range) { e.farT = 0; return; }
+    const E = C.enemy, far = Math.max(E.lose_range, ((e.def.params && e.def.params.keep_distance) || 0) + 30); // 거리를 두고 쏘는 적은 제 거리보다 조금 더 멀어져야
+    if (e.isBoss || room.type === 'boss' || Math.hypot(player.x - e.x, player.y - e.y) <= far) { e.farT = 0; return; }
     e.farT = (e.farT || 0) + dt;
     if (e.farT < E.lose_time || !['move', 'chase', 'drift', 'under'].includes(e.state)) return;
     e.alert = false; e.alertT = 0; e.home = { x: e.x, y: e.y }; e.idle = null; e.idleT = 0.6;

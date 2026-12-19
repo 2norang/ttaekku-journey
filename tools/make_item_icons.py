@@ -8,6 +8,7 @@
 실행: python tools/make_item_icons.py → assets/sprites/items.png, assets/sprites/items_preview.png
 """
 from PIL import Image, ImageDraw
+import math
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -328,21 +329,52 @@ ART = {
         "n............n",
         "n............n",
     ],
-    'coin': [
-        "...yyyyy...",
-        ".yyYYYYYyy.",
-        ".yYYkkkyyo.",
-        "yYYkYYYkyyo",
-        "yYYkYkYkyyo",
-        "yYYkYkYkyyo",
-        "yYyykkkyyyo",
-        "yYyyykyyyyo",
-        ".yyyyyyyyo.",
-        ".yyyyyyyoo.",
-        "...ooooo...",
-    ],
 }
-ORDER = list(ART)
+ORDER = list(ART) + ['coin', 'clippy']
+
+# 골드 · 클리피: 비스듬히 누운 둥근 칩이라 글자로 찍지 않고 32칸에 바로 계산해 찍는다
+CHIP_COL = {'coin': dict(side='#a8740f', rim='#f6cf45', dot='#c98a14', ring='#c98a14', face='#f9dc6b', ink='#a8740f', hi='#fff1a8'),
+            'clippy': dict(side='#0c4a6e', rim='#1597a8', dot='#fde047', ring='#0e5f7a', face='#38c6d8', ink='#f8fafc', hi='#a5f3fc')}
+CHIP_LETTER = {'coin': ['.####', '#....', '#....', '#.###', '#...#', '#...#', '.####'], 'clippy': ['.####', '#....', '#....', '#....', '#....', '#....', '.####']}
+
+
+def chip(name):
+    C, L = CHIP_COL[name], CHIP_LETTER[name]
+    rgb = lambda s: tuple(int(s[i:i + 2], 16) for i in (1, 3, 5)) + (255,)
+    A, B, ang, thick = 14.0, 10.0, math.radians(-24), 4
+    ca, sa = math.cos(ang), math.sin(ang)
+
+    def uv(x, y):  # 앞면 타원 안의 자리(-1~1)
+        dx, dy = x - 15.5, y - 14
+        return (dx * ca + dy * sa) / A, (-dx * sa + dy * ca) / B
+    im = Image.new('RGBA', (CELL, CELL), (0, 0, 0, 0))
+    for y in range(CELL):
+        for x in range(CELL):
+            u, v = uv(x, y)
+            r = math.hypot(u, v)
+            if r > 1:
+                if any(math.hypot(*uv(x, y - k)) <= 1 for k in range(1, thick)):
+                    im.putpixel((x, y), rgb(C['side']))
+                continue
+            col = C['rim']
+            if r > 0.78:
+                if int((math.atan2(v, u) + math.pi) / math.pi * 10) % 2:
+                    col = C['dot']
+            elif r > 0.68:
+                col = C['ring']
+            else:
+                col = C['hi'] if r > 0.56 and u + v < -0.45 else C['face']
+                i, j = math.floor(u * 5.6 + 2.5), math.floor(v * 7.2 + 3.5)
+                if 0 <= j < 7 and 0 <= i < 5 and L[j][i] == '#':
+                    col = C['ink']
+            im.putpixel((x, y), rgb(col))
+    solid = im.copy()
+    for y in range(CELL):  # 바깥 외곽선
+        for x in range(CELL):
+            if not solid.getpixel((x, y))[3] and any(0 <= x + dx < CELL and 0 <= y + dy < CELL and solid.getpixel((x + dx, y + dy))[3]
+                                                     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                im.putpixel((x, y), PAL['K'] + (255,))
+    return im
 
 
 # 2배로 키울 때 계단을 매끄럽게(EPX/Scale2x: 새 색 없이 대각선을 다듬는다)
@@ -418,7 +450,7 @@ def main():
     rows = (n + COLS - 1) // COLS
     sheet = Image.new('RGBA', (COLS * CELL, rows * CELL), (0, 0, 0, 0))
     for i, iid in enumerate(ORDER):
-        sheet.paste(icon(ART[iid]), ((i % COLS) * CELL, (i // COLS) * CELL))
+        sheet.paste(chip(iid) if iid in CHIP_COL else icon(ART[iid]), ((i % COLS) * CELL, (i // COLS) * CELL))
     sheet.save(os.path.join(ROOT, 'assets', 'sprites', 'items.png'))
     # 미리보기: 밝은 바닥 · 어두운 바닥에 2배(게임 크기), 그리고 칸 좌표 격자 붙은 8배 확대본
     pv = Image.new('RGBA', (COLS * 40, rows * 40 * 2), (0, 0, 0, 255))
@@ -444,6 +476,7 @@ def main():
         bd.line((0, y, big.width, y), fill=(150, 150, 150, 255) if (y // Z) % CELL else (220, 40, 40, 255))
     for i, iid in enumerate(ORDER):
         bd.text(((i % COLS) * CELL * Z + 3, (i // COLS) * CELL * Z + 2), f'{i} {iid}', fill=(200, 0, 0, 255))
+    os.makedirs(os.path.join(ROOT, 'tmp'), exist_ok=True)
     big.save(os.environ.get('ICON_BIG', os.path.join(ROOT, 'tmp', 'items_big.png')))
     print('icons', n, 'order', ORDER)
 

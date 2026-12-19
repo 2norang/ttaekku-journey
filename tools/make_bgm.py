@@ -1,0 +1,48 @@
+"""땍꾸 AI 노래를 게임 배경 음악(assets/bgm/*.mp3)으로 만든다: 앞 무음을 자르고, 곡마다 소리 크기를 맞추고, 용량을 줄인다.
+
+실행: python tools/make_bgm.py <ffmpeg 경로> <노래 폴더> [이름 …]   (이름을 적으면 그 곡만)
+어느 화면에서 트는지는 data/config.js의 bgm. 원본 노래는 읽기만 한다.
+"""
+import os
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'bgm')
+# 이름: 원본
+SONGS = {
+    'logon': '로그온/로그온.flac',
+    'goblin': '땍꾸블린/땍꾸블린.wav',
+    'sketchup': '스케치업/스케치업.flac',
+    'ctrlz': '컨트롤 Z/컨트롤 Z.mp3',
+    'battle_slime': '배틀슬라임/배틀슬라임.flac',
+    'next_episode': '다음화로 가자!/다음화로 가자!.mp3',
+    'two_am': '새벽 두 시의 작업실/새벽 두 시의 작업실.mp3',
+    'deadline_time': '마감의 시간/마감의 시간1.mp3',
+    'managers': '매니저들(feat. 6천왕)/매니저들(feat. 6천왕).flac',
+    'isekai': '이세계 전담반/이세계 전담반.flac',
+    'hidden13': '히든특성13개들고 시작한다/히든특성13개들고 시작한다.wav',
+    'unssitbap': '운씻밥/운씻밥.wav',
+    'yanggu': '양구인의 얼(양구인의 삶 - v2))/양구인의 얼(양구인의 삶 - v2)).flac',
+    'ttaekkunasi': '땍꾸나시 이야기/땍꾸나시 이야기.flac',
+    'deadline_end': '마감의 시간/마감의 끝.mp3',
+    'casino': '무한룰렛 땍구 카지노/무한룰렛 땍구 카지노.flac',
+    'logoff': '로그오프/로그오프.wav',
+    'manja_cafe': '망자카페/망자카페.flac',
+    'memory': '마감기억(땍꾸 헌정곡)/마감기억(땍꾸 헌정곡).mp3',
+}
+
+
+def make(ffmpeg, src, name):
+    out = os.path.join(OUT, name + '.mp3')
+    subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', os.path.join(src, SONGS[name]), '-vn', '-map_metadata', '-1',
+                    '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=-16:TP=-1.5',
+                    '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '6', out], check=True)
+    return f'{name}: {os.path.getsize(out) / 1e6:.1f}MB'
+
+
+if __name__ == '__main__':
+    os.makedirs(OUT, exist_ok=True)
+    with ThreadPoolExecutor(4) as ex:
+        for line in ex.map(lambda n: make(sys.argv[1], sys.argv[2], n), sys.argv[3:] or SONGS):
+            print(line)

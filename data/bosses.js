@@ -190,7 +190,7 @@ GAME_DATA.bosses = [
       {
         "hp_from": 0.66, "name": "이노랑 · 마감 3시간 전", 
         "patterns": [
-          {"type": "shock", "telegraph": 1.4, "safe": 2, "safe_radius": 22, "damage": 1, "wait": 1.1},
+          {"type": "shock", "telegraph": 2, "roar": 0.8, "wave_speed": 600, "safe_radius": 48, "damage": 1, "wait": 1.1},
           {"type": "aimed_spread", "count": 7, "spread_deg": 12, "speed": 120, "wait": 1.3},
           {"type": "summon", "enemy": "slime_water", "count": 1, "max_adds": 1, "wait": 1.0}
         ]
@@ -200,7 +200,7 @@ GAME_DATA.bosses = [
         "patterns": [
           {"type": "rewind", "telegraph": 0.8, "back": 3, "heal_max": 0.06, "wait": 1.0},
           {"type": "ring", "count": 18, "speed": 100, "repeat": 2, "gap": 0.3, "wait": 2.2},
-          {"type": "shock", "telegraph": 1.4, "safe": 1, "safe_radius": 22, "damage": 1, "wait": 0.9},
+          {"type": "shock", "telegraph": 2, "roar": 0.8, "wave_speed": 600, "safe_radius": 48, "damage": 1, "wait": 0.9},
           {"type": "aimed_spread", "count": 7, "spread_deg": 10, "speed": 130, "wait": 1.2}
         ]
       }

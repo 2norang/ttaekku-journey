@@ -45,6 +45,7 @@ GAME_DATA.config = {
            "stun": 3, "boss_stun": 1, "boss_immune": 5, "colors": ["#ef4444", "#3b82f6", "#f59e0b", "#22c55e", "#a855f7"] },
 
   "melee": { "damage_mult": 1.8 },
+  "first_room": { "enemies": ["slime_blue", "panel_box"], "hp_mult": 5 },
   "guard": { "time": 2.5, "repair_time": 4, "speed_mult": 0.875 },
   "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 230, "life": 4, "radius": 11, "damage_mult": 1.3, "knockback": 170 },
   "deadline_lines": { "fx_time": 1.8 },
@@ -71,7 +72,7 @@ GAME_DATA.config = {
     { "id": "eraser", "label": "지우개", "desc": "짧게 나가 날아오는 탄을 지우고, 맞은 적을 밀쳐 낸다(약한 피해)", "rate": 0.5, "dmg": 0.3, "speed": 1, "range": 0.35, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 2.5 },
     { "id": "brush", "label": "퀵마스크", "desc": "끌어서 퀵마스크를 칠한다. 칠한 자리는 3초 남고, 닿은 적은 못 움직인다, 피해는 없다", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
-  "boss_warning": { "time": 1.8 },
+  "boss_warning": { "time": 1.8, "range": 120, "fill": 1.1 },
   "chat_focus_time": 4,
   "item_tip_radius": 12,
   "hurt_flash": { "time": 0.3, "alpha": 0.45 },
@@ -82,8 +83,11 @@ GAME_DATA.config = {
   "enemy": {
     "hit_radius_ratio": 0.3,
     "spawn_telegraph": 0.6,
+    "room_delay": 2,
     "spawn_min_distance": 70,
     "notice_range": 100,
+    "lose_range": 180,
+    "lose_time": 1,
     "wander_radius": 26,
     "wander_speed": 0.45,
     "hit_flash": 0.14,
@@ -126,11 +130,11 @@ GAME_DATA.config = {
       { "kind": "item", "item": "iced_americano", "amount": 1, "w": 3 }
     ],
     "pickup_radius": 9,
-    "magnet": { "radius": 60, "speed": 260 }
+    "magnet": { "radius": 30, "speed": 260 }
   },
 
   "shop": {
-    "item_price": 15, "heal_price": 6, "key_price": 5, "heal_amount": 1,
+    "item_price": 15, "heal_price": 6, "clippy_price": 1, "clippy_amount": 2, "heal_amount": 1,
     "curse_hp_cost": 1,
     "secret_bits": 10
   },
@@ -143,7 +147,7 @@ GAME_DATA.config = {
   "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "pounce": "덮치기",
                       "ink_stream": "먹물 줄기", "ink_lob": "먹물 던지기", "ink_cloud": "먹물 안개",
                       "stack": "탄 쌓기", "seek": "느린 유도탄", "bounce_ring": "튕기는 원형탄",
-                      "shock": "방 전체 감전", "rewind": "되감기" },
+                      "shock": "포효", "rewind": "되감기" },
   "shot_labels": { "single": "직선 1발", "double": "2발", "spread5": "5갈래", "pierce2": "2회 관통",
                    "pierce_spread3": "2회 관통 3갈래", "homing_double": "약한 유도 2발" },
 
@@ -176,11 +180,7 @@ GAME_DATA.config = {
     "note": "용량 = 단계 기본값 × 공격/100 × 연사/100 × (이동+사거리)/200. 아이템 배율도 곱한다."
   },
 
-  "hud": {
-    "bezel": "#0c0a09", "bezel_hi": "#dc2626", "bezel_lo": "#000000",
-    "lcd": "#fafaf9", "lcd_dim": "#d6d3d1", "ink": "#1c1917", "ink_soft": "#78716c",
-    "accent": "#fde047"
-  },
+  "hud": { "ink": "#1c1917", "ink_soft": "#78716c" },
 
   "code_families": { "machine": "기계", "damaged": "손상", "noise": "잡음" },
 
@@ -201,7 +201,9 @@ GAME_DATA.config = {
   "basecoat": { "period": 7, "warn": 1.2, "time": 5, "count": 2, "w": [56, 88], "h": [40, 60], "slow": 0.5, "colors": ["#fecaca", "#bfdbfe", "#fde68a", "#bbf7d0"], "msg": "밑색을 붓습니다" },
   "obstacles": {
     "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 10, "gap": 48, "count": [4, 6], "min_w": 84, "min_h": 76, "clear": 32 },
-    "scribble":      { "label": "연필 낙서 뭉치", "solid": "all", "push": 0.65, "hp": 10, "w": 36, "h": 24, "count": [3, 5] },
+    "scribble":      { "label": "작업 장비", "solid": "all", "push": 0.65, "hp": 10, "count": [4, 6], "sizes": [24, 32, 40, 48],
+                       "icons": ["mech_keyboard", "mouse", "pen_tablet"],
+                       "loot": { "chance": 0.5, "table": [{ "kind": "bits", "amount": 1, "w": 6 }, { "kind": "bits", "amount": 2, "w": 2 }, { "kind": "heart", "amount": 1, "w": 2 }] } },
     "ink_bottle":    { "label": "잉크병", "solid": "all", "push": 0.7, "hp": 8, "w": 24, "h": 22, "count": [3, 4],
                        "pool": { "r": 18, "time": 6, "damage": 0.5, "enemy_dmg": 1.5, "color": "#0b0a12" } },
     "paint_bucket":  { "label": "물감 양동이", "solid": "all", "push": 0.6, "hp": 8, "w": 28, "h": 22, "count": [3, 4],

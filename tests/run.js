@@ -70,6 +70,8 @@ test('지도: 왼쪽은 아이템 방, 오른쪽은 룰렛(스테이지마다 �
     eq(f.layout.filter(r => r[2] === 'R').length, 1, f.name);
     ok(f.layout.every(r => '.R?$'.includes(r[2]) && '.TEC'.includes(r[0])), f.name);
     ok(f.layout.some(r => r[0] === 'T'), f.name + ' T');
+    for (const r of f.layout) ok(r[0] === '.' || r[2] === '.', f.name + ' 한 맵에 곁방이 둘: ' + r);
+    for (const k of 'TER') ok(f.layout.join('').split(k).length <= 2, f.name + ' ' + k + ' 하나만');
     eq(f.layout.map((r, i) => r[2] === '$' ? i : -1).filter(i => i >= 0).join(), String(f.layout.length - 2), f.name + ' 상점');
     const { rooms } = Core.DungeonGenerator.fromLayout(f.layout, 1), main = r => ['start', 'normal', 'boss'].includes(r.type);
     for (const r of rooms) if (!main(r)) { const to = Object.values(r.doors); eq(to.length, 1, f.name + ' ' + r.type + ' 문'); ok(main(rooms[to[0]]), f.name + ' 작은 방끼리 이어짐'); }
@@ -176,7 +178,7 @@ test('아이템 21종', () => eq(D.items.length, 21));
 test('원고 1화 아이템은 모두 도트 아이콘이 있고, 아이콘 목록에 없는 id는 없다', () => {
   const order = D.item_icons.order;
   for (const it of D.items) ok(order.includes(it.id), it.id + ' 아이콘');
-  for (const id of order) ok(id === 'coin' || id === 'clippy' || D.items.some(i => i.id === id), id + ' 아이템 없음');
+  for (const id of order) ok(['coin', 'clippy', 'mouse'].includes(id) || D.items.some(i => i.id === id), id + ' 아이템 없음');
   eq(new Set(order).size, order.length);
 });
 test('머리띠 기믹: 나중에 주운 머리띠가 이긴다', () => {
@@ -357,6 +359,7 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   for (const x of f) for (const id of x.enemies) ok([].concat(...x.waves).includes(id), x.name + ': ' + id + ' 웨이브에 한 번은 나옴');
   // 7스테이지에는 오가가 나오지 않는다(너굴이 부르는 나체도 오가를 부르지 않는다), 1스테이지에는 비옹
   ok(E0.notif_popup.params.child !== 'typo_bug', '나체가 오가를 부름'); ok(f[0].enemies.includes('layer_ghost'), '콘티에 비옹');
+  const SC = D.config.obstacles.scribble; ok(SC.icons.every(id => D.item_icons.order.includes(id)) && SC.sizes.length >= 3 && SC.loot.table.some(x => x.kind === 'heart'), '소재 장애물');
   // 미는 장애물: 컷 칸 선만 빼고 모두 밀린다
   f.forEach(x => { if (x.obstacle !== 'conti_wall') ok(D.config.obstacles[x.obstacle].push > 0, x.obstacle + ' 밀기'); });
   // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다
@@ -395,7 +398,7 @@ test('머리띠 자리(data/avatar_head.js): 지금 땍꾸 시트로 잰 값이�
   eq(H.cells.length, 5 * m.poses * m.exprs.length);
 });
 test('맞는 범위(data/masks.js): 적 · 보스 · 땍꾸 그림마다 지금 파일로 뽑은 값이 있고 점 수가 맞음', () => {
-  const av = D.partners.find(p => p.avatar_sheet), paths = D.enemies.concat(D.bosses).map(e => e.sprite).filter(Boolean).concat(av.avatar).map(p => p.split('?')[0]);
+  const av = D.partners.find(p => p.avatar_sheet), paths = D.enemies.concat(D.bosses).map(e => e.sprite).filter(Boolean).concat(av.avatar, D.item_icons.sheet).map(p => p.split('?')[0]);
   for (const p of new Set(paths)) {
     const file = path.join(__dirname, '..', p), M = D.masks[p];
     if (!fs.existsSync(file)) continue;

@@ -330,7 +330,23 @@ ART = {
         "n............n",
     ],
 }
-ORDER = list(ART) + ['coin', 'clippy']
+ORDER = list(ART) + ['coin', 'clippy', 'mouse']
+ART['mouse'] = [  # 아이템이 아니라 2스테이지 장애물에만 쓴다
+    ".......k......",
+    "......k.......",
+    ".......k......",
+    "....wwwkwww...",
+    "...wwwwkwwwl..",
+    "...wwwwcwwwl..",
+    "...wwwwcwwwl..",
+    "...wwwwkwwwl..",
+    "...ggggggggg..",
+    "...wwwwwwwwl..",
+    "...wwwwwwwwl..",
+    "...wwwwwwwwl..",
+    "...wwwwwwwll..",
+    "....wwwwlll...",
+]
 
 # 골드 · 클리피: 비스듬히 누운 둥근 칩이라 글자로 찍지 않고 32칸에 바로 계산해 찍는다
 CHIP_COL = {'coin': dict(side='#a8740f', rim='#f6cf45', dot='#c98a14', ring='#c98a14', face='#f9dc6b', ink='#a8740f', hi='#fff1a8'),

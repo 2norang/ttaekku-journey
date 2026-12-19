@@ -1,4 +1,4 @@
-"""적 · 보스 · 땍꾸 그림의 알파(불투명한 점)를 칸마다 뽑아 data/masks.js로 적는다. 게임의 맞는 범위가 이것이다.
+"""적 · 보스 · 땍꾸 · 소재 그림의 알파(불투명한 점)를 칸마다 뽑아 data/masks.js로 적는다. 게임의 맞는 범위가 이것이다.
 
 실행: python tools/make_masks.py   ← 적 · 보스 · 땍꾸 그림을 바꿀 때마다
 바로가기(file://)로 연 게임은 그림 픽셀을 읽을 수 없어서(getImageData가 막힘) 미리 뽑아 둔다.
@@ -36,6 +36,9 @@ for p in sorted(set(re.findall(r'"sprite": *"([^"?]+)', data('enemies.js') + dat
     c = a.shape[0]
     assert a.shape[1] % c == 0, p
     out[p] = entry(p, np.stack([a[:, i:i + c] for i in range(0, a.shape[1], c)]))
+p = 'assets/sprites/items.png'  # 소재 장애물: 가로 8칸씩, 왼쪽 위부터 item_icons order 순서
+a = np.array(Image.open(os.path.join(ROOT, p)).convert('RGBA'))[:, :, 3] > 0
+out[p] = entry(p, np.stack([a[y:y + 32, x:x + 32] for y in range(0, a.shape[0], 32) for x in range(0, a.shape[1], 32)]))
 p = 'assets/sprites/ttaekku.png'
 a = np.array(Image.open(os.path.join(ROOT, p)).convert('RGBA'))[:, :, 3] > 0
 h = a.reshape(a.shape[0] // 2, 2, a.shape[1] // 2, 2).sum((1, 3)) >= 2

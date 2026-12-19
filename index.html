@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>땍꾸는 마감중</title>
-<link rel="icon" href="assets/icon.png">
+<link rel="icon" href="assets/icon.png?v=2">
 <style>
   html, body { margin: 0; height: 100%; background: #0b0b10; overflow: hidden; }
   body { display: flex; align-items: center; justify-content: center; font-family: "Malgun Gothic", sans-serif; }
@@ -94,6 +94,29 @@
   #evo .sub { font-size: 0.85em; margin-top: 0.15em; }
   #evo .ok { color: #14532d; font-size: 0.8em; margin-top: 0.3em; }
   #evo .no { color: #7f1d1d; font-size: 0.8em; margin-top: 0.3em; }
+  #evo:has(.shopbox) { left: var(--vl); right: var(--vr); }
+  #evo .shopbox { font-size: 1.5em; }
+  #evo .shopbox .top { display: flex; justify-content: space-between; align-items: center; margin: -0.3em -0.4em 0; padding: 0 0.4em 0.4em; border-bottom: 0.1em solid #d6d3d1; color: #57534e; letter-spacing: 0.06em; }
+  #evo .shopbox .gold { color: #a16207; font-weight: bold; font-size: 1.2em; letter-spacing: 0; }
+  #evo .shopbox .slot { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #evo .shopbox .rank { font-size: 1.1em; line-height: 1.7; color: #44403c; }
+  #evo .shopbox .card { border: 0.08em solid #d6d3d1; border-radius: 0.5em; box-shadow: 0 0.12em 0.35em rgba(0,0,0,0.22); }
+  #evo .shopbox .slot .card { flex: 1; max-width: none; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  #evo .shopbox .card.sel { border-color: #dc2626; background: #fff; box-shadow: 0 0 0 0.18em #dc2626; }
+  #evo .shopbox .pic { display: flex; justify-content: center; align-items: center; height: 5em; border-bottom: 0.08em solid #e7e5e4; }
+  #evo .shopbox .pic span { font-size: 2.6em; margin: 0 !important; }
+  #evo .shopbox .pic img { width: 3.6em; height: 3.6em; image-rendering: pixelated; }
+  #evo .shopbox .body { flex: 1; display: flex; flex-direction: column; padding: 0.4em 0.7em 0.5em; }
+  #evo .shopbox .kind { color: #2563a8; font-size: 0.8em; }
+  #evo .shopbox .name { font-size: 1.05em; }
+  #evo .shopbox .sub { word-break: keep-all; }
+  #evo .shopbox .price { margin-top: auto; padding-top: 0.3em; font-weight: bold; color: #4d7c0f; }
+  #evo .shopbox .price.lack { color: #b91c1c; }
+  #evo .shopbox .price.off { color: #78716c; }
+  #evo .shopbox .note { min-height: 1.4em; margin-top: 0.3em; font-weight: bold; color: #b91c1c; }
+  #evo .shopbox .foot { margin-top: 0.1em; }
+  #evo .shopbox .card.out { max-width: none; margin-top: 0.6em; padding: 0.4em; text-align: center; background: #b91c1c; border-color: #7f1d1d; color: #fff; }
+  #evo .shopbox .card.out.sel { background: #dc2626; border-color: #fff; box-shadow: 0 0 0 0.18em #0c0a09; }
   #evo .foot { margin-top: 0.8em; color: #78716c; font-size: 0.8em; }
   #panel { display: none; position: absolute; left: 3%; top: 10%; width: 38%; padding: 0.6em 0.8em; pointer-events: none; line-height: 1.5; background: #fafaf9; color: #1c1917;
             border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
@@ -115,19 +138,19 @@
   <div id="talk"></div>
   <div id="help">이동 WASD · 펜 쏘기 마우스 왼쪽 · 마스크 마우스 오른쪽(끌어서 탄막기) · 펜 1 · 지우개 E(탄 지우기) · 퀵마스크 Q(적 묶기) · 클리핑 마스크 통과 Shift(꾹) · 대시 Space · 외침 C · 페인트통 F · 필살기 R(클리피 10개) · 나가기 ESC · 저장 Ctrl+S(층마다 한 번) · 지도 Tab · 일시정지 P · 소리 M</div>
 </div>
-<script src="data/config.js?v=20261219guide"></script>
+<script src="data/config.js?v=20261219asset"></script>
 <script src="data/monsters.js?v=20261219bubble2"></script>
 <script src="data/partners.js?v=20261219bubble2"></script>
 <script src="data/avatar_head.js?v=20261219bubble2"></script>
 <script src="data/masks.js?v=20261219bubble2"></script>
 <script src="data/enemies.js?v=20261219bubble2"></script>
-<script src="data/items.js?v=20261219bubble2"></script>
+<script src="data/items.js?v=20261219review"></script>
 <script src="data/bosses.js?v=20261219bubble2"></script>
 <script src="data/worlds.js?v=20261219bubble2"></script>
 <script src="data/events.js?v=20261219bubble2"></script>
 <script src="data/hub.js?v=20261219bubble2"></script>
-<script src="data/font.js?v=20261219bubble2"></script>
-<script src="src/core.js?v=20261219bubble2"></script>
-<script src="src/game.js?v=20261219time"></script>
+<script src="data/font.js?v=20261219vig"></script>
+<script src="src/core.js?v=20261219review"></script>
+<script src="src/game.js?v=20261219vig"></script>
 </body>
 </html>

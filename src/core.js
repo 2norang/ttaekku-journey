@@ -67,7 +67,6 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  function randInt(rng, a, b) { return a + Math.floor(rng() * (b - a + 1)); }
   function shuffle(rng, arr) {
     for (let i = arr.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
@@ -484,7 +483,7 @@
   const Core = {
     comicPage, comicStep, comicPanelAt,
     normalizeMove, snap8, snap4, approachVelocity, spreadPoints, Evolution,
-    mulberry32, randInt, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
+    mulberry32, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
     pickWeighted, priceOf, canPay, Meta, validateData, spriteFrame
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;

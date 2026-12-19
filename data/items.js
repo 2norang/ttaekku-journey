@@ -1,4 +1,4 @@
-// 아이템. type: passive(주우면 바로) / consumable(1 · 2 · 3 칸에 넣었다가 쓴다). tags는 작업 스타일 조건에 쓰인다(config.tags).
+// 아이템. type: passive(주우면 바로) / consumable(주우면 바로 쓰고 사라진다). tags는 작업 스타일 조건에 쓰인다(config.tags).
 // effects: stat(attack · fire_rate · speed · range 배율) / heal(amount 또는 "full") / invuln(무적 시간 +초)
 //   pierce(관통 +n) / bond(몰입 증가 배율) / melee(외침 피해 배율) / move_cd(대시 대기 배율) / clippy_need(필살기에 드는 클리피 배율)
 //   bits(골드를 바로 받음) / buff(duration초 동안 stat 배율) / headband(대시 기믹, 나중에 주운 것이 이긴다)
@@ -20,14 +20,14 @@ GAME_DATA.items = [
   {"id": "left_hand_device", "name": "왼손 디바이스", "type": "passive", "tags": ["gear"], "desc": "단축키 패드. 필살기에 드는 클리피 -25%", "color": "#a78bfa", "effects": [{"type": "clippy_need", "mult": 0.75}]},
   {"id": "wrist_guard", "name": "손목 보호대", "type": "passive", "tags": ["gear", "purify"], "desc": "손목이 버틴다. 닳은 하트 1칸 회복, 맞은 뒤 무적 +0.3초", "color": "#d6d3d1", "effects": [{"type": "heal", "amount": 1}, {"type": "invuln", "add": 0.3}]},
   {"id": "nc_headphones", "name": "노이즈 캔슬링 헤드폰", "type": "passive", "tags": ["gear", "bond"], "desc": "잡음 차단, 몰입. 몰입 게이지 +30%", "color": "#1f2937", "effects": [{"type": "bond", "mult": 1.3}]},
-  {"id": "iced_americano", "name": "아이스 아메리카노", "type": "consumable", "tags": ["caffeine"], "desc": "수혈. 1 · 2 · 3 칸에 넣어 두고 쓰면 8초 동안 이동 +30%", "color": "#7c2d12", "effects": [{"type": "buff", "stat": "speed", "mult": 1.3, "duration": 8}]},
+  {"id": "iced_americano", "name": "아이스 아메리카노", "type": "consumable", "tags": ["caffeine"], "desc": "수혈. 주우면 8초 동안 이동 +30%", "color": "#7c2d12", "effects": [{"type": "buff", "stat": "speed", "mult": 1.3, "duration": 8}]},
   {"id": "energy_drink", "name": "에너지 드링크", "type": "passive", "tags": ["caffeine", "damaged"], "desc": "날개를 달았다. 이동 속도 2배", "color": "#22c55e", "effects": [{"type": "stat", "stat": "speed", "mult": 2}]},
   {"id": "donation_alert", "name": "후원 알림", "type": "passive", "tags": ["broadcast"], "desc": "띠링! 원고료 +15", "color": "#facc15", "effects": [{"type": "bits", "amount": 15}]},
   {"id": "stream_deck", "name": "방송 버튼 패드", "type": "passive", "tags": ["broadcast", "machine"], "desc": "장면 전환 한 번에. 대시 대기 -20%, 필살기에 드는 클리피 -15%", "color": "#0ea5e9", "effects": [{"type": "move_cd", "mult": 0.8}, {"type": "clippy_need", "mult": 0.85}]},
   {"id": "reference_book", "name": "레퍼런스 북", "type": "passive", "tags": ["curiosity"], "desc": "자료가 다 있다. 펜 피해 +10%, 사거리 +10%", "color": "#b45309", "effects": [{"type": "stat", "stat": "attack", "mult": 1.1}, {"type": "stat", "stat": "range", "mult": 1.1}]}
 ];
 // 아이템 도트 아이콘 시트(tools/make_item_icons.py가 만든다). order 순서로 가로 cols칸, 한 칸 cell px, 게임에서는 size 크기(화면 2배라 1:1)
-GAME_DATA.item_icons = { "sheet": "assets/sprites/items.png?v=3", "cell": 32, "size": 16, "cols": 8,
+GAME_DATA.item_icons = { "sheet": "assets/sprites/items.png?v=4", "cell": 32, "size": 16, "cols": 8,
   "order": ["fox_headband", "e_cigarette", "pen_tablet", "pen_display", "herman_miller", "stream_mic", "webcam", "ring_light",
     "dual_monitor", "mech_keyboard", "left_hand_device", "wrist_guard", "nc_headphones", "iced_americano", "energy_drink", "donation_alert",
-    "stream_deck", "reference_book", "cat_headband", "rabbit_headband", "bolt_ear_headband", "coin", "clippy"] };
+    "stream_deck", "reference_book", "cat_headband", "rabbit_headband", "bolt_ear_headband", "coin", "clippy", "mouse"] };

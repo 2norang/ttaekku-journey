@@ -69,6 +69,18 @@ def build():
     text_img('땍꾸는 마감중', bold, 30, (255, 255, 255), shadow=(185, 28, 28)).save(os.path.join(UI, 'title_logo.png'))
     text_img('방해하는 택청자들 사이에서 원고 끝내기', bold, 12, (255, 255, 255)).save(os.path.join(UI, 'title_sub.png'))
     text_img('Enter 또는 Space', bold, 12, (253, 224, 71)).save(os.path.join(UI, 'title_press.png'))
+    black = os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/NotoSansKR-Black.ttf')  # 게임오버(마감 실패): 게임에서 2배로 그린다
+    text_img('마감 실패', black, 36, (255, 255, 255), shadow=(69, 10, 10)).save(os.path.join(UI, 'over_title.png'))
+    text_img('펑크내서 죄송합니다.', black, 17, (255, 255, 255)).save(os.path.join(UI, 'over_sub.png'))
+    # 업로드 완료(끝까지 깼을 때): 기준 그림의 웃는 땍꾸를 교도소 사진과 같은 크기(120×112)로 줄이고 팻말을 붙인다
+    ref = Image.open(os.path.join(ROOT, 'assets', 'ref', 'ttaekku_ref.webp')).convert('RGB')
+    im = ref.crop((14, 14, 254, 238)).resize((120, 112), Image.BOX).quantize(colors=32, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
+    ImageDraw.Draw(im).rectangle((20, 88, 99, 109), fill=(245, 245, 244), outline=K)
+    sign = text_img('마감 완료', bold, 16, K)
+    im.paste(sign, (60 - sign.width // 2, 99 - sign.height // 2), sign)
+    im.save(os.path.join(UI, 'clear_photo.png'))
+    text_img('업로드 완료', black, 36, (255, 255, 255), shadow=(23, 37, 84)).save(os.path.join(UI, 'clear_title.png'))
+    text_img('이번 화도 봐 주셔서 감사합니다.', black, 17, (255, 255, 255)).save(os.path.join(UI, 'clear_sub.png'))
     print('ok')
 
 

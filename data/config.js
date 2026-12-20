@@ -7,7 +7,7 @@ GAME_DATA.config = {
   "room_tiles": { "w": 19, "h": 21 },
   "small_rooms": { "treasure": { "w": 7, "h": 7 }, "shop": { "w": 7, "h": 9 }, "event": { "w": 7, "h": 7 }, "curse": { "w": 7, "h": 7 }, "secret": { "w": 7, "h": 7 }, "roulette": { "w": 7, "h": 7 } },
   "item_margin": 20,
-  "roulette_room": { "price": 5, "item_chance": 0.3, "jackpot_chance": 0.2, "jackpot_bits": 20, "spin_time": 1.6 },
+  "roulette_room": { "price": 5, "item_chance": 0.3, "jackpot_chance": 0.15, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
 
   "player": {
     "base_move_speed": 80,
@@ -41,13 +41,12 @@ GAME_DATA.config = {
     "dash": { "label": "지우개 대시", "erase_radius": 14, "duration": 0.2, "speed_mult": 3.2, "cooldown": 1.5, "damage_mult": 1.5, "knockback": 120 }
   },
 
-  "lob": { "cooldown": 3, "damage_mult": 2.2, "radius": 44, "flight_time": 0.55, "range_mult": 0.85, "arc_height": 46, "min_range": 20,
+  "lob": { "cooldown": 3, "damage_mult": 1.1, "radius": 44, "flight_time": 0.55, "range_mult": 0.85, "arc_height": 46, "min_range": 20,
            "stun": 3, "boss_stun": 1, "boss_immune": 5, "colors": ["#ef4444", "#3b82f6", "#f59e0b", "#22c55e", "#a855f7"] },
 
   "melee": { "damage_mult": 1.8 },
-  "first_room": { "enemies": ["slime_blue", "panel_box"], "hp_mult": 5 },
   "guard": { "time": 2.5, "repair_time": 4, "speed_mult": 0.875 },
-  "shout": { "windup": 0.12, "cooldown": 0.8, "speed": 230, "life": 4, "radius": 11, "damage_mult": 1.3, "knockback": 170 },
+  "shout": { "windup": 0.12, "cooldown": 2, "speed": 230, "life": 4, "radius": 11, "damage_mult": 1.3, "knockback": 170 },
   "deadline_lines": { "fx_time": 1.8 },
   "clippy": { "need": 10, "enemy_chance": 0.4, "boss": 3 },
   "vape": { "time": 10, "slow": 0.1 },
@@ -73,6 +72,7 @@ GAME_DATA.config = {
     { "id": "brush", "label": "퀵마스크", "desc": "끌어서 퀵마스크를 칠한다. 칠한 자리는 3초 남고, 닿은 적은 못 움직인다, 피해는 없다", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
   "boss_warning": { "time": 1.8, "range": 120, "fill": 1.1 },
+  "boss_out": { "hit": 0.8, "crack": 0.45, "gone": 2.3, "evo_wait": 2.2 },
   "chat_focus_time": 4,
   "item_tip_radius": 12,
   "hurt_flash": { "time": 0.3, "alpha": 0.45 },
@@ -97,7 +97,8 @@ GAME_DATA.config = {
     "knockback": 40
   },
 
-  "enemy_bullet": { "speed": 90, "radius": 2.5, "damage": 0.5, "fade_time": 0.35, "reload_per_extra": 0.7, "big": { "size": 2, "speed": 0.5 }, "tri": { "start": 0.35, "top": 2.2, "time": 1.5, "radius": 3 } },
+  "enemy_bullet": { "speed": 90, "radius": 2.5, "damage": 0.5, "fade_time": 0.35, "reload_per_extra": 0.7, "big": { "size": 2, "speed": 0.5 }, "tri": { "start": 0.35, "top": 2.2, "time": 1.5, "radius": 3 },
+    "gear": { "start": 0.2, "hold": 0.65, "top": 2.8, "time": 0.45, "radius": 3.5 } },
 
   "dungeon": {
     "enemy_mult": 2,
@@ -122,7 +123,9 @@ GAME_DATA.config = {
 
   "drops": {
     "enemy_bit_chance": 0.4, "enemy_bits": 1, "boss_bits": 10,
+    "boss_scatter": { "spots": 4, "gap": 80, "center": 48, "edge": 22, "spread": 14, "fly": 0.6, "arc": 46 },
     "room_clear_chance": 0.35,
+    "room_clear_spot": { "from_door": 26, "scale": 2, "radius": 16 },
     "room_clear_table": [
       { "kind": "bits", "amount": 3, "w": 5 },
       { "kind": "heart", "amount": 1, "w": 3 },
@@ -146,7 +149,7 @@ GAME_DATA.config = {
   "strike_labels": { "snipe": "저격형", "spin": "회전형", "swing": "휘두르기형" },
   "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "pounce": "덮치기",
                       "ink_stream": "먹물 줄기", "ink_lob": "먹물 던지기", "ink_cloud": "먹물 안개",
-                      "stack": "탄 쌓기", "seek": "느린 유도탄", "bounce_ring": "튕기는 원형탄",
+                      "stack": "탄 쌓기", "seek": "단풍잎 유도탄", "bounce_ring": "튕기는 원형탄",
                       "shock": "포효", "rewind": "되감기" },
   "shot_labels": { "single": "직선 1발", "double": "2발", "spread5": "5갈래", "pierce2": "2회 관통",
                    "pierce_spread3": "2회 관통 3갈래", "homing_double": "약한 유도 2발" },
@@ -165,7 +168,6 @@ GAME_DATA.config = {
   },
 
   "options": {
-    "slow_bullets": { "label": "적 탄 속도 80%", "mult": 0.8 },
     "show_hitbox":  { "label": "피격 판정 표시" }
   },
 

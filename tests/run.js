@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'monsters', 'partners', 'avatar_head', 'masks', 'enemies', 'items', 'bosses', 'worlds', 'events', 'hub']) {
+for (const f of ['config', 'monsters', 'partners', 'avatar_head', 'masks', 'enemies', 'items', 'bosses', 'worlds', 'tutorial', 'events', 'hub']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -204,7 +204,7 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
 });
 test('난이도: 모든 적 체력 79.2% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.792); ok(D.config.enemy_bullet.reload_per_extra > 0); });
 test('도감: 보스 패턴마다 이름이 있다', () => { for (const b of D.bosses) for (const ph of b.phases) for (const p of ph.patterns) ok(D.config.pattern_labels[p.type], b.id + ' ' + p.type); ok(!D.config.options.auto_fire, '자동 사격은 뺐다'); });
-test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.jackpot_chance, 0.2); eq(R.jackpot_bits, 20); ok(R.item_chance + R.jackpot_chance < 1); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
+test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.jackpot_chance, 0.15); eq(R.heal, 0.5); eq(R.jackpot_bits, 20); ok(R.item_chance + R.jackpot_chance < 1); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
 test('에너지 드링크: 이동 속도 2배', () => eq(itemMods(['energy_drink'], IT).speed, 2));
 test('아이템 태그 개수', () => { const t = itemTags(['pen_tablet', 'pen_display', 'energy_drink'], IT); eq(t.gear, 2); eq(t.caffeine, 1); });
 test('적이 태어나는 자리: 방 전체에 고르고, 땍꾸 곁은 피한다', () => {
@@ -321,7 +321,7 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
       for (const [d, to] of Object.entries(r.doors)) if (m.rooms[to].doors[Core.OPPOSITE[d]] !== r.id) throw new Error(f.name + ': 문이 한쪽만');
     }
     for (const wv of f.waves) for (const id of wv) if (!D.enemies.some(e => e.id === id)) throw new Error('없는 적 ' + id);
-    if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
+    if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length || !f.story.outro.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
   }
 });
 test('콘티 컷 나누기: 크기가 다른 네모칸, 모두 이어져 있고 문 · 방 가운데 · 다른 칸을 막지 않음', () => {

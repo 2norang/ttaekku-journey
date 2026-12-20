@@ -95,7 +95,7 @@
   const DungeonGenerator = {
     // 정해진 지도: 글자 줄 배열. S 시작 · 1~9 일반(웨이브 번호) · B 보스 · T 보물 · $ 상점 · E 이벤트 · C 저주 · ? 비밀 · . 빈칸
     // 옆 칸끼리 문으로 이어진다(비밀 방과 보스 방은 잇지 않는다).
-    fromLayout(rows, seed) {
+    fromLayout(rows, seed, noBoss) { // noBoss: 보스 방이 없는 지도(연습)
       const H = rows.length, W = Math.max(...rows.map(r => r.length));
       const TYPE = { S: 'start', B: 'boss', T: 'treasure', $: 'shop', E: 'event', C: 'curse', '?': 'secret', R: 'roulette' };
       const rooms = [], at = {};
@@ -118,7 +118,7 @@
         }
       }
       const start = rooms.find(r => r.type === 'start');
-      if (!start || !rooms.some(r => r.type === 'boss')) throw new Error('지도에 시작(S) · 보스(B)가 필요합니다');
+      if (!start || (!noBoss && !rooms.some(r => r.type === 'boss'))) throw new Error('지도에 시작(S) · 보스(B)가 필요합니다');
       start.dist = 0;
       const bfs = [start];
       while (bfs.length) {

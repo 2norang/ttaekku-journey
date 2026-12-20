@@ -92,7 +92,7 @@ GAME_DATA.config = {
     "wander_speed": 0.45,
     "hit_flash": 0.14,
     "dash_speed_mult": 0.7,
-    "hp_mult": 0.66,
+    "hp_mult": 0.792,
     "hop": { "time": 0.62, "air": 0.7, "height": 11 },
     "knockback": 40
   },

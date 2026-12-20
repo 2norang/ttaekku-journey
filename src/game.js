@@ -733,8 +733,9 @@
   function startFloor(i, tutorial) { // tutorial: 작업실의 '연습'에서 여는 연습 스테이지(data/tutorial.js)
     run.floorIndex = i;
     const th = tutorial ? D.tutorial : WORLD.floors[i];
-    const fseed = (1000 + (i + 1) * 7919) >>> 0; // 지도도 적 배치도 매번 같다
-    const map = Core.DungeonGenerator.fromLayout(th.layout, fseed, tutorial);
+    const fseed = (1000 + (i + 1) * 7919) >>> 0; // 적 배치는 매번 같고, 작은 방 자리는 원정마다 다르다(이어하기는 같은 시드라 그대로)
+    const layout = tutorial ? th.layout : Core.DungeonGenerator.spreadSides(th.layout, Core.mulberry32((run.seed + fseed) >>> 0));
+    const map = Core.DungeonGenerator.fromLayout(layout, fseed, tutorial);
     floor = {
       index: i, tutorial: !!tutorial, seed: fseed, theme: th, map, lectureIdx: 0,
       state: map.rooms.map(r => ({
@@ -831,6 +832,13 @@
       ctx.restore();
     }
     ctx.globalAlpha = 1;
+  }
+  // 상자 · 이벤트 골드: (x, y)에서 한 개씩 둘레로 튀어 나가고, 주울 때마다 짤랑
+  function scatterCoins(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const a = (i + Math.random() * 0.6) / n * Math.PI * 2, d = 40 + Math.random() * 24, to = inFloor(x + Math.cos(a) * d, y + Math.sin(a) * d, 6);
+      roomState.pickups.push({ x, y, kind: 'bits', amount: 1, fly: { x0: x, y0: y, x1: to.x, y1: to.y, t: 0, T: C.drops.boss_scatter.fly * (0.8 + Math.random() * 0.4) } });
+    }
   }
   // 보스 보상: 방 안 네 군데를 무작위로 골라 골드 · 클리피를 나눠 던진다(서로 · 가운데 구멍과 떨어지고, 장애물 위는 피한다)
   function scatterRewards(e) {
@@ -1597,7 +1605,7 @@
       evoWait = C.boss_out.evo_wait; // 보상을 주우며 한숨 돌린 뒤에 각성 고르기
     } else if (room.type === 'normal' && run.rng() < C.drops.room_clear_chance) {
       const d = Core.pickWeighted(run.rng, C.drops.room_clear_table);
-      roomState.pickups.push({ x: FCX, y: FLOOR.y1 - C.drops.room_clear_spot.from_door, kind: d.kind, amount: d.amount, item: d.item, big: true }); // 아래 입구 앞에 크게
+      roomState.pickups.push({ x: FCX, y: FLOOR.y1 - C.drops.room_clear_spot.from_door, kind: d.kind, amount: d.amount, item: d.item, big: true }); // 아래 입구 앞에
     }
   }
 
@@ -1892,7 +1900,7 @@
     choiceMenu = null; evoEl.style.display = 'none';
     if (leave) return; // 그냥 간다: 다시 다가오면 또 열린다
     ev.done = true;
-    if (g.bits) run.bits += g.bits;
+    if (g.bits) scatterCoins(itemX(), FCY, g.bits);
     if (g.keys) run.keys += g.keys;
     if (g.heal) player.hp = Math.min(maxHp(), player.hp + g.heal);
     if (g.fragments) run.fragmentsBonus += g.fragments;
@@ -3514,9 +3522,9 @@
     }
     if (room.type === 'roulette') drawRoulette();
     for (const it of roomState.pickups) {
-      if (!it.big) { drawPickup(it.kind, it.x, it.y - (it.lift || 0), it.item); continue; }
-      const z = C.drops.room_clear_spot.scale; // 방을 깬 보상은 크게
-      ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y)); ctx.scale(z, z); drawPickup(it.kind, 0, 0, it.item); ctx.restore();
+      if (it.kind !== 'heart' && it.kind !== 'key') { drawPickup(it.kind, it.x, it.y - (it.lift || 0), it.item); continue; }
+      const z = C.drops.small_scale; // 그림이 작은 하트 · 열쇠만 키운다
+      ctx.save(); ctx.translate(Math.round(it.x), Math.round(it.y - (it.lift || 0))); ctx.scale(z, z); drawPickup(it.kind, 0, 0); ctx.restore();
     }
   }
 
@@ -4471,12 +4479,18 @@
   function playerCapacity(form) { return Core.dataCapacity(form || player.form, run.mods, C.capacity); }
 
   // 미니맵: 지금 방 진하게, 들어간 방 중간, 옆에 있다고 아는 방은 테두리만
-  function drawMap(ox, oy, cw, ch, gap, big, see) { // see: 뒤 그림이 비치게(내비게이터)
+  function drawMap(ox, oy, cellW, cellH, gap, big, see) { // see: 뒤 그림이 비치게(내비게이터)
     const map = floor.map;
+    const cell = r => { // 작은 방은 작게, 이어진 큰 방 쪽에 붙여 그린다
+      const x = ox + r.x * (cellW + gap), y = oy + r.y * (cellH + gap), s = C.small_rooms[r.type];
+      if (!s) return { x, y, cw: cellW, ch: cellH };
+      const cw = Math.round(Math.min(cellW, cellH) * 0.75), ch = Math.min(cellH, Math.round(cw * s.h / s.w));
+      return { x: r.x * 2 < map.grid_w - 1 ? x + cellW - cw : x, y: y + Math.floor((cellH - ch) / 2), cw, ch };
+    };
     for (const r of map.rooms) {
       const st = floor.state[r.id];
       if (!st.known && !st.visited) continue;
-      const x = ox + r.x * (cw + gap), y = oy + r.y * (ch + gap);
+      const { x, y, cw, ch } = cell(r);
       if (see) { // 검은 테 + 안쪽 테. 지금 방은 붉고 굵게, 들어간 방은 흰 막, 아는 방은 어두운 막
         const now = r === room;
         ctx.fillStyle = now ? 'rgba(255,255,255,0.6)' : st.visited ? 'rgba(255,255,255,0.4)' : 'rgba(12,10,9,0.45)'; ctx.fillRect(x, y, cw, ch);
@@ -4495,7 +4509,7 @@
     // 내 위치: 지금 방 칸 안에서 땍꾸가 있는 자리에 빨간 점(깜빡)
     const me = map.rooms.find(r => r === room);
     if (me && player) {
-      const x = ox + me.x * (cw + gap), y = oy + me.y * (ch + gap), d = big ? 3 : 2;
+      const { x, y, cw, ch } = cell(me), d = big ? 3 : 2;
       const fx = (player.x - FLOOR.x0) / (FLOOR.x1 - FLOOR.x0), fy = (player.y - FLOOR.y0) / (FLOOR.y1 - FLOOR.y0);
       const px = x + Math.round(Math.max(0, Math.min(1, fx)) * (cw - d)), py = y + Math.round(Math.max(0, Math.min(1, fy)) * (ch - d));
       ctx.fillStyle = '#0c0a09'; ctx.fillRect(px - 1, py - 1, d + 2, d + 2);
@@ -5326,11 +5340,11 @@
         ['월드', sp.world.name, C.gimmick_labels[sp.world.gimmick], []],
         ['시작 스테이지', `${sp.floor + 1}. ${sp.world.floors[sp.floor].name}`, '고른 스테이지부터 끝까지', []],
         ['난이도', sp.diff.label, sp.diff.desc, lockedD],
-        ['출발', '', 'Enter', []]
+        ['방송 켜기', '', 'Enter · Space', []]
       ];
-      body = `<div class="ptitle">원정 준비</div>` + rows.map((r, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">
+      body = `<div class="ptitle">마감 준비</div>` + rows.map((r, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">
         ${r[0]} ${r[1] ? ([L.partners, L.worlds, sp.world.floors, L.diffs][i].length > 1 ? `<b><span data-d="-1">◀</span> ${r[1]} <span data-d="1">▶</span></b>` : `<b>${r[1]}</b>`) : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span></div>`).join('') +
-        `<div class="dim foot">↑↓ 줄 · ←→ 바꾸기 · Enter 출발 · <span data-d="back">Esc 돌아가기</span></div>`;
+        `<div class="dim foot">↑↓ 줄 · ←→ 바꾸기 · Enter · Space O · <span data-d="back">Esc X</span></div>`;
     } else if (h.page === 'options') {
       body = `<div class="ptitle">설정</div>` + SETTING_IDS.map((id, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">
         <span class="sw ${settingOn(id) ? 'on' : ''}"></span> ${settingLabel(id)}${save.sound[id] ? ` <span class="vol" data-vol="${save.sound[id].vol}"></span> ${save.sound[id].vol * 10}%` : ''}</div>`).join('') +

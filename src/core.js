@@ -93,6 +93,17 @@
   const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
   const DungeonGenerator = {
+    // 작은 방(보물 · 이벤트 · 저주 · 룰렛 · 비밀)을 무작위 차례로 고르게 흩는다: 빈 줄 사이마다 작은 방 줄이 거의 같은 수로 들어간다.
+    // 시작 · 보스 줄에는 없고, 상점은 늘 보스 직전 줄. 왼쪽 · 오른쪽은 원래 자리대로
+    spreadSides(rows, rng) {
+      const body = rows.slice(1, -1), sides = [];
+      for (const r of body) for (const x of [0, 2]) if (r[x] !== '.' && r[x] !== '$') sides.push([r[x], x]);
+      shuffle(rng, sides).push(['$', 2]);
+      const groups = body.length - sides.length + 1, n = sides.length;
+      const sizes = shuffle(rng, Array.from({ length: groups }, (_, i) => Math.floor(n / groups) + (i < n % groups ? 1 : 0)));
+      const order = sizes.flatMap((k, i) => [...(i ? [null] : []), ...sides.splice(0, k)]);
+      return [rows[0], ...body.map((r, i) => { const s = order[i]; return (s && s[1] === 0 ? s[0] : '.') + r[1] + (s && s[1] === 2 ? s[0] : '.'); }), rows[rows.length - 1]];
+    },
     // 정해진 지도: 글자 줄 배열. S 시작 · 1~9 일반(웨이브 번호) · B 보스 · T 보물 · $ 상점 · E 이벤트 · C 저주 · ? 비밀 · . 빈칸
     // 옆 칸끼리 문으로 이어진다(비밀 방과 보스 방은 잇지 않는다).
     fromLayout(rows, seed, noBoss) { // noBoss: 보스 방이 없는 지도(연습)

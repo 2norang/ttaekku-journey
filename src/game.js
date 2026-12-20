@@ -71,7 +71,9 @@
   // 가운데 캔버스에 방을 정수배(2배)로 그리고, 방이 캔버스보다 크면 땍꾸를 따라 화면이 움직인다.
   const NAV = { x: 4, w: 40 }; // 내비게이터: 맨 왼쪽의 세로 띠
   const TOOL = { x: NAV.x * 2 + NAV.w, s: 28 }; // 도구 칸(둥근 네모): 내비게이터와 게임 화면 사이
-  const toolY = i => UI.top + 4 + i * (TOOL.s + 3) + (i > 5 ? 4 : 0); // 위 여섯은 기술, 아래 셋은 도구 1 · E · Q
+  // 도구 칸 순서: 움직임(대시 · 막기) / 도구(펜 · 퀵마스크 · 지우개) / 기술(외침 · 페인트통 · 필살기 · 몰입). 무리 사이에 줄
+  const toolY = i => UI.top + 4 + i * (TOOL.s + 3) + (i > 1 ? 4 : 0) + (i > 4 ? 4 : 0);
+  const TOOL_AT = [0, 2, 1]; // 셋째 칸부터 C.tools의 몇 번째 도구인지
   const UI = { top: 14, left: TOOL.x + TOOL.s + 4, right: 116, bottom: 12 };
   const VP = { x: UI.left, y: UI.top, w: W - UI.left - UI.right, h: H - UI.top - UI.bottom };
   const VIEW = { z: Math.max(1, Math.floor(Math.min(VP.w / 215, VP.h / 150))), cx: VP.x + VP.w / 2, cy: VP.y + VP.h / 2 };
@@ -1027,25 +1029,34 @@
     ctx.restore();
   }
   // 땍꾸 말풍선: 머리 위, 흰 상자 · 검은 1px 테 · 아래로 꼬리. 화면 밖으로 나가지 않게 붙인다
-  // 공짜 아이템에 닿으면: 게임 화면 위쪽에 뭉게구름 말풍선(그림 · 설명). 작은 구름이 아이템까지 이어진다
+  // 공짜 아이템에 닿거나 룰렛에 다가가면: 뭉게구름 말풍선(그림 · 설명). 아이템은 화면 위쪽, 룰렛은 원판 왼쪽(원판과 땍꾸를 안 가리게). 작은 구름이 그 물건까지 이어진다
   function drawItemCloud() {
     if (mode !== 'run' || talk || paused || evoMenu || choiceMenu || quitMenu) return;
-    const ped = touchedPedestal();
-    if (!ped) return;
-    const it = ITEM[ped.item], tw = Math.min(210, VP.w - 110), lay = layoutDoc(parseDoc(`<b>${it.name}</b><br>${it.desc}<br><span class="red"><b>Space 먹기</b></span>`), 0, 0, tw);
-    const w = tw + 62, h = Math.max(44, lay.y + 10), x = Math.round(VP.x + (VP.w - w) / 2), y = VP.y + 42, t = performance.now() / 1000;
+    const ped = touchedPedestal(), R = C.roulette_room, pct = v => Math.round(v * 100) + '%';
+    if (!ped && !nearRoulette()) return;
+    const html = ped ? `<b>${ITEM[ped.item].name}</b><br>${ITEM[ped.item].desc}<br><span class="red"><b>Space 먹기</b></span>`
+      : `<b>룰렛 · 한 판에 ${R.price}골드</b><br>아이템 ${pct(R.item_chance)}<br>잭팟(골드 ${R.jackpot_bits}) ${pct(R.jackpot_chance)}<br>꽝 ${pct(1 - R.item_chance - R.jackpot_chance)}<br><span class="red"><b>${run.bits < R.price ? `골드 부족 (${run.bits}/${R.price})` : '발자국 위에 서면<br>돌아갑니다'}</b></span>`;
+    const tw = ped ? Math.min(210, VP.w - 110) : 124, lay = layoutDoc(parseDoc(html), 0, 0, tw);
+    const ix = VIEW.cx + (itemX() - cam.x) * VIEW.z, iy = VIEW.cy + ((ped ? pedestalY() - 24 : FCY - 24) - cam.y) * VIEW.z;
+    const w = tw + 62, h = Math.max(44, lay.y + 10), t = performance.now() / 1000;
+    const x = ped ? Math.round(VP.x + (VP.w - w) / 2) : Math.round(Math.max(VP.x + 16, ix - 15 * VIEW.z - w - 34)), y = ped ? VP.y + 42 : Math.round(Math.max(VP.y + 42, iy - h / 2));
     const puffs = [], nx = Math.ceil(w / 26), ny = Math.ceil(h / 22);
     for (let i = 0; i <= nx; i++) for (const yy of [y, y + h]) puffs.push([x + w * i / nx, yy]);
     for (let i = 1; i < ny; i++) for (const xx of [x, x + w]) puffs.push([xx, y + h * i / ny]);
-    const ix = VIEW.cx + (itemX() - cam.x) * VIEW.z, iy = VIEW.cy + (pedestalY() - 24 - cam.y) * VIEW.z, by = y + h + 18;
-    const tail = iy > by + 8 ? [[0.15, 7], [0.5, 5], [0.85, 3]].map(([k, r]) => [x + w / 2 + (ix - x - w / 2) * k, by + (iy - by) * k, r]) : [];
+    const by = y + h + 18, rx = ix - 15 * VIEW.z;
+    const tail = !ped ? [[x + w + 19, iy, 4], [rx - 3, iy, 2]] : iy > by + 8 ? [[0.15, 7], [0.5, 5], [0.85, 3]].map(([k, r]) => [x + w / 2 + (ix - x - w / 2) * k, by + (iy - by) * k, r]) : [];
     for (const [g, c] of [[1.5, PX.line], [0, PX.white]]) { // 검은 테를 먼저 다 그리고 흰 속을 덮는다
       ctx.fillStyle = c; ctx.beginPath(); ctx.rect(x - g, y - g, w + g * 2, h + g * 2);
       puffs.forEach(([a, b], i) => { const r = 13 + (i * 7) % 5 + Math.sin(t * 2.2 + i * 1.7) * 1.5 + g; ctx.moveTo(a + r, b); ctx.arc(a, b, r, 0, Math.PI * 2); });
       tail.forEach(([a, b, r], i) => { const q = r + Math.sin(t * 3 + i) * 0.8 + g; ctx.moveTo(a + q, b); ctx.arc(a, b, q, 0, Math.PI * 2); });
       ctx.fill();
     }
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x + 24, y + Math.round(h / 2)); ctx.scale(3, 3); drawItemGem(0, 0, ped.item); ctx.restore();
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x + 24, y + Math.round(h / 2)); ctx.scale(3, 3);
+    if (ped) drawItemGem(0, 0, ped.item);
+    else [['#facc15', 0, R.item_chance], ['#16a34a', R.item_chance, R.item_chance + R.jackpot_chance], ['#f87171', R.item_chance + R.jackpot_chance, 1]].forEach(([c, a, b]) => { // 원판과 같은 색 · 넓이
+      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 7, (a * 2 - 0.5) * Math.PI, (b * 2 - 0.5) * Math.PI); ctx.fill();
+    });
+    ctx.restore();
     const ox = x + 56, oy = y + Math.round((h - lay.y) / 2);
     for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + ox, o.r[1] + oy, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + ox, y: o.y + oy }));
   }
@@ -1480,6 +1491,8 @@
     s.to = Math.PI * 2 * (6 - at); s.turn = s.to - s.a;
     SFX.item(); voice('roulette_spin');
   }
+  // 원판이나 발자국 가까이 왔는가(도는 동안은 원판을 보게 설명을 치운다)
+  function nearRoulette() { const s = roomState.slot; return room.type === 'roulette' && !player.dead && !(s && s.t > 0) && Math.hypot(player.x - itemX(), player.y - FCY) < 44; }
   function drawRoulette() {
     const R = C.roulette_room, s = roomState.slot || { a: 0, t: 0 }, x = itemX(), y = FCY - 24, r = 13;
     // 발자국: 여기에 서면 돌아간다(원판 앞, 땍꾸가 원판을 가리지 않는 자리). 골드가 있으면 깜빡인다
@@ -4206,7 +4219,7 @@
     if (kind === 'bubble') { r(1, 0, 8, 1); r(0, 1, 10, 5); r(1, 6, 8, 1); r(2, 7, 2, 2); r(1, 9, 1, 1); ctx.fillStyle = '#262626'; r(4, 2, 1, 2); r(4, 5, 1, 1); r(6, 2, 1, 2); r(6, 5, 1, 1); }
     else if (kind === 'frame') { r(0, 0, 10, 2); r(0, 8, 10, 2); r(0, 0, 2, 10); r(8, 0, 2, 10); r(4, 4, 2, 2); }
     else if (kind === 'eraser') { r(0, 3, 10, 5); ctx.fillStyle = '#262626'; r(4, 4, 1, 3); r(5, 4, 1, 3); ctx.fillStyle = c; r(1, 9, 1, 1); r(4, 9, 1, 1); r(7, 9, 1, 1); }
-    else if (kind === 'stamp') { r(0, 0, 10, 1); r(0, 9, 10, 1); r(0, 0, 1, 10); r(9, 0, 1, 10); r(2, 2, 2, 6); r(6, 2, 2, 6); r(3, 4, 4, 2); }
+    else if (kind === 'vape') { r(1, 0, 3, 2); r(0, 3, 5, 7); r(7, 0, 1, 2); r(8, 2, 1, 2); r(7, 4, 1, 2); r(8, 6, 1, 1); ctx.fillStyle = '#262626'; r(2, 5, 1, 2); } // 물부리 · 몸통 · 단추 · 피어오르는 김
     else if (kind === 'pen') { for (let i = 0; i < 7; i++) r(1 + i, 8 - i, 2, 1); r(0, 9, 1, 1); r(7, 0, 3, 2); }
     else if (kind === 'bucket') { r(2, 3, 7, 6); r(3, 1, 5, 1); r(2, 1, 1, 2); r(8, 1, 1, 2); r(9, 5, 1, 3); }
     else if (kind === 'brush') { r(7, 0, 3, 3); for (let i = 0; i < 4; i++) r(4 + i - 1, 6 - i, 2, 1); r(0, 6, 4, 2); r(1, 8, 3, 1); r(0, 9, 2, 1); }
@@ -4224,10 +4237,32 @@
     const s = TOOL.s;
     pxRound(x, y, s, t.ready && !t.active ? '#5b5b5b' : CSP.line);
     pxRound(x + 1, y + 1, s - 2, t.active ? CSP.sel : CSP.row);
-    if (!t.ready) pxRound(x + 1, y + 1, s - 2, 'rgba(0,0,0,0.45)', Math.round((s - 2) * Math.min(1, t.cd)));
+    if (!t.ready && t.fill == null) pxRound(x + 1, y + 1, s - 2, 'rgba(0,0,0,0.45)', Math.round((s - 2) * Math.min(1, t.cd)));
     const ks = s >= 48 ? 2 : 1, k = Math.floor((s - 3 - 5 * ks) / 10); // 그림 · 글쇠 글자도 칸에 맞춰 정수배
-    ctx.save(); ctx.translate(x + Math.floor((s - 10 * k) / 2), y + Math.floor((s - 10 * k - 5 * ks) / 2)); ctx.scale(k, k); drawToolIcon(t.icon, 0, 0, t.ready ? CSP.icon : CSP.dim); ctx.restore();
+    ctx.save(); ctx.translate(x + Math.floor((s - 10 * k) / 2), y + Math.floor((s - 10 * k - 5 * ks) / 2)); ctx.scale(k, k); drawToolIcon(t.icon, 0, 0, t.ready && t.fill == null ? CSP.icon : CSP.dim);
+    if (t.fill > 0) { ctx.beginPath(); ctx.rect(0, 10 - 10 * t.fill, 10, 10 * t.fill); ctx.clip(); drawToolIcon(t.icon, 0, 0, t.fillC); } // 모인 만큼 아래에서부터 색을 채운다
+    ctx.restore();
     pixelText(t.key, x + s - 4, y + s - 3 - 5 * ks, t.ready ? '#fde047' : CSP.dim, ks, 'right');
+  }
+
+  // 클리피가 다 모이면: 도구창 전체가 한 번 번쩍이고 고리가 퍼진 뒤, 필살기 칸이 쓸 때까지 노란빛으로 빛난다
+  const clipFx = { full: false, t0: -9 };
+  function drawClipFx(x, y) {
+    const s = TOOL.s, age = time - clipFx.t0;
+    ctx.save();
+    ctx.fillStyle = '#fef9c3';
+    for (let i = 0; i < 4; i++) { // 테두리를 따라 도는 불빛
+      const u = (time * 0.6 + i / 4) % 1 * 4, e = Math.floor(u), d = Math.round((u - e) * s), [px, py] = [[d, 0], [s, d], [s - d, s], [0, s - d]][e];
+      ctx.fillRect(x + px - 2, y + py - 2, 4, 4);
+    }
+    if (age >= 0 && age < 0.9) {
+      const k = 1 - age / 0.9;
+      ctx.globalAlpha = 0.55 * k; ctx.fillStyle = '#fde047'; ctx.fillRect(x - 2, UI.top, s + 4, VP.h);
+      ctx.globalAlpha = k; ctx.fillStyle = '#ffffff'; ctx.fillRect(x, y, s, s);
+      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
+      for (const g of [age * 60, age * 34]) ctx.strokeRect(Math.round(x - g) + 0.5, Math.round(y - g) + 0.5, Math.round(s + g * 2), Math.round(s + g * 2));
+    }
+    ctx.restore();
   }
 
   // 궁극기 · 몰입 컷인: 만화 집중선 띠가 캔버스를 가로지른다
@@ -4288,18 +4323,24 @@
     // 왼쪽 도구 팔레트
     const mvS = C.move_skills.dash;
     const full = p.bond >= C.bond.max && p.tempT <= 0;
+    const need = clippyNeed(), clipOn = run.clippy >= need, blink = Math.floor(time * 6) % 2;
+    if (clipOn && !clipFx.full) clipFx.t0 = time;
+    clipFx.full = clipOn;
     const tools = [
-      { icon: 'bubble', key: 'C', ready: p.meleeCd <= 0, cd: p.meleeCd / C.shout.cooldown, active: p.shoutT > 0 || bubbles.length > 0 },
-      { icon: 'frame', key: 'SH', ready: !p.guardBreak, cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.time), active: !!p.guarding },
-      { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
       { icon: 'dash', key: 'SP', ready: p.moveCd <= 0, cd: p.moveCd / (mvS.cooldown * run.mods.move_cd), active: p.dashT > 0 },
-      { icon: 'stamp', key: 'R', ready: run.clippy >= clippyNeed(), cd: 1 - run.clippy / clippyNeed(), active: p.vapeT > 0 },
+      { icon: 'frame', key: 'SH', ready: !p.guardBreak, cd: 1 - (p.guardHp == null ? 1 : p.guardHp / C.guard.time), active: !!p.guarding },
+      ...TOOL_AT.map((k, i) => { // 지금 든 도구는 밝게. 펜은 Q · E를 한 번 더 누르면 돌아오므로 글쇠를 안 적는다
+        const id = C.tools[k].id, cd = id === 'brush' ? (p.maskCd ? p.maskCd.hold : 0) / C.brush.hold.cooldown : 0;
+        return { icon: id, key: ['', 'Q', 'E'][i], ready: cd <= 0, cd, active: (p.tool || 0) === k };
+      }),
+      { icon: 'bubble', key: 'C', ready: p.meleeCd <= 0, cd: p.meleeCd / C.shout.cooldown, active: p.shoutT > 0 || bubbles.length > 0 },
+      { icon: 'bucket', key: 'F', ready: !(p.lobCd > 0), cd: (p.lobCd || 0) / C.lob.cooldown, active: false },
+      { icon: 'vape', key: 'R', ready: clipOn, fill: Math.min(1, run.clippy / need), fillC: clipOn && blink ? '#fde047' : '#2dd4bf', active: p.vapeT > 0 },
       { icon: 'bolt', key: '', ready: full, cd: 1 - Math.min(1, p.bond / C.bond.max), active: p.tempT > 0 }
     ];
+    if (clipOn) { ctx.globalAlpha = 0.65 + 0.35 * Math.sin(time * 7); pxRound(TOOL.x - 2, toolY(7) - 2, TOOL.s + 4, '#fde047'); ctx.globalAlpha = 1; }
     tools.forEach((t, i) => drawTool(TOOL.x, toolY(i), t));
-    // 도구 1 · 2 · 3: 펜 · 지우개 · 붓 (지금 든 도구는 밝게)
-    ctx.fillStyle = CSP.line; ctx.fillRect(TOOL.x, toolY(6) - 4, TOOL.s, 1);
-    C.tools.forEach((tl, i) => { const cd = tl.id === 'brush' ? (p.maskCd ? p.maskCd.hold : 0) / C.brush.hold.cooldown : 0; drawTool(TOOL.x, toolY(6 + i), { icon: tl.id, key: ['1', 'E', 'Q'][i], ready: cd <= 0, cd, active: (p.tool || 0) === i }); });
+    ctx.fillStyle = CSP.line; for (const i of [2, 5]) ctx.fillRect(TOOL.x, toolY(i) - 4, TOOL.s, 1);
     // 내비게이터(지도): 맨 왼쪽 세로 띠. 칸을 늘려 띠를 꽉 채운다
     const g = floor.map, gap = 1, cw = Math.floor((NAV.w - 2 + gap) / g.grid_w) - gap, ch = Math.floor((VP.h - 18 + gap) / g.grid_h) - gap;
     cspBox(NAV.x, UI.top + 3, NAV.w, VP.h - 6);
@@ -4307,7 +4348,7 @@
     const my = UI.top + 14 + Math.floor((VP.h - 18 - g.grid_h * (ch + gap) + gap) / 2);
     drawNavArt(NAV.x + 1, my, NAV.w - 2, g.grid_h, ch + gap);
     drawMap(NAV.x + 1 + Math.floor((NAV.w - 2 - g.grid_w * (cw + gap) + gap) / 2), my, cw, ch, gap, true, true);
-    // 레이어 패널: 땍꾸 · 몰입 · 골드 · 열쇠 · 클리피 · 아이템
+    // 레이어 패널: 땍꾸 · 열쇠 · 골드 · 몰입 · 클리피 · 아이템
     const { rx, rw, ly, rowH, h: lh } = layerPanel();
     cspBox(rx, ly, rw, lh);
     for (let i = 0; i < 6; i++) {
@@ -4332,13 +4373,16 @@
       ctx.fillStyle = '#f87171'; ctx.fillRect(x + 2, y + 2, Math.max(0, Math.round((6 * cap - 3) * (fill / cap || 0))), 1);
     }
     const syncRatio = p.tempT > 0 ? p.tempT / C.bond.temp_duration : p.bond / C.bond.max;
-    ctx.fillStyle = '#f9a8d4'; ctx.fillRect(rx + 12, thumb(1) + 3, 11, 11);
-    drawSegments(rx + 30, thumb(1) + 12, 10, Math.round(syncRatio * 10), 7, 3, 1, full && Math.floor(time * 6) % 2 ? '#fde047' : '#f9a8d4', '#262626');
+    ctx.fillStyle = '#f9a8d4'; ctx.fillRect(rx + 12, thumb(3) + 3, 11, 11);
+    drawSegments(rx + 30, thumb(3) + 12, 10, Math.round(syncRatio * 10), 7, 3, 1, full && Math.floor(time * 6) % 2 ? '#fde047' : '#f9a8d4', '#262626');
     chip(thumb(2), '#ca8a04', '#facc15', 'G');
-    drawPickup('key', rx + 18, thumb(3) + 8);
+    drawPickup('key', rx + 18, thumb(1) + 8);
     chip(thumb(4), '#facc15', '#2dd4bf', 'C');
-    const need = clippyNeed(), segW = Math.max(2, Math.floor(80 / need) - 1);
-    drawSegments(rx + 30, thumb(4) + 12, need, Math.min(need, run.clippy), segW, 3, 1, run.clippy >= need && Math.floor(time * 6) % 2 ? '#fde047' : '#2dd4bf', '#262626');
+    // 개수는 채팅 글자의 두 배 크기로 오른쪽 끝에
+    const bigNum = (i, s, color, right) => pxText(s, right - pxWidth(s) * 2 - 2, thumb(i) - 6, color, true, 2), nx = rx + rw - 4, of = '/' + need;
+    bigNum(1, String(run.keys), '#fde68a', nx); bigNum(2, String(run.bits), '#facc15', nx);
+    pxText(of, nx - pxWidth(of), thumb(4) + 6, '#d6d3d1'); bigNum(4, String(run.clippy), clipOn && blink ? '#fde047' : '#2dd4bf', nx - pxWidth(of) - 1);
+    drawSegments(rx + 30, thumb(4) + 13, need, Math.min(need, run.clippy), Math.max(1, Math.floor(30 / need) - 1), 3, 1, clipOn && blink ? '#fde047' : '#2dd4bf', '#262626');
     // 아이템: 방금 먹은 것이 썸네일에, 그 전 것들은 줄 오른쪽에 자리가 되는 만큼(버프 글자가 있으면 비운다)
     const got = run.items.slice().reverse(), fit5 = run.buffs.length ? 0 : Math.floor((rw - 74) / 19);
     if (!got.length) { ctx.fillStyle = '#a78bfa'; ctx.fillRect(rx + 13, thumb(5) + 4, 9, 9); }
@@ -4356,6 +4400,7 @@
       ctx.strokeStyle = '#1c1917'; ctx.lineWidth = 1; ctx.strokeRect(VP.x + 7.5, ty0 + 0.5, VP.w - 17, 17);
       ctx.fillStyle = '#d6d3d1'; ctx.fillRect(VP.x + 8, ty0 + 16, Math.round((VP.w - 18) * (tut.i + (tut.okT > 0 ? 1 : 0)) / TUT.length), 1);
     }
+    if (clipOn) drawClipFx(TOOL.x, toolY(7));
     drawLiveHud();
     if (cutIn) drawCutIn();
     drawBossBar();
@@ -4426,9 +4471,9 @@
       for (const it of roomState.pickups) if (it.kind === 'item' && it.item && near(it.x, it.y - 2)) return itemTip(it.item);
       return null;
     }
-    if (mx >= TOOL.x && mx < TOOL.x + TOOL.s) for (let i = 0; i < 6 + C.tools.length; i++) if (my >= toolY(i) && my < toolY(i) + TOOL.s) {
-      const tl = C.tools[i - 6], [key, name, desc] = tl ? [['1', '2 · E', '3 · Q'][i - 6], tl.label, tl.desc] : skillTips(player.form)[i];
-      return tipText(`${key} ${name}`, desc);
+    if (mx >= TOOL.x && mx < TOOL.x + TOOL.s) for (let i = 0; i < 9; i++) if (my >= toolY(i) && my < toolY(i) + TOOL.s) {
+      const tl = C.tools[TOOL_AT[i - 2]], [key, name, desc] = tl ? [['', 'Q ', 'E '][i - 2], tl.label, tl.desc + (i > 2 ? ' · 한 번 더 누르면 펜' : '')] : skillTips(player.form)[i < 2 ? i : i - 3];
+      return tipText(`${key} ${name}`.trim(), desc);
     }
     const { rx, rw, ly, rowH } = layerPanel(), iy = ly + 11 + 5 * rowH;
     if (mx >= rx && mx < rx + rw && my >= iy && my < iy + rowH)
@@ -4455,10 +4500,10 @@
       { l: NAV.x + 3, t: UI.top + 4, s: '내비게이터', c: 'tiny ttl' },
       { l: rx + 3, t: ly + 1, s: '레이어', c: 'tiny ttl' },
       { l: rx + 30, t: lt(0) + 2, s: `<b>${PARTNER.child}</b> <span class="ttl">${state}</span>`, c: 'tiny' },
-      { l: rx + 30, t: lt(1) + 3, s: '몰입', c: 'tiny ttl' },
-      { l: rx + 30, t: lt(2) + 7, s: `골드 <b>${run.bits}</b>`, c: 'tiny' },
-      { l: rx + 30, t: lt(3) + 7, s: `열쇠 <b>${run.keys}</b>`, c: 'tiny' },
-      { l: rx + 30, t: lt(4) + 3, s: `클리피 <b>${run.clippy}/${clippyNeed()}</b>${run.clippy >= clippyNeed() ? ' · R!' : ''}`, c: 'tiny' },
+      { l: rx + 30, t: lt(1) + 7, s: '열쇠', c: 'tiny' },
+      { l: rx + 30, t: lt(2) + 7, s: '골드', c: 'tiny' },
+      { l: rx + 30, t: lt(3) + 3, s: '몰입', c: 'tiny ttl' },
+      { l: rx + 30, t: lt(4) + 4, s: '클리피', c: 'tiny' },
       { l: rx + 30, t: lt(5) + 7, s: `아이템 <b>${run.items.length}</b>${slotText()}`, c: 'tiny' },
       { l: VP.x + 11, t: VP.y + TUT_Y + 4, s: tutShown() ? `<span class="tipn">튜토리얼 ${tut.i + 1}/${TUT.length}</span>땍꾸: ${TUT[tut.i].text}${tut.okT > 0 ? ' ✔' : ''}` : '', c: 'small tip' }
     ];
@@ -4468,14 +4513,14 @@
   }
 
   // 형태의 기술 이름 목록 (Tab 창 · 도감)
-  // 왼쪽 도구 칸 위 여섯(칸 순서대로): [글쇠, 이름, 설명]. 칸에 마우스를 올릴 때와 기술 목록이 같이 쓴다
+  // 왼쪽 도구 칸의 기술 여섯(칸 순서대로, 펜 · 퀵마스크 · 지우개는 빼고): [글쇠, 이름, 설명]. 칸에 마우스를 올릴 때와 기술 목록이 같이 쓴다
   function skillTips(f) {
     const N = Object.assign({}, f.attacks, PARTNER && PARTNER.skill_names || {});
     return [
-      ['C', N.melee, '"악!" 말풍선이 커서 쪽으로 벽까지 날아감 · 적과 장애물을 모두 관통 · 적 탄을 터뜨림'],
-      ['Shift', N.guard, `꾹 누르는 동안(최대 ${C.guard.time}초) 탄 · 적이 몸을 그냥 지나감 · 다 닳으면 ${C.guard.repair_time}초 동안 고침`],
-      ['F', N.lob, `커서 쪽으로 던짐 · 맞은 적은 ${C.lob.stun}초 정지(보스 ${C.lob.boss_stun}초) · 숨은 적을 끌어냄`],
       ['Space', N.move || C.move_skills.dash.label, '미끄러지며 지나가는 길의 적 탄을 지움'],
+      ['Shift', N.guard, `꾹 누르는 동안(최대 ${C.guard.time}초) 탄 · 적이 몸을 그냥 지나감 · 다 닳으면 ${C.guard.repair_time}초 동안 고침`],
+      ['C', N.melee, '"악!" 말풍선이 커서 쪽으로 벽까지 날아감 · 적과 장애물을 모두 관통 · 적 탄을 터뜨림'],
+      ['F', N.lob, `커서 쪽으로 던짐 · 맞은 적은 ${C.lob.stun}초 정지(보스 ${C.lob.boss_stun}초) · 숨은 적을 끌어냄`],
       ['R', N.special || '전자담배의 호흡!', `안개가 깔리고 ${C.vape.time}초 동안 나만 빼고 모두 ${C.vape.slow * 100}% 속도 · 클리피 ${run ? clippyNeed() : C.clippy.need}개를 모으면 사용`],
       ['자동', N.temp || '몰입 모드', `시간이 지나거나 적을 지우면 몰입이 참 · 가득 차면 저절로 ${C.bond.temp_duration}초 동안 강해짐`]
     ];
@@ -4484,7 +4529,7 @@
     const N = Object.assign({}, f.attacks, PARTNER && PARTNER.skill_names || {});
     return `원거리 (마우스 왼쪽) <b>${N.shot}</b> <span class="dim">${C.shot_labels[f.shot]}</span><br>
       ${skillTips(f).slice(0, 5).map(([key, name, desc]) => `${key} <b>${name}</b> <span class="dim">${desc}</span><br>`).join('')}
-      1 · E · Q <b>펜 · 지우개 · 퀵마스크</b> <span class="dim">지우개는 짧게 나가 적 탄을 지우고 적을 밀침(약한 피해) · 퀵마스크는 ${C.brush.hold.life}초 남고 닿은 적은 못 움직임(피해 없음) · 오른쪽 버튼은 레이어 마스크로 적 탄만 지움</span>`;
+      Q · E <b>퀵마스크 · 지우개</b> <span class="dim">한 번 더 누르면 펜 · 지우개는 짧게 나가 적 탄을 지우고 적을 밀침(약한 피해) · 퀵마스크는 ${C.brush.hold.life}초 남고 닿은 적은 못 움직임(피해 없음) · 오른쪽 버튼은 레이어 마스크로 적 탄만 지움</span>`;
   }
 
   const pickupIcons = {};

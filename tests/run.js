@@ -324,6 +324,10 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
     if (!f.lecture.length || !f.story.intro.length || !f.story.boss.length || !f.story.outro.length) throw new Error(f.name + ': 강좌 · 이야기 없음');
   }
 });
+test('보스의 화난 눈 시트: 보스마다 있고 보스 그림과 크기가 같음', () => {
+  const size = p => { const b = fs.readFileSync(path.join(__dirname, '..', p)); return [b.readUInt32BE(16), b.readUInt32BE(20)].join('x'); };
+  for (const b of D.bosses) eq(size(b.sprite.replace('.png', '_eyes.png')), size(b.sprite), b.name);
+});
 test('콘티 컷 나누기: 크기가 다른 네모칸, 모두 이어져 있고 문 · 방 가운데 · 다른 칸을 막지 않음', () => {
   const O = D.config.obstacles.conti_wall, R = { x0: 10, y0: 20, x1: 10 + (D.config.room_tiles.w - 2) * 24, y1: 20 + (D.config.room_tiles.h - 2) * 24 };
   const cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, sizes = new Set();

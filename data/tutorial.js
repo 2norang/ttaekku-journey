@@ -1,6 +1,5 @@
-// guide: 콘티 첫 방에서 이야기 다음에 나오는 이노랑의 조작 안내(처음 한 번). 채팅으로 한 가지씩 시키고, 직접 해 보면 GOOD!!과 함께 다음으로 넘어간다
+// guide: 콘티 첫 방에서 이야기 다음에 나오는 나이트봇의 조작 안내(처음 한 번). 채팅으로 한 가지씩 시키고, 직접 해 보면 GOOD!!과 함께 다음으로 넘어간다
 //   intro · outro: 앞뒤 대사(Enter로 넘김) / steps: rooms의 단계와 같은 모양. key · do는 여럿이면 배열(do는 모두 해야 넘어감)
-//   이노랑은 2스테이지 보스라서 끌려가며 끝난다
 // 연습 스테이지: 작업실의 '연습'에서 연다. 체력은 줄지 않고 마감 시계 · 후원도 멈춘다.
 // layout: 방 한 줄에 하나(모두 S) / rooms: 방마다 차례로 할 일. 비옹(coach)이 text를 한 줄씩 말한다
 //   key: 크게 보여 줄 글쇠(WASD · left · right는 그림) / do: move · fire · dash · guard(1초) · brush(오른쪽 버튼) · mask(Q) · eraser(E) · shout · lob · special · kill(모두 지우기) · go(문 열림) · end(끝)
@@ -13,7 +12,7 @@ GAME_DATA.tutorial = {
   "tiles": { "floor": ["#f5f5f4", "#ecebe9"], "wall": "#a8a29e", "wall_face": "#c4bfba", "door": "#57534e" },
   "layout": ["S", "S", "S"], "enemies": ["slime_blue", "panel_box", "layer_ghost"],
   "guide": {
-    "intro": [["매니저 이노랑", "이노랑이에요! 저도 원고에 빨려 들어왔는데 채팅은 쳐져요. 조작법을 알려 드릴 테니 하나씩 따라 해 보세요!"]],
+    "intro": [["매니저 @nightbot", "삐빅! 나이트봇입니다. 매니저님들이 모두 원고에 들어가셔서 제가 조작법을 안내해요. 하나씩 따라 해 보세요!"]],
     "steps": [
       { "key": ["WASD", "left"], "do": ["move", "fire"], "n": 3, "text": "<span class='gold'><b>WASD</b></span>로 걷고, <span class='gold'><b>마우스 왼쪽</b></span>으로 커서 쪽에 펜을 날려요. 직접 움직이면서 쏴 보세요!" },
       { "key": "Space", "do": "dash", "text": "<span class='gold'><b>Space</b></span>는 대시! 탄이 사방에서 올 때 빠져나와요. 지나간 길의 탄도 지워져요. 한번 달려 보세요!" },
@@ -26,8 +25,8 @@ GAME_DATA.tutorial = {
       { "key": "R", "do": "special", "fill": true, "text": "적이 주는 클리피 10개를 모으면 <span class='gold'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요, 눌러 보세요!" }
     ],
     "outro": [
-      ["매니저 이노랑", "다 해냈어요! 어… 몸이 다음 층 스케치로 끌려가요! 거기서 제가 마감을 독촉하고 있으면 꼭 지워 주세요!"],
-      ["땍꾸", "이노랑님!? …알려 주신 대로 해 볼게요. 금방 데리러 갑니다!", {"expr": "smile"}]
+      ["매니저 @nightbot", "삐빅! 조작 확인 완료. 이제 아래 문으로 내려가면 돼요. 저는 채팅창에서 도배를 막고 있을게요!"],
+      ["땍꾸", "고마워요, 나이트봇! 그럼 다들 데리러 가 볼까요?", {"expr": "smile"}]
     ]
   },
   "rooms": [

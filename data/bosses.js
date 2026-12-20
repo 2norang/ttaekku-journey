@@ -48,7 +48,7 @@ GAME_DATA.bosses = [
         "hp_from": 1.0, 
         "patterns": [
           {"type": "charge", "telegraph": 0.5, "speed": 180, "time": 0.5, "wait": 0.8},
-          {"type": "seek", "count": 4, "radius": 40, "gap": 0.15, "hold": 0.5, "shot_gap": 0.6, "speed": 55, "turn": 1.2, "seek_time": 2, "wait": 1.2},
+          {"type": "seek", "count": 4, "radius": 40, "gap": 0.15, "hold": 0.5, "shot_gap": 0.6, "speed": 82, "turn": 1.2, "seek_time": 2, "wait": 1.2},
           {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 95, "wait": 1.5},
           {"type": "summon", "enemy": "eraser_crumb", "count": 1, "max_adds": 2, "wait": 1.0}
         ]
@@ -58,7 +58,7 @@ GAME_DATA.bosses = [
         "patterns": [
           {"type": "stack", "count": 6, "radius": 40, "gap": 0.12, "hold": 0.6, "speed": 90, "wait": 1.1},
           {"type": "charge", "telegraph": 0.5, "speed": 200, "time": 0.5, "wait": 0.7},
-          {"type": "seek", "count": 6, "radius": 44, "gap": 0.12, "hold": 0.5, "shot_gap": 0.45, "speed": 60, "turn": 1.4, "seek_time": 2, "wait": 1.2},
+          {"type": "seek", "count": 6, "radius": 44, "gap": 0.12, "hold": 0.5, "shot_gap": 0.45, "speed": 90, "turn": 1.4, "seek_time": 2, "wait": 1.2},
           {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 2.0}
         ]
       }

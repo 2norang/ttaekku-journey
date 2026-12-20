@@ -4866,7 +4866,7 @@
     slam: p => `${p.telegraph}초 동안 장판을 보여 준 뒤 ${p.self ? '제 둘레를' : '땍꾸가 있던 자리를'} 내려찍음`,
     pounce: p => `옆으로 뛰어와 ${p.telegraph}초 예고 뒤 덮침${p.count > 1 ? `, ${p.count}번 연속` : ''}`,
     stack: p => `둘레에 탄 ${p.count}개를 쌓았다가 ${p.hold}초 뒤 바깥으로 터뜨림`,
-    seek: p => `둘레에 탄 ${p.count}개를 만든 뒤 ${p.shot_gap}초마다 하나씩 땍꾸 쪽으로 날림. 느리지만 ${p.seek_time}초 동안 따라옴`,
+    seek: p => `둘레에 탄 ${p.count}개를 만든 뒤 ${p.shot_gap}초마다 하나씩 땍꾸 쪽으로 날림. ${p.seek_time}초 동안 따라옴`,
     shock: p => `${p.telegraph}초 뒤 포효가 방 전체로 퍼진다. 초록색 안전 원 안에 있으면 안 맞음`,
     rewind: p => `날아가던 탄을 되돌리고 체력을 최대 ${Math.round(p.heal_max * 100)}% 회복`,
     ink_stream: p => `${p.telegraph}초 예고 뒤 먹물 ${p.count}발을 한 줄로 뿜음${p.repeat > 1 ? `, ${p.repeat}번` : ''}`,

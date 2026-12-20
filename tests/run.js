@@ -202,7 +202,7 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
   }
   for (const b of D.bosses) ok(b.shot_range > 0, b.id + ' 사거리');
 });
-test('난이도: 모든 적 체력 66% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.66); ok(D.config.enemy_bullet.reload_per_extra > 0); });
+test('난이도: 모든 적 체력 79.2% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.792); ok(D.config.enemy_bullet.reload_per_extra > 0); });
 test('도감: 보스 패턴마다 이름이 있다', () => { for (const b of D.bosses) for (const ph of b.phases) for (const p of ph.patterns) ok(D.config.pattern_labels[p.type], b.id + ' ' + p.type); ok(!D.config.options.auto_fire, '자동 사격은 뺐다'); });
 test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.jackpot_chance, 0.2); eq(R.jackpot_bits, 20); ok(R.item_chance + R.jackpot_chance < 1); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
 test('에너지 드링크: 이동 속도 2배', () => eq(itemMods(['energy_drink'], IT).speed, 2));
@@ -301,7 +301,7 @@ test('영구 강화: 사면 조각이 줄고 레벨이 오름, 최대에서 멈�
   eq(Meta.buy(s, up).ok, false);
 });
 test('소리 설정: 예전 저장은 켜짐 100%, 깨진 값은 고친다', () => { eq(JSON.stringify(Meta.normalize({}).sound.bgm), '{"on":true,"vol":10}'); const s = Meta.normalize({ sound: { sfx: { on: false, vol: 99 }, bgm: { vol: 'x' } } }).sound; eq(s.sfx.on, false); eq(s.sfx.vol, 10); eq(s.bgm.vol, 10); });
-test('예고 공격: 1초 보여 준다, 저격 · 회전 · 휘두르기가 다 있다', () => { const S = D.enemies.filter(e => e.strike); S.forEach(e => eq(e.strike.aim, 1, e.id)); eq([...new Set(S.map(e => e.strike.type))].sort().join(), 'snipe,spin,swing'); eq(D.enemies.find(e => e.name === '다시마').strike.type, 'snipe'); });
+test('예고 공격: 1초(리곰은 0.5초) 보여 준다, 저격 · 회전 · 휘두르기가 다 있다', () => { const S = D.enemies.filter(e => e.strike); S.forEach(e => eq(e.strike.aim, e.name === '리곰' ? 0.5 : 1, e.id)); eq([...new Set(S.map(e => e.strike.type))].sort().join(), 'snipe,spin,swing'); eq(D.enemies.find(e => e.name === '다시마').strike.type, 'snipe'); });
 test('감자깡은 숨은 시간의 2배를 밖에 나와 있다', () => { const P = D.enemies.find(e => e.id === 'ink_blot').params; near(P.up_time, 2 * (P.hide_time + P.telegraph)); });
 test('영구 강화 효과가 런 보너스로', () => {
   const s = Meta.normalize({ fragments: 3, upgrades: { start_hp: 2, shop_discount: 2, start_bits: 1 } });

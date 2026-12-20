@@ -677,10 +677,8 @@
       player.hp = Math.min(maxHp(), Math.max(0.5, cp.hp));
       startFloor(cp.floorIndex);
       chatEvent(`이어하기: ${WORLD.floors[cp.floorIndex].name}부터 다시`, 'save');
-    } else if (o.tutorial || (from === 0 && WORLD.deadline && !DIFF.practice && !o.skipTutorial && !seen('tutorial'))) {
-      run.tutorialFromHub = !!o.tutorial;
-      startFloor(0, true);
-    } else startFloor(from);
+    } else if (o.tutorial) startFloor(0, true);
+    else startFloor(from);
     showMsg(stageTitle(), 1.6);
   }
 
@@ -698,7 +696,6 @@
 
   // 런을 끝내고 결과를 저장한다 (쓰러짐 · 클리어 · 포기 모두)
   function endRun(how) {
-    if (mode === 'run') setSeen('tutorial'); // 한 판을 끝냈으면 재도전부터 튜토리얼은 건너뛴다
     talk = null; chatLog = []; renderTalk(); tut = null; toolTip = null; cutIn = null; resetDono(); stroke = null; strokes = [];
     if (mode !== 'run') return;
     const earned = { floorsCleared: run.floorsCleared, bossesKilled: run.bossesKilled, codes: run.codes, fragmentsBonus: run.fragmentsBonus };
@@ -731,7 +728,7 @@
   }
   function buffMult(k) { let m = 1; for (const b of run.buffs || []) if (b.stat === k) m *= b.mult; return m; }
 
-  function startFloor(i, tutorial) { // tutorial: 콘티에 들어가기 전의 연습 스테이지(data/tutorial.js)
+  function startFloor(i, tutorial) { // tutorial: 작업실의 '연습'에서 여는 연습 스테이지(data/tutorial.js)
     run.floorIndex = i;
     const th = tutorial ? D.tutorial : WORLD.floors[i];
     const fseed = (1000 + (i + 1) * 7919) >>> 0; // 지도도 적 배치도 매번 같다
@@ -751,6 +748,7 @@
     arrived = true; arriveFade = 0;
     if (tutorial) return;
     if (th.story) startTalk(th.story.intro);
+    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide') ? 'wait' : null; // 이노랑의 조작 안내(updateGuide)
     if (i === 0) { if (talk) arrived = false; else arriveAtTop(); }
     if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
@@ -1200,6 +1198,8 @@
     const c = CHAT_INK[o.c] ? CHAT_INK[o.c][lit ? 1 : 0] : o.c;
     return o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c } : Object.assign({}, o, { y: o.y + dy, c });
   }
+  // 채팅 프로필: 그림 첫 칸에서 얼굴만 잘라 쓴다 [그림, x, y, 너비, 높이]
+  const CHAT_FACE = { '매니저 이노랑': ['assets/sprites/boss_inorang.png', 11, 2, 25, 22] };
   const CHAT_BG = '#1c1917', CHAT_DIM = 'rgba(0,0,0,0.55)';
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
@@ -1211,7 +1211,7 @@
     const ix = x + 4, iw = w - 8;
     let top = y + 17;
     const lec = lectureText();
-    if (lec) { // 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
+    if (lec && !(talk && floor.guide)) { // 조작 안내 중에는 자리를 비워 준다. 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
       const lay = layoutDoc(parseDoc(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`), ix + 2, top + 2, iw - 4);
       const bh = lay.y - top + 3;
       ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? '#57352f' : '#292524'; ctx.fillRect(ix, top, iw, bh);
@@ -1222,9 +1222,9 @@
     }
     let bottom = y + h - 3;
     if (talk) { // 넘기기 안내
-      const s = `Enter ▶ ${talk.i + 1}/${talk.lines.length}`;
+      const s = `▶ ${talk.i + 1}/${talk.lines.length}`; // 왼쪽의 Esc 안내와 겹치지 않게 짧게
       if (Math.floor(performance.now() / 400) % 2) pxText(s, x + w - 4 - pxWidth(s), bottom - PXF.line, PX.selLine, true);
-      pxText('Esc 건너뛰기', ix, bottom - PXF.line, '#a8a29e');
+      pxText('Esc 닫기', ix, bottom - PXF.line, '#a8a29e');
       bottom -= PXF.line + 2;
     }
     const now = performance.now() / 1000;
@@ -1233,8 +1233,10 @@
     for (let i = chatLog.length - 1; i >= 0 && yy > top; i--) {
       const m = chatLog[i];
       if (m.t0 > now) continue;
+      const face = !m.sys && CHAT_FACE[m.who];
       const name = m.sys ? '' : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="pc${nickColor(m.who)}">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : `${name} ${m.text}`), ix, 0, iw);
+      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : face ? m.text : `${name} ${m.text}`), ix, face ? 28 : 0, iw);
+      if (face) lay.ops.push(...layoutDoc(parseDoc(name), ix + 32, 6, iw - 32).ops); // 얼굴 옆에 이름, 글은 그 아래
       const mh = lay.y + 9; // 줄 사이를 띄운다
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
@@ -1248,7 +1250,13 @@
       const cur = i === chatLog.length - 1 && talk;
       // 매니저: 하늘색 테 상자 · 후원(보스 = 후원한 시청자): 금색 테 상자. 강조되면 바탕이 한 단계 밝아진다
       if (m.dono && !isMgr(m.who)) box(lit ? (cur ? '#6b5413' : '#57450f') : '#3a2f0c', lit ? '#fde047' : '#ca8a04');
-      else if (lit) box(cur ? '#5a4e47' : '#47403b', '#f87171');
+      else if (lit) box(cur ? '#5a4e47' : '#47403b', face ? '#5ec8ff' : '#f87171');
+      if (face) { // 매니저 파란 테
+        const [src, sx, sy, sw, sh] = face, img = sprite(src);
+        ctx.fillStyle = '#3b82f6'; ctx.fillRect(ix + 1, dy + 2, sw + 2, sh + 2);
+        ctx.fillStyle = '#dbeafe'; ctx.fillRect(ix + 2, dy + 3, sw, sh);
+        if (img) ctx.drawImage(img, sx, sy, sw, sh, ix + 2, dy + 3, sw, sh);
+      }
       for (const o of lay.ops) drawOp(chatOp(o, dy + 2, lit));
       if (focus && !m.focus) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
     }
@@ -1262,7 +1270,13 @@
     else return;
     renderTalk();
   }
-  // ---------- 튜토리얼: 콘티 앞의 연습 스테이지(data/tutorial.js). 비옹이 옆을 떠다니며 한 줄씩 말하고, 해 보면 넘어간다 ----------
+  // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 이노랑이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
+  function updateGuide() { // 대사가 흐르는 동안에는 불리지 않는다
+    if (!floor.guide || !arrived || arriveFade > 0) return;
+    if (floor.guide === 'wait') { floor.guide = 'on'; startTalk(D.tutorial.guide); }
+    else { floor.guide = null; setSeen('guide'); }
+  }
+  // ---------- 연습: 작업실에서 여는 연습 스테이지(data/tutorial.js). 비옹이 옆을 떠다니며 한 줄씩 말하고, 해 보면 넘어간다 ----------
   let tut = null, cutIn = null; // tut: 지금 방의 진행 { i 단계, t, moved, guardT, okT, ev }. 방마다 따로 둔다(roomState.tut)
   let toolTip = null; // 콘티에서 처음 한 번 알려 주는 도구 팁 { tool, key, text, t }
   const coach = { x: 0, y: 0, side: 1 }; // 비옹의 자리
@@ -1318,11 +1332,10 @@
     if (s.do === 'end') leaveTutorial();
     else { tut.okT = 0.9; SFX.uiSelect(); }
   }
-  // 연습을 마치거나 건너뛴다: 작업실에서 왔으면 작업실로, 처음이면 새 판으로 콘티부터(연습에서 한 일은 남지 않는다)
+  // 연습을 마치거나 건너뛰면 작업실로(연습에서 한 일은 남지 않는다)
   function leaveTutorial() {
-    const back = run.tutorialFromHub, seed = run.seed;
-    setSeen('tutorial'); tut = null; chatLog = []; cutIn = null; stroke = null; strokes = []; resetDono();
-    if (back) { paused = false; goHub(); } else newRun(seed, { skipTutorial: true, at: 0 });
+    tut = null; chatLog = []; cutIn = null; stroke = null; strokes = []; resetDono();
+    paused = false; goHub();
   }
   // 글쇠 그림(왼쪽 위 x, y). 너비를 돌려준다
   function drawKeyArt(k, x, y, col) {
@@ -5370,6 +5383,7 @@
       if (lectureT > 0) lectureT -= dt;
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
+      updateGuide();
       if (mode === 'run' && !floor.tutorial) updateDono(dt); if (chatFocusT > 0) chatFocusT -= dt;
       updateIdleVoice(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때

@@ -7,7 +7,7 @@ GAME_DATA.config = {
   "room_tiles": { "w": 19, "h": 21 },
   "small_rooms": { "treasure": { "w": 7, "h": 7 }, "shop": { "w": 7, "h": 9 }, "event": { "w": 7, "h": 7 }, "curse": { "w": 7, "h": 7 }, "secret": { "w": 7, "h": 7 }, "roulette": { "w": 7, "h": 7 } },
   "item_margin": 20,
-  "roulette_room": { "price": 5, "item_chance": 0.3, "jackpot_chance": 0.15, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
+  "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.13, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
 
   "player": {
     "base_move_speed": 80,

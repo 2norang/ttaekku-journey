@@ -1110,7 +1110,7 @@
     const ped = touchedPedestal(), R = C.roulette_room, pct = v => Math.round(v * 100) + '%';
     if (!ped && !nearRoulette()) return;
     const html = ped ? `<b>${ITEM[ped.item].name}</b><br>${ITEM[ped.item].desc}<br><span class="red"><b>Space 먹기</b></span>`
-      : `<b>룰렛 · 한 판에 ${R.price}골드</b><br>아이템 ${pct(R.item_chance)}<br>잭팟(골드 ${R.jackpot_bits}) ${pct(R.jackpot_chance)}<br>하트 반 개 ${pct(1 - R.item_chance - R.jackpot_chance)}<br><span class="red"><b>${run.bits < R.price ? `골드 부족 (${run.bits}/${R.price})` : '발자국 위에 서면<br>돌아갑니다'}</b></span>`;
+      : `<b>룰렛 · 한 판에 ${R.price}골드</b><br>아이템 ${pct(R.item_chance)}<br>잭팟(골드 ${R.jackpot_bits}) ${pct(R.jackpot_chance)}<br>하트 반 개 ${pct(R.heal_chance)}<br>꽝 ${pct(1 - R.item_chance - R.jackpot_chance - R.heal_chance)}<br><span class="red"><b>${run.bits < R.price ? `골드 부족 (${run.bits}/${R.price})` : '발자국 위에 서면<br>돌아갑니다'}</b></span>`;
     const tw = ped ? Math.min(210, VP.w - 110) : 124, lay = layoutDoc(parseDoc(html), 0, 0, tw);
     const ix = VIEW.cx + (itemX() - cam.x) * VIEW.z, iy = VIEW.cy + ((ped ? pedestalY() - 24 : FCY - 24) - cam.y) * VIEW.z;
     const w = tw + 62, h = Math.max(44, lay.y + 10), t = performance.now() / 1000;
@@ -1128,7 +1128,7 @@
     }
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x + 24, y + Math.round(h / 2)); ctx.scale(3, 3);
     if (ped) drawItemGem(0, 0, ped.item);
-    else [['#facc15', 0, R.item_chance], ['#16a34a', R.item_chance, R.item_chance + R.jackpot_chance], ['#fecdd3', R.item_chance + R.jackpot_chance, 1]].forEach(([c, a, b]) => { // 원판과 같은 색 · 넓이
+    else rouletteCuts().map((a, i, L) => [ROULETTE_COLORS[i], a, L[i + 1]]).slice(0, -1).forEach(([c, a, b]) => { // 원판과 같은 색 · 넓이
       ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 7, (a * 2 - 0.5) * Math.PI, (b * 2 - 0.5) * Math.PI); ctx.fill();
     });
     ctx.restore();
@@ -1361,28 +1361,28 @@
     drawShadow(coach.x, coach.y, S * 0.5);
     drawBody(coach.x, coach.y, S, d.color, '', { sprite: d.sprite, facing: -coach.side, h: 8 + Math.sin(time * 3) * 2 });
   }
-  function drawCoachBubble() { // 비옹 바깥쪽의 큰 말풍선(2배): 지금 배우는 글쇠 하나와 한 줄
+  // 맵을 가리지 않게: 글은 방 왼쪽 바깥(LIVE 배지 아래)의 작은 칸에, 맵 안에는 비옹 머리 위의 작은 글쇠만
+  function drawCoachBubble() {
+    coach.box = null;
     if (!coachOn() || paused || quitMenu) return;
-    const ok = tut && tut.okT > 0, s = tut ? tutSteps()[tut.i] : toolTip, Z = 2, w = 180, pad = 8;
-    const head = tut ? `연습 ${room.y + 1}/${D.tutorial.rooms.length}` : '도구 팁', keyH = !s.key ? 14 : s.key === 'WASD' ? 46 : 22;
-    const lay = layoutDoc(parseDoc(ok ? '<b>좋아요!</b>' : s.text), pad, pad + keyH + 6, w - pad * 2), h = lay.y + pad - 2;
-    const cx = VIEW.cx + (coach.x - cam.x) * VIEW.z, cy = VIEW.cy + (coach.y - 24 - cam.y) * VIEW.z, gap = 22 * VIEW.z;
-    const x = Math.round(Math.max(VP.x + 6, Math.min(VP.x + VP.w - w * Z - 6, coach.side > 0 ? cx + gap : cx - gap - w * Z)));
-    const y = Math.round(Math.max(VP.y + 34, Math.min(VP.y + VP.h - h * Z - 34, cy - h * Z / 2)));
-    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x, y); ctx.scale(Z, Z);
-    ctx.fillStyle = PX.line; ctx.fillRect(-1, -1, w + 2, h + 2);
-    ctx.fillStyle = ok ? '#dcfce7' : PX.white; ctx.fillRect(0, 0, w, h);
-    const ty = Math.max(6, Math.min(h - 6, Math.round((cy - y) / Z))); // 비옹 쪽 꼬리
-    for (let i = 0; i < 5; i++) {
-      const hh = 8 - i * 2, tx = coach.side > 0 ? -1 - i : w + i;
-      ctx.fillStyle = PX.line; ctx.fillRect(tx, ty - hh / 2 - 1, 1, hh + 2);
-      if (hh > 0) { ctx.fillStyle = ok ? '#dcfce7' : PX.white; ctx.fillRect(tx, ty - hh / 2, 1, hh); }
-    }
-    const kw = s.key ? drawKeyArt(s.key, pad, pad, ok ? '#15803d' : PX.red) + 8 : 0;
-    pxText('비옹', pad + kw, pad + Math.round((keyH - PXF.line) / 2), '#1d4ed8', true);
-    pxText(head, pad + kw + pxWidth('비옹', true) + 6, pad + Math.round((keyH - PXF.line) / 2), PX.dim);
+    const ok = tut && tut.okT > 0, s = tut ? tutSteps()[tut.i] : toolTip, pad = 7, bg = ok ? '#dcfce7' : PX.white;
+    const room0 = VIEW.cx + (RX - cam.x) * VIEW.z, w = Math.round(Math.max(150, Math.min(190, room0 - VP.x - 14))), x = VP.x + 7, y = VP.y + 30;
+    const head = tut ? `연습 ${room.y + 1}/${D.tutorial.rooms.length}` : '도구 팁', keyH = !s.key ? 14 : s.key === 'WASD' ? 46 : 22, art = ok ? '#15803d' : PX.red;
+    const lay = layoutDoc(parseDoc(ok ? '<b>좋아요!</b>' : s.text), x + pad, y + pad + keyH + 6, w - pad * 2), h = Math.round(lay.y - y + pad - 2);
+    coach.box = [x, y, w, h];
+    ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+    const tx = x + pad + (s.key ? drawKeyArt(s.key, x + pad, y + pad, art) + 8 : 0), ty = y + pad + Math.round((keyH - PXF.line) / 2);
+    pxText('비옹', tx, ty, '#1d4ed8', true); pxText(head, tx + pxWidth('비옹', true) + 6, ty, PX.dim);
     for (const o of lay.ops) drawOp(o);
-    ctx.restore();
+    if (s.key) { // 비옹 머리 위
+      const kw = s.key === 'WASD' ? 70 : s.key === 'left' || s.key === 'right' ? 18 : Math.max(22, pxWidth(s.key, true) + 12), d = ENEMY[D.tutorial.coach];
+      const size = d.draw_size || d.size, bx = VIEW.cx + (coach.x - cam.x) * VIEW.z, top = VIEW.cy + (coach.y - size - 12 - cam.y) * VIEW.z - keyH - 6, side = top < VP.y + 6; // 맵 맨 위라 자리가 없으면 얼굴 대신 바깥쪽 옆에
+      const kx = Math.round(!side ? bx - kw / 2 : coach.side > 0 ? bx + size * VIEW.z / 2 + 8 : bx - size * VIEW.z / 2 - 8 - kw), ky = Math.round(side ? VP.y + 12 : top);
+      ctx.fillStyle = PX.line; ctx.fillRect(kx - 5, ky - 5, kw + 10, keyH + 10);
+      ctx.fillStyle = bg; ctx.fillRect(kx - 4, ky - 4, kw + 8, keyH + 8);
+      drawKeyArt(s.key, kx, ky, art);
+    }
     if (tut) { const t = 'Esc 연습 건너뛰기', tw = pxWidth(t, true); outlineText(t, VP.x + VP.w - tw - 10, VP.y + VP.h - 22, PX.white); }
   }
   function lectureText() {
@@ -1623,7 +1623,9 @@
     if (k.ok) chooseShop(sel);
   }
 
-  // ---------- 룰렛 방: 올라설 때마다 골드를 내고 한 판. 소재(아이템) · 잭팟(골드) · 하트 반 개 ----------
+  // ---------- 룰렛 방: 올라설 때마다 골드를 내고 한 판. 소재(아이템) · 잭팟(골드) · 하트 반 개 · 꽝 ----------
+  const ROULETTE_WINS = ['item', 'jackpot', 'heart', null], ROULETTE_COLORS = ['#facc15', '#16a34a', '#fecdd3', '#a8a29e'];
+  function rouletteCuts() { const R = C.roulette_room, a = R.item_chance, b = a + R.jackpot_chance; return [0, a, b, b + R.heal_chance, 1]; } // 칸 경계: 넓이 = 확률
   function updateRoulette(dt) {
     if (room.type !== 'roulette') return;
     const R = C.roulette_room, s = roomState.slot || (roomState.slot = { a: 0, t: 0, win: null });
@@ -1634,11 +1636,11 @@
       s.a = s.to % (Math.PI * 2);
       if (s.win === 'item') { const id = drawItem(); chatEvent(`룰렛 당첨! 소재 획득: ${ITEM[id].name}`, 'dono'); pickUpItem(id); }
       else if (s.win === 'jackpot') { run.bits += R.jackpot_bits; SFX.item(); showMsg(`잭팟! 골드 +${R.jackpot_bits}`, 1.4); chatEvent(`룰렛 잭팟! 골드 ${R.jackpot_bits}`, 'dono'); }
-      else { // 나머지는 하트 반 개(체력이 가득하면 그대로)
+      else if (s.win === 'heart') { // 하트 반 개(체력이 가득하면 그대로)
         const full = player.hp >= maxHp();
         player.hp = Math.min(maxHp(), player.hp + R.heal); SFX.item();
         showMsg(full ? '하트 반 개! 체력이 이미 가득합니다' : '하트 반 개!', 1.2); chatEvent(`룰렛 결과: 하트 반 개${full ? ' (체력 가득)' : ''}`, 'clear');
-      }
+      } else { SFX.uiError(); showMsg('꽝!', 1); voice('roulette_bad'); }
       return;
     }
     if (Math.hypot(player.x - itemX(), player.y - FCY - 24) >= 10) { if (player.touch === s) player.touch = null; return; }
@@ -1646,10 +1648,10 @@
     player.touch = s;
     if (run.bits < R.price) { beep(120, 0.15, 'square', 0.4); showMsg(`골드가 모자랍니다 (${run.bits}/${R.price})`, 1); return; }
     run.bits -= R.price; s.t = R.spin_time;
-    // 원판은 0부터 소재 · 잭팟 · 하트 순서. 바늘(맨 위)이 결과 칸 안쪽에 오게 멈출 각도를 정한다
-    const roll = run.rng(), jack = R.item_chance + R.jackpot_chance;
-    s.win = roll < R.item_chance ? 'item' : roll < jack ? 'jackpot' : 'heart';
-    const [lo, hi] = s.win === 'item' ? [0, R.item_chance] : s.win === 'jackpot' ? [R.item_chance, jack] : [jack, 1];
+    // 원판은 0부터 소재 · 잭팟 · 하트 · 꽝 순서. 바늘(맨 위)이 결과 칸 안쪽에 오게 멈출 각도를 정한다
+    const cuts = rouletteCuts(), roll = run.rng(), k = roll < cuts[1] ? 0 : roll < cuts[2] ? 1 : roll < cuts[3] ? 2 : 3;
+    s.win = ROULETTE_WINS[k];
+    const lo = cuts[k], hi = cuts[k + 1];
     const at = lo + (hi - lo) * (0.15 + Math.random() * 0.7);
     s.to = Math.PI * 2 * (6 - at); s.turn = s.to - s.a;
     SFX.item(); voice('roulette_spin');
@@ -1667,14 +1669,14 @@
     }
     ctx.fillStyle = '#44403c'; ctx.fillRect(x - 2, y + r, 4, 10); ctx.fillRect(x - 8, y + r + 9, 16, 3);
     ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.fill();
-    // 칸 넓이 = 확률: 노랑 소재 · 초록 잭팟 · 분홍 하트
-    const jack = R.item_chance + R.jackpot_chance, cuts = [0, R.item_chance, jack, 1];
+    // 칸 넓이 = 확률: 노랑 소재 · 초록 잭팟 · 분홍 하트 · 회색 꽝
+    const cuts = rouletteCuts();
     for (let i = 0; i < cuts.length - 1; i++) {
       const a0 = s.a - Math.PI / 2 + cuts[i] * Math.PI * 2, a1 = s.a - Math.PI / 2 + cuts[i + 1] * Math.PI * 2, am = (a0 + a1) / 2;
-      ctx.fillStyle = ['#facc15', '#16a34a', '#fecdd3'][i];
+      ctx.fillStyle = ROULETTE_COLORS[i];
       ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a0, a1); ctx.closePath(); ctx.fill();
       if (i < 2) { ctx.fillStyle = i ? '#fde047' : '#7c3aed'; ctx.fillRect(Math.round(x + Math.cos(am) * 8) - 2, Math.round(y + Math.sin(am) * 8) - 2, 5, 5); } // 보라 = 소재, 노랑 = 골드
-      else drawHeart(Math.round(x + Math.cos(am) * 8) - 3, Math.round(y + Math.sin(am) * 8) - 3, 1, 0.5);
+      else if (i === 2) { ctx.fillStyle = '#dc2626'; const hx = Math.round(x + Math.cos(am) * 8) - 2, hy = Math.round(y + Math.sin(am) * 8) - 2; ctx.fillRect(hx, hy, 2, 1); ctx.fillRect(hx + 3, hy, 2, 1); ctx.fillRect(hx, hy + 1, 5, 2); ctx.fillRect(hx + 1, hy + 3, 3, 1); ctx.fillRect(hx + 2, hy + 4, 1, 1); } // 작은 하트
     }
     ctx.fillStyle = '#1c1917'; ctx.fillRect(x - 2, y - 2, 4, 4);
     ctx.fillStyle = '#dc2626'; for (let i = 0; i < 4; i++) ctx.fillRect(x - 3 + i, y - r - 5 + i, 7 - i * 2, 1); // 바늘
@@ -5471,7 +5473,7 @@
   // 확인용 (콘솔에서 상태 보기)
   window.__game = {
     get player() { return player; }, get enemies() { return enemies; }, get run() { return run; },
-    get floorBox() { return FLOOR; }, get tut() { return tut; }, get toolTip() { return toolTip; }, tutStep: () => tutSteps()[tut.i],
+    get floorBox() { return FLOOR; }, get coach() { return coach; }, get tut() { return tut; }, get toolTip() { return toolTip; }, tutStep: () => tutSteps()[tut.i],
     get floor() { return floor; }, get room() { return room; }, get roomState() { return roomState; },
     get evoMenu() { return evoMenu; }, get choiceMenu() { return choiceMenu; }, get pxDocState() { return { html: pxDoc.html, y: layoutDoc(parseDoc(pxDoc.html), 20, 27, W - 40).y, max: H - 12 }; }, dexEntries, get quitMenu() { return quitMenu; }, get mode() { return mode; },
     get save() { return save; }, get hub() { return hub; }, get pxHits() { return pxDoc && pxDoc.hits; }, get dono() { return dono; }, get result() { return result; },

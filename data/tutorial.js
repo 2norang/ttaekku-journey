@@ -1,31 +1,50 @@
-// guide: 콘티 첫 방에서 이야기 다음에 나오는 나이트봇의 조작 안내(처음 한 번). 채팅으로 한 가지씩 시키고, 직접 해 보면 GOOD!!과 함께 다음으로 넘어간다
-//   intro · outro: 앞뒤 대사(Enter로 넘김) / steps: rooms의 단계와 같은 모양. key · do는 여럿이면 배열(do는 모두 해야 넘어감)
+// guide: 콘티 첫 방에서 이야기 다음에 나오는 나이트봇의 조작 안내(처음 한 번). 채팅에 있던 나이트봇이 맵으로 날아와 말풍선으로 시키고, 직접 연습 상대가 된다
+//   intro · outro: 앞뒤 대사(Enter로 넘김) / cheer: 해냈을 때 올라오는 시청자 채팅
+//   steps: text 처음 보이는 설명 → tip 짧은 안내로 줄어듦 / act: 나이트봇이 하는 일(src/game.js AI.nightbot) / drag: 끌어서 그리는 시범(erase 오른쪽 버튼 · hold 퀵마스크)
+//     do(여럿이면 모두): move · hit 맞히기 · dodge 탄을 대시로 뚫기 · bump 대시로 들이받기 · pass Shift로 통과 · block 마스크로 탄 막기 · hold 묶기 · push 지우개로 밀기 · pierce 외침으로 둘 이상 꿰뚫기 · stun 페인트로 멈추기 · special · slow
+// bot: 나이트봇의 몸. 연습 스테이지에서도 땍꾸 옆을 떠다닌다
 // 연습 스테이지: 작업실의 '연습'에서 연다. 체력은 줄지 않고 마감 시계 · 후원도 멈춘다.
-// layout: 방 한 줄에 하나(모두 S) / rooms: 방마다 차례로 할 일. 비옹(coach)이 text를 한 줄씩 말한다
+// layout: 방 한 줄에 하나(모두 S) / rooms: 방마다 차례로 할 일. 나이트봇이 text를 한 줄씩 말한다
 //   key: 크게 보여 줄 글쇠(WASD · left · right는 그림) / do: move · fire · dash · guard(1초) · brush(오른쪽 버튼) · mask(Q) · eraser(E) · shout · lob · special · kill(모두 지우기) · go(문 열림) · end(끝)
 //   n: 몇 번 하면 넘어가나 / spawn: [적, 방 가운데에서 x, y] / hp_mult: 그 적의 체력 배수 / fill: 클리피를 채워 준다
 // tips: 콘티의 일반 방(wave 번호)에서 그 도구를 처음 쓸 때까지 t초 동안 띄우는 팁. 조작 설명은 적이 없는 첫 방에서만 하므로 비워 둔다
 //   예: { "wave": 0, "tool": "eraser", "key": "E", "t": 14, "text": "<b>E</b>는 지우개." }
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.tutorial = {
-  "name": "방송 전 연습", "gimmick": "none", "coach": "layer_ghost", "enemy_name": "연습 낙서",
+  "name": "방송 전 연습", "gimmick": "none", "enemy_name": "연습 낙서",
   "tiles": { "floor": ["#f5f5f4", "#ecebe9"], "wall": "#a8a29e", "wall_face": "#c4bfba", "door": "#57534e" },
+  "bot": { "id": "nightbot", "name": "나이트봇", "behavior": "nightbot", "hp": 99, "speed": 60, "contact_damage": 0.5, "size": 26, "draw_size": 32, "sprite": "assets/sprites/nightbot_body.png", "color": "#ffffff", "params": {} },
   "layout": ["S", "S", "S"], "enemies": ["slime_blue", "panel_box", "layer_ghost"],
   "guide": {
-    "intro": [["매니저 @nightbot", "삐빅! 나이트봇입니다. 매니저님들이 모두 원고에 들어가셔서 제가 조작법을 안내해요. 하나씩 따라 해 보세요!"]],
+    "intro": [
+      ["매니저 @nightbot", "삐빅! 나이트봇입니다. 매니저님들이 모두 원고에 들어가셔서 제가 조작법을 안내해요."],
+      ["매니저 @nightbot", "글로만 보면 어렵죠? 제가 직접 들어갈게요. 맞아도 체력은 안 줄어요!"]
+    ],
+    "cheer": ["나이스!", "오 잘한다", "땍꾸님 손 풀렸다", "나이트봇 귀여워", "이거지 ㅋㅋ", "바로 하시네"],
     "steps": [
-      { "key": ["WASD", "left"], "do": ["move", "fire"], "n": 3, "text": "<span class='gold'><b>WASD</b></span>로 걷고, <span class='gold'><b>마우스 왼쪽</b></span>으로 커서 쪽에 펜을 날려요. 직접 움직이면서 쏴 보세요!" },
-      { "key": "Space", "do": "dash", "text": "<span class='gold'><b>Space</b></span>는 대시! 탄이 사방에서 올 때 빠져나와요. 지나간 길의 탄도 지워져요. 한번 달려 보세요!" },
-      { "key": "Shift", "do": "guard", "text": "<span class='gold'><b>Shift</b></span>를 누르는 동안 적도 탄도 나를 통과해요. 1초만 꾹 눌러 보세요!" },
-      { "key": "right", "do": "brush", "text": "<span class='gold'><b>마우스 오른쪽</b></span>을 누른 채 끌면 그 자리가 탄을 막아요. 앞에 쓱 칠해 보세요!" },
-      { "key": ["Q", "left"], "do": "mask", "text": "<span class='gold'><b>Q</b></span>는 퀵마스크! 칠한 자리에 닿은 적은 못 움직여요. Q를 누르고 <span class='gold'><b>마우스 왼쪽</b></span>으로 끌어 보세요!" },
-      { "key": ["E", "left"], "do": "eraser", "text": "<span class='gold'><b>E</b></span>는 지우개! 바짝 붙은 적을 밀쳐 내고 가까운 탄도 지워요. E를 누르고 <span class='gold'><b>마우스 왼쪽</b></span>으로 휘둘러 보세요!" },
-      { "key": "C", "do": "shout", "text": "<span class='gold'><b>C</b></span>는 외침! 말풍선이 적을 모두 뚫고 날아가요. 여럿이 몰려올 때 좋아요. 크게 외쳐 보세요!" },
-      { "key": "F", "do": "lob", "text": "<span class='gold'><b>F</b></span>는 페인트통! 커서 쪽으로 던지면 맞은 적이 3초 멈춰요. 하나 던져 보세요!" },
-      { "key": "R", "do": "special", "fill": true, "text": "적이 주는 클리피 10개를 모으면 <span class='gold'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요, 눌러 보세요!" }
+      { "key": ["WASD", "left"], "do": ["move", "hit"], "n": 3, "act": "drift", "tip": "걸으면서 저를 맞혀요",
+        "text": "<span class='red'><b>WASD</b></span>로 걷고 <span class='red'><b>마우스 왼쪽</b></span>으로 커서 쪽에 펜을 날려요. 움직이면서 저를 3번 맞혀 보세요!" },
+      { "key": "Space", "do": "dodge", "act": "fan", "tip": "탄이 오면 대시로 뚫어요",
+        "text": "<span class='red'><b>Space</b></span>는 대시! 지나간 길의 탄을 지워요. 제가 탄을 쏠 테니 그 사이를 뚫고 나와 보세요!" },
+      { "key": "Space", "do": "bump", "act": "drift", "tip": "저한테 대시로 쾅!",
+        "text": "대시는 <span class='red'><b>공격</b></span>도 돼요! 부딪힌 적은 다치고 밀려나요. 저를 향해 달려와 쾅 부딪혀 보세요!" },
+      { "key": "Shift", "do": "pass", "act": "rush", "tip": "제가 돌진하면 꾹 눌러요",
+        "text": "<span class='red'><b>Shift</b></span>를 누르는 동안 적도 탄도 나를 통과해요. 제가 돌진하면 꾹 누르고 계세요!" },
+      { "key": "right", "do": "block", "n": 3, "act": "stream", "drag": "erase", "tip": "오른쪽 버튼을 누른 채 끌어 탄을 막아요",
+        "text": "<span class='red'><b>마우스 오른쪽</b></span>을 누른 채 <span class='red'><b>쭉 끌면</b></span> 선이 그려져요. 그 선이 탄을 막아요. 저와 땍꾸님 사이에 그어 보세요!" },
+      { "key": ["Q", "left"], "do": "hold", "act": "follow", "drag": "hold", "tip": "Q 누르고, 왼쪽 버튼을 누른 채 저한테 끌어요",
+        "text": "<span class='red'><b>Q</b></span>를 누르고 <span class='red'><b>마우스 왼쪽</b></span>을 누른 채 <span class='red'><b>쭉 끌면</b></span> 퀵마스크! 선에 닿은 적은 못 움직여요. 제 몸 위로 그어 보세요!" },
+      { "key": ["E", "left"], "do": "push", "act": "cling", "tip": "E 누르고, 붙은 저를 왼쪽 클릭",
+        "text": "<span class='red'><b>E</b></span>는 지우개! 바짝 붙은 적을 밀쳐 내고 가까운 탄도 지워요. E를 누르고 <span class='red'><b>마우스 왼쪽</b></span>으로 저를 밀어내 보세요!" },
+      { "key": "C", "do": "pierce", "act": "line", "tip": "커서를 저한테 두고 외쳐요",
+        "text": "<span class='red'><b>C</b></span>는 외침! 말풍선이 커서 쪽으로 적을 모두 뚫고 날아가요. 꼬마 봇을 부를 테니 한 번에 꿰뚫어 보세요!" },
+      { "key": "F", "do": "stun", "act": "run", "tip": "커서를 저한테 두고 던져요",
+        "text": "<span class='red'><b>F</b></span>는 페인트통! 커서 자리에 떨어지고, 맞은 적은 3초 멈춰요. 돌아다니는 저를 맞혀 보세요!" },
+      { "key": "R", "do": ["special", "slow"], "fill": true, "act": "ring", "tip": "R로 느리게 만들고 버텨요",
+        "text": "적이 주는 클리피 10개를 모으면 <span class='red'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요. 탄이 쏟아질 때 눌러 보세요!" }
     ],
     "outro": [
-      ["매니저 @nightbot", "삐빅! 조작 확인 완료. 이제 아래 문으로 내려가면 돼요. 저는 채팅창에서 도배를 막고 있을게요!"],
+      ["매니저 @nightbot", "삐빅! 조작 확인 완료. 저는 채팅창에서 도배를 막고 있을게요. 이제 아래 문으로 내려가면 돼요!"],
       ["땍꾸", "고마워요, 나이트봇! 그럼 다들 데리러 가 볼까요?", {"expr": "smile"}]
     ]
   },

@@ -479,6 +479,7 @@
   function stunEnemy(e, color) {
     const L = C.lob;
     if (e.dead || e.hidden || (e.isBoss && (e.invulnT > 0 || e.stunSafe > 0))) return;
+    if (e.bot) tutMark('stun');
     e.stunT = e.isBoss ? L.boss_stun : L.stun;
     if (e.isBoss) e.stunSafe = L.boss_stun + L.boss_immune;
     e.stunColor = color; e.stunArt = null; e.stunFace = player.x < e.x ? -1 : 1; e.kx = e.ky = 0;
@@ -745,12 +746,13 @@
     };
     for (const d of [BOSS[th.boss], ...th.enemies.map(id => ENEMY[id])]) if (d) sprite(d.sprite); // 처음 나올 때 그림이 늦지 않게
     if (BOSS[th.boss]) sprite(bossEyes(BOSS[th.boss].sprite)); // 연습 스테이지에는 보스가 없다
+    if (tutorial || i === 0) sprite(D.tutorial.bot.sprite);
     enterRoom(map.start, null);
     lectureT = 3;
     arrived = true; arriveFade = 0;
     if (tutorial) return;
     if (th.story) startTalk(th.story.intro);
-    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide_try') ? 'wait' : null; // 나이트봇의 조작 안내(updateGuide). 글만 있던 옛 안내의 기록('guide')은 치지 않는다
+    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide_bot') ? 'wait' : null; // 나이트봇의 조작 안내(updateGuide). 옛 안내들의 기록('guide' · 'guide_try')은 치지 않는다
     if (i === 0) { if (talk) arrived = false; else arriveAtTop(); }
     if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
@@ -1018,7 +1020,7 @@
       outlineText(s, x, sy, c);
     };
     for (const e of enemies) {
-      if (e.spawnT > 0 || e.hidden || e.dead) continue;
+      if (e.spawnT > 0 || e.hidden || e.dead || e.bot) continue;
       const size = e.def.size * (e.sizeMult || 1);
       tag(e.x, e.y - size - (e.h || 0) - 7, enemyName(e), e.isBoss ? '#fde047' : PX.white);
     }
@@ -1139,22 +1141,28 @@
   }
   function drawSayBubble() {
     if (!talk || !talk.say || !player) return;
-    const bw = Math.min(230, VP.w - 16);
-    const lay = layoutDoc(parseDoc(`<span class="${talk.by ? 'sky' : 'red'}"><b>${talk.by ? enemyName(talk.by) : '땍꾸'}</b></span> ${talk.say}`), 0, 0, bw - 12);
-    let tw = 0; for (const o of lay.ops) if (o.t) tw = Math.max(tw, o.x + pxWidth(o.t, o.b) * (o.z || 1));
+    const at = talk.by || player;
+    sayBubble(at, talk.by ? drawSizeOf(at) + (at.h || 0) : AVATAR_SIZE * 0.95, `<span class="${talk.by ? 'sky' : 'red'}"><b>${talk.by ? enemyName(talk.by) : '땍꾸'}</b></span> ${talk.say}`, performance.now() / 1000 - talk.t0);
+  }
+  // at 머리 위의 말풍선. keys: 글 위에 크게 그릴 글쇠 [[글쇠, 색] …] / under: 자리가 있으면 발밑에 띄운다
+  function sayBubble(at, tall, html, age, keys, under) {
+    const bw = Math.min(230, VP.w - 16), keyH = !keys ? 0 : (keys.some(k => k[0] === 'WASD') ? 46 : 22) + 6;
+    const lay = layoutDoc(parseDoc(html), 0, keyH, bw - 12);
+    let tw = keys ? keys.reduce((a, k) => a + keyArtW(k[0]) + 12, -12) : 0; for (const o of lay.ops) if (o.t) tw = Math.max(tw, o.x + pxWidth(o.t, o.b) * (o.z || 1));
     const w = Math.min(bw, Math.max(60, tw + 12)), h = lay.y + 8;
-    const at = talk.by || player, tall = talk.by ? drawSizeOf(at) + (at.h || 0) : AVATAR_SIZE * 0.95;
     const px = Math.round(VIEW.cx + (at.x - cam.x) * VIEW.z), py = Math.round(VIEW.cy + (at.y - tall - cam.y) * VIEW.z);
-    const x = Math.max(VP.x + 4, Math.min(VP.x + VP.w - w - 4, px - Math.round(w / 2))), y = Math.max(VP.y + 22, py - h - 10);
-    const age = performance.now() / 1000 - talk.t0, pop = age < 0.08 ? 2 : 0;
+    const x = Math.max(VP.x + 4, Math.min(VP.x + VP.w - w - 4, px - Math.round(w / 2))), foot = Math.round(VIEW.cy + (at.y - cam.y) * VIEW.z) + 16, low = under && foot + h < VP.y + VP.h - 26, y = low ? foot : Math.max(VP.y + 22, py - h - 10);
+    const pop = age < 0.08 ? 2 : 0;
     ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1 + pop, w + 2, h + 2);
     ctx.fillStyle = PX.white; ctx.fillRect(x, y + pop, w, h);
     const tx = Math.max(x + 6, Math.min(x + w - 12, px - 3)); // 꼬리
     for (let i = 0; i < 5; i++) { // 줄마다 바깥 검정 + 안 흰색, 아래로 좁아지는 꼬리
       const ww = 8 - i * 2;
-      ctx.fillStyle = PX.line; ctx.fillRect(tx + i - 1, y + h + pop + i, ww + 2, 1);
-      if (ww > 0) { ctx.fillStyle = PX.white; ctx.fillRect(tx + i, y + h + pop + i, ww, 1); }
+      const ty = low ? y - 1 + pop - i : y + h + pop + i;
+      ctx.fillStyle = PX.line; ctx.fillRect(tx + i - 1, ty, ww + 2, 1);
+      if (ww > 0) { ctx.fillStyle = PX.white; ctx.fillRect(tx + i, ty, ww, 1); }
     }
+    let kx = x + 6; for (const [k, col] of keys || []) { drawKeyArt(k, kx, y + 5 + pop + (k === 'WASD' ? 0 : Math.round((keyH - 28) / 2)), col); kx += keyArtW(k) + 12; }
     for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + x + 6, o.r[1] + y + 4 + pop, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + x + 6, y: o.y + y + 4 + pop }));
   }
   // 대사 중 게임 화면 오른쪽 아래: 넘기기 안내(깜빡이는 ▶). 채팅 쪽만 보면 놓치기 쉬워서
@@ -1274,43 +1282,75 @@
     renderTalk();
   }
   // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 나이트봇이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
-  function updateGuide() { // 대사가 흐르는 동안에는 불리지 않는다
-    if (!floor.guide || !arrived || arriveFade > 0) return;
+  function updateGuide() {
+    if (!floor.guide || talk || !arrived || arriveFade > 0) return;
     if (floor.guide === 'wait') { floor.guide = 'intro'; startTalk(D.tutorial.guide.intro); }
-    else if (floor.guide === 'intro') { floor.guide = 'on'; tut = { i: -1, guide: true, clippy: run.clippy }; nextTutStep(); }
+    else if (floor.guide === 'intro') { floor.guide = 'on'; botFly(false); }
     else if (floor.guide === 'outro') endGuide();
   }
-  function endGuide() { // 다 해 봤거나 Esc로 건너뛰었을 때
-    if (tut) { run.clippy = tut.clippy; tut = null; } // 채워 준 클리피는 돌려놓는다
-    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide_try');
+  // 나이트봇이 채팅창과 맵 사이를 날아다닌다(out: 채팅으로 돌아감). 내려앉으면 첫 단계, 돌아가면 마무리 대사
+  const FLY_T = 0.9;
+  function botFly(out) {
+    if (!out) tut = { i: -1, guide: true, clippy: run.clippy };
+    const at = out ? tut.bot : { x: FCX, y: botHomeY() };
+    tut.fly = { t: 0, out, x: at.x, y: at.y };
+    if (out) botAway();
+    SFX.swing();
   }
-  // 조작 안내 중: 땍꾸 옆에 누를 글쇠(여럿이면 해낸 것부터 초록), 해내면 머리 위에 GOOD!!
+  function botLanded() {
+    const f = tut.fly; tut.fly = null;
+    if (f.out) { run.clippy = tut.clippy; tut = null; floor.guide = 'outro'; startTalk(D.tutorial.guide.outro); return; }
+    tut.bot = Object.assign(makeEnemy(D.tutorial.bot, f.x, f.y), { bot: true, spawnT: 0, state: 'guide' });
+    enemies.push(tut.bot); addCrumbs(f.x, f.y, 10, true); SFX.lobLand();
+    nextTutStep();
+  }
+  function botAway() { enemies = enemies.filter(e => !e.bot); clearEnemyBullets(); player.vapeT = 0; player.tool = 0; }
+  const botHomeY = () => player.y < FCY + 12 ? Math.min(FCY + 66, player.y + 105) : Math.max(FCY - 36, player.y - 105); // 땍꾸와 마주 보는, 펜이 닿는 자리
+  function endGuide() { // 다 해 봤거나 Esc로 건너뛰었을 때
+    if (tut) { run.clippy = tut.clippy; tut = null; botAway(); } // 채워 준 클리피는 돌려놓는다
+    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide_bot');
+  }
+  // 조작 안내 중: 나이트봇 머리 위 말풍선(누를 글쇠는 해낸 것부터 초록), 해내면 땍꾸 머리 위에 GOOD!!
   const keyArtW = k => k === 'WASD' ? 70 : k === 'left' || k === 'right' ? 18 : Math.max(22, pxWidth(k, true) + 12);
+  const BOT_SAY = 4; // 긴 설명을 보여 주는 시간. 그다음에는 짧은 안내(tip)로 줄고 나이트봇이 움직인다
   function drawGuide() {
     if (!tut || !tut.guide || paused || quitMenu || player.dead) return;
-    const s = tutSteps()[tut.i], ok = tut.okT > 0, p = player, keys = [].concat(s.key), dos = [].concat(s.do);
-    const sx = VIEW.cx + (p.x - cam.x) * VIEW.z, top = VIEW.cy + (p.y - AVATAR_SIZE * 0.95 - cam.y) * VIEW.z, half = AVATAR_SIZE * VIEW.z / 2;
+    const p = player, sx = x => VIEW.cx + (x - cam.x) * VIEW.z, sy = y => VIEW.cy + (y - cam.y) * VIEW.z, img = sprite(D.tutorial.bot.sprite);
+    if (tut.fly) {
+      const f = tut.fly, u = Math.min(1, f.t / FLY_T), bx = sx(f.x), by = sy(f.y - 21), cx = chatRect ? chatRect[0] + 14 : W, cy = chatRect ? chatRect[1] + chatRect[3] - 70 : by;
+      for (let i = 7; i >= 0; i--) { // 하늘색 꼬리를 끌며 포물선으로
+        const q = Math.max(0, u - i * 0.045), k = f.out ? 1 - q : q, e = k * k * (3 - 2 * k), x = Math.round(cx + (bx - cx) * e), y = Math.round(cy + (by - cy) * e - Math.sin(Math.PI * k) * 80), w = 16 - i * 2;
+        if (i) { ctx.fillStyle = i % 2 ? '#3ea6ff' : '#c4e6ff'; ctx.fillRect(x - w / 2, y - w / 2, w, w); } else if (img) ctx.drawImage(img, x - 32, y - 32, 64, 64);
+      }
+      return;
+    }
+    const s = tutSteps()[tut.i], ok = tut.okT > 0, keys = [].concat(s.key), dos = [].concat(s.do), e = tut.bot, many = dos.find(d => s.n && d !== 'move');
     if (ok) {
-      const t = GOOD_T - tut.okT, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx - w / 2), y = Math.round(Math.max(VP.y + 26, top - PXF.line * z - 6) - Math.min(8, t * 24));
+      const t = GOOD_T - tut.okT, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx(p.x) - w / 2), y = Math.round(Math.max(VP.y + 26, sy(p.y - AVATAR_SIZE * 0.95) - PXF.line * z - 6) - Math.min(8, t * 24));
       for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) pxText('GOOD!!', x + dx, y + dy, PX.line, true, z);
       pxText('GOOD!!', x, y, '#fde047', true, z);
-    } else {
-      const h = keys.includes('WASD') ? 46 : 22, w = keys.reduce((a, k) => a + keyArtW(k) + 12, -12), right = sx + half + 14 + w + 8 < VP.x + VP.w;
-      let x = Math.round(right ? sx + half + 14 : sx - half - 14 - w);
-      const y = Math.round(Math.max(VP.y + 30, Math.min(VP.y + VP.h - h - 40, top + half - h / 2)));
-      ctx.fillStyle = PX.line; ctx.fillRect(x - 7, y - 7, w + 14, h + 14);
-      ctx.fillStyle = PX.white; ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
-      if (s.do === 'guard') { ctx.fillStyle = '#22c55e'; ctx.fillRect(x - 6, y + h + 3, Math.round((w + 12) * Math.min(1, tut.guardT)), 3); } // 1초 채우기
-      keys.forEach((k, i) => { drawKeyArt(k, x, y + (k === 'WASD' ? 0 : Math.round((h - 22) / 2)), dos.length > 1 && tutDid(s, dos[i]) ? '#15803d' : PX.red); x += keyArtW(k) + 12; });
-      if (tut.t < 2.2 && chatRect) drawChatArrow(chatRect[0], chatRect[1] + chatRect[3] - 30, tut.t);
-    }
+    } else sayBubble(e, drawSizeOf(e) + 8, tut.t < BOT_SAY ? `<span class="sky"><b>나이트봇</b></span><br>${s.text}` : `<b>${s.tip}${many ? ` ${Math.min(s.n, tut.ev[many] || 0)}/${s.n}` : ''}</b>`, tut.t < BOT_SAY ? tut.t : 1,
+      keys.map((k, i) => [k, dos.length > 1 && dos[i] && tutDid(s, dos[i]) ? '#15803d' : PX.red]), p.y < e.y); // 땍꾸가 위에 있으면 둘 사이를 가리지 않게 아래에
     const t = `조작 안내 ${tut.i + 1}/${tutSteps().length}   Esc 건너뛰기`;
     outlineText(t, VP.x + VP.w - pxWidth(t, true) - 10, VP.y + VP.h - 22, PX.white);
   }
-  // ---------- 연습: 작업실에서 여는 연습 스테이지(data/tutorial.js). 비옹이 옆을 떠다니며 한 줄씩 말하고, 해 보면 넘어간다 ----------
+  // 끌어서 그리는 시범(바닥 위, 세계 좌표): 누른 마우스가 선을 그으며 지나간다. 직접 그리기 시작하면 사라진다
+  function drawDragDemo() {
+    const s = tut && tut.guide && !tut.fly && tutSteps()[tut.i];
+    if (!s || !s.drag || tut.okT > 0 || talk || paused || strokes.some(st => st.kind === s.drag)) return;
+    const p = player, e = tut.bot, erase = s.drag === 'erase', a = Math.atan2(e.y - p.y, e.x - p.x) + Math.PI / 2, dx = erase ? Math.cos(a) : 1, dy = erase ? Math.sin(a) : 0;
+    const mx = erase ? (p.x + e.x) / 2 : e.x, my = (erase ? (p.y + e.y) / 2 : e.y) - 14, R = 34, k = Math.min(1, Math.max(0, (tut.t % 1.9 - 0.25) / 1.1));
+    ctx.fillStyle = erase ? 'rgba(59,130,246,0.75)' : 'rgba(239,68,68,0.7)';
+    for (let q = 0; q <= k * R * 2; q += 2) ctx.fillRect(Math.round(mx + dx * (q - R)) - 3, Math.round(my + dy * (q - R)) - 3, 6, 6);
+    ctx.save(); ctx.translate(Math.round(mx + dx * (k * 2 - 1) * R), Math.round(my + dy * (k * 2 - 1) * R)); ctx.scale(0.5, 0.5); // 글쇠 그림은 화면 크기로 그려져 있다
+    ctx.fillStyle = PX.line; ctx.fillRect(-4, -4, 26, 30); ctx.fillStyle = PX.white; ctx.fillRect(-3, -3, 24, 28);
+    drawKeyArt(erase ? 'right' : 'left', 0, 0, PX.red);
+    ctx.restore();
+  }
+  // ---------- 연습: 작업실에서 여는 연습 스테이지(data/tutorial.js). 나이트봇이 옆을 떠다니며 한 줄씩 말하고, 해 보면 넘어간다 ----------
   let tut = null, cutIn = null; // tut: 지금 방의 진행 { i 단계, t, moved, guardT, okT, ev }. 방마다 따로 둔다(roomState.tut)
   let toolTip = null; // 콘티에서 처음 한 번 알려 주는 도구 팁 { tool, key, text, t }
-  const coach = { x: 0, y: 0, side: 1 }; // 비옹의 자리
+  const coach = { x: 0, y: 0, side: 1 }; // 나이트봇의 자리
   function seen(k) { try { return localStorage.getItem('tj_' + k) === '1'; } catch (e) { return false; } }
   function setSeen(k) { try { localStorage.setItem('tj_' + k, '1'); } catch (e) { /* 저장 못 해도 된다 */ } }
   const GOOD_T = 0.9; // 해낸 뒤 다음 단계까지
@@ -1328,12 +1368,12 @@
     coach.side = player.x > FCX + 20 ? -1 : 1; coach.x = player.x + coach.side * 34; coach.y = player.y;
   }
   function nextTutStep() {
-    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, okT: 0, ev: {}, lx: player.x, ly: player.y });
+    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, lx: player.x, ly: player.y });
     const s = tutSteps()[tut.i];
     if (tut.guide) {
-      if (!s) { tut = null; floor.guide = 'outro'; startTalk(D.tutorial.guide.outro); return; }
-      for (const m of chatLog) m.focus = false;
-      chatPush(BOT, s.text, true); chatFocusT = 8;
+      enemies = enemies.filter(e => !e.mini); clearEnemyBullets();
+      if (!s) { botFly(true); return; }
+      Object.assign(tut.bot, { home: { x: FCX + (player.x - FCX) * 0.4, y: botHomeY() }, cd: 0.8, n: 0, dash: null, way: null, stunT: 0, maskT: 0 });
     }
     if (s.fill) run.clippy = Math.max(run.clippy, clippyNeed());
     for (const [id, dx, dy] of s.spawn || []) {
@@ -1342,10 +1382,11 @@
     }
     if (s.do === 'go' && !roomState.cleared) { roomState.cleared = true; SFX.door(); }
   }
-  function tutMark(k) { if (tut && !(tut.okT > 0)) tut.ev[k] = (tut.ev[k] || 0) + 1; } // 그 단계가 시작된 뒤에 한 조작만 센다
+  function tutMark(k, n = 1) { if (tut && tut.ev && !(tut.okT > 0)) tut.ev[k] = (tut.ev[k] || 0) + n; } // 그 단계가 시작된 뒤에 한 조작만 센다
   function tutDid(s, d) {
     if (d === 'go') return false; // 아래 문으로 나가면 다음 방의 단계가 시작된다
     if (d === 'move') return tut.moved > 60;
+    if (d === 'slow') return tut.slowT >= 2.5;
     if (d === 'guard') return tut.guardT >= 1;
     if (d === 'kill') return !enemies.length;
     if (d === 'end') return tut.t > 2.5;
@@ -1362,13 +1403,19 @@
       else if ((toolTip.t -= dt) <= 0) toolTip = null;
       return;
     }
+    if (tut.fly) { if ((tut.fly.t += dt) >= FLY_T) botLanded(); return; }
     const s = tutSteps()[tut.i];
     if (tut.okT > 0) { if ((tut.okT -= dt) <= 0) nextTutStep(); return; }
     tut.t += dt; tut.moved += Math.min(4, Math.hypot(p.x - tut.lx, p.y - tut.ly)); tut.lx = p.x; tut.ly = p.y;
     if (p.guarding) tut.guardT += dt;
+    if (tut.guide) { // 나이트봇의 탄 · 돌진을 상대로 해낸 것
+      if (p.dashT > 0 && bullets.some(b => b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < 30)) tutMark('dodge');
+      if (p.guarding && tut.bot.dash && touchesPlayer(tut.bot)) tutMark('pass');
+      if (p.vapeT > 0) tut.slowT += dt;
+    }
     if (!tutDone(s)) return;
     if (s.do === 'end') leaveTutorial();
-    else { tut.okT = GOOD_T; if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); } else SFX.uiSelect(); }
+    else { tut.okT = GOOD_T; if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); clearEnemyBullets(); const L = D.tutorial.guide.cheer; chatPush('채팅', L[tut.i % L.length]); } else SFX.uiSelect(); }
   }
   // 연습을 마치거나 건너뛰면 작업실로(연습에서 한 일은 남지 않는다)
   function leaveTutorial() {
@@ -1393,13 +1440,13 @@
     const w = Math.max(22, pxWidth(k, true) + 12); cap(k, x, y, w); return w;
   }
   function coachOn() { return (tut && !tut.guide || toolTip) && !talk && !player.dead; }
-  function drawCoach() { // 땍꾸 옆을 떠다니는 비옹
+  function drawCoach() { // 땍꾸 옆을 떠다니는 나이트봇
     if (!coachOn()) return;
-    const d = ENEMY[D.tutorial.coach], S = d.draw_size || d.size;
+    const d = D.tutorial.bot, S = d.draw_size || d.size;
     drawShadow(coach.x, coach.y, S * 0.5);
     drawBody(coach.x, coach.y, S, d.color, '', { sprite: d.sprite, facing: -coach.side, h: 8 + Math.sin(time * 3) * 2 });
   }
-  // 맵을 가리지 않게: 글은 방 왼쪽 바깥(LIVE 배지 아래)의 작은 칸에, 맵 안에는 비옹 머리 위의 작은 글쇠만
+  // 맵을 가리지 않게: 글은 방 왼쪽 바깥(LIVE 배지 아래)의 작은 칸에, 맵 안에는 나이트봇 머리 위의 작은 글쇠만
   function drawCoachBubble() {
     coach.box = null;
     if (!coachOn() || paused || quitMenu) return;
@@ -1411,10 +1458,10 @@
     ctx.fillStyle = PX.line; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
     const tx = x + pad + (s.key ? drawKeyArt(s.key, x + pad, y + pad, art) + 8 : 0), ty = y + pad + Math.round((keyH - PXF.line) / 2);
-    pxText('비옹', tx, ty, '#1d4ed8', true); pxText(head, tx + pxWidth('비옹', true) + 6, ty, PX.dim);
+    pxText(D.tutorial.bot.name, tx, ty, '#1d4ed8', true); pxText(head, tx + pxWidth(D.tutorial.bot.name, true) + 6, ty, PX.dim);
     for (const o of lay.ops) drawOp(o);
-    if (s.key) { // 비옹 머리 위
-      const kw = s.key === 'WASD' ? 70 : s.key === 'left' || s.key === 'right' ? 18 : Math.max(22, pxWidth(s.key, true) + 12), d = ENEMY[D.tutorial.coach];
+    if (s.key) { // 나이트봇 머리 위
+      const kw = s.key === 'WASD' ? 70 : s.key === 'left' || s.key === 'right' ? 18 : Math.max(22, pxWidth(s.key, true) + 12), d = D.tutorial.bot;
       const size = d.draw_size || d.size, bx = VIEW.cx + (coach.x - cam.x) * VIEW.z, top = VIEW.cy + (coach.y - size - 12 - cam.y) * VIEW.z - keyH - 6, side = top < VP.y + 6; // 맵 맨 위라 자리가 없으면 얼굴 대신 바깥쪽 옆에
       const kx = Math.round(!side ? bx - kw / 2 : coach.side > 0 ? bx + size * VIEW.z / 2 + 8 : bx - size * VIEW.z / 2 - 8 - kw), ky = Math.round(side ? VP.y + 12 : top);
       ctx.fillStyle = PX.line; ctx.fillRect(kx - 5, ky - 5, kw + 10, keyH + 10);
@@ -1924,6 +1971,7 @@
         if (!hitsEnemy(e, u.x, u.y, S.radius)) continue;
         damageEnemy(e, u.dmg, u.dir.x * S.knockback, u.dir.y * S.knockback);
         u.hits.push(e);
+        if (e.bot && u.hits.filter(h => h.bot).length > 1) tutMark('pierce');
       }
       for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - u.x, b.y - bulletLift(b) - u.y) < S.radius + b.r) { b.active = false; splash(b); }
       for (const o of roomState.obs || []) if (!o.dead && !u.hits.includes(o) && obsPush(o, u.x, o.icon ? u.y : fy, S.radius)) { // 장애물: 부술 수 있으면 피해를 주고 그대로 뚫고 간다
@@ -2082,6 +2130,7 @@
   // hold  = 퀵마스크(Q 도구 + 왼쪽 버튼): 닿은 적이 못 움직인다. 피해 없음
   // erase = 레이어 마스크(아무 도구나 오른쪽 버튼): 닿은 적 탄이 사라진다. 적에게는 아무 일도 없다
   let stroke = null, strokes = [];
+  const DRAG_MIN = 20; // 조작 안내: 이만큼은 끌어서 그어야 해낸 것으로 친다(찍기만 하면 안 된다)
   function updateStroke(dt) {
     const p = player, B = C.brush;
     const cds = p.maskCd || (p.maskCd = { hold: 0, erase: 0 });
@@ -2092,20 +2141,21 @@
       const m = mouseWorld(), last = stroke.pts[stroke.pts.length - 1];
       const d = last ? Math.hypot(m.x - last.x, m.y - last.y) : 0;
       if (!last || (d >= 2 && stroke.len + d <= B.max_len)) { stroke.pts.push(m); stroke.len += d; if (last && Math.random() < 0.3) SFX.brush(); }
-    } else if (stroke) { cds[stroke.kind] = B[stroke.kind].cooldown; p.brushUsed = true; if (stroke.len > 6) tutMark(stroke.kind === 'erase' ? 'brush' : 'mask'); stroke = null; }
+    } else if (stroke) { cds[stroke.kind] = B[stroke.kind].cooldown; p.brushUsed = true; if (stroke.len > 6) tutMark(stroke.kind === 'erase' ? 'brush' : 'mask'); if (stroke.len <= DRAG_MIN && tut && tut.guide) floatText(p.x, p.y - 46, '누른 채 끌어요!', '#fde68a'); stroke = null; }
     for (let i = strokes.length - 1; i >= 0; i--) {
       const st = strokes[i];
       if (st !== stroke && (st.life -= dt) <= 0) { strokes.splice(i, 1); continue; }
-      if (st.kind === 'erase') { eraseShots((x, y, r) => st.pts.some((q, k) => { // 점 사이 선분까지의 거리로 본다(빨리 그어도 새지 않게)
+      if (st.kind === 'erase') { const n = eraseShots((x, y, r) => st.pts.some((q, k) => { // 점 사이 선분까지의 거리로 본다(빨리 그어도 새지 않게)
         const o = st.pts[k - 1] || q, dx = q.x - o.x, dy = q.y - o.y, u = Math.max(0, Math.min(1, ((x - o.x) * dx + (y - o.y) * dy) / (dx * dx + dy * dy || 1)));
         return Math.hypot(x - o.x - dx * u, y - o.y - dy * u) < B.width / 2 + r;
-      })); continue; }
+      })); if (st.len > DRAG_MIN) tutMark('block', n); continue; }
       for (const e of enemies) { // 그은 선이 도트에 닿으면
         if (e.dead || e.spawnT > 0 || e.hidden) continue;
         const touch = st.pts.some((q, k) => { // 점 사이가 벌어진 곳은 가운데도 본다
           const o = st.pts[k - 1];
           return hitsEnemy(e, q.x, q.y, B.width / 2) || (o && Math.hypot(q.x - o.x, q.y - o.y) > B.width && hitsEnemy(e, (q.x + o.x) / 2, (q.y + o.y) / 2, B.width / 2));
         });
+        if (touch && e.bot && st.len > DRAG_MIN) tutMark('hold');
         if (touch) e.maskT = 0.1; // 닿아 있는 동안 제자리(updateEnemies). 피해는 없다
       }
     }
@@ -2249,7 +2299,7 @@
 
   function hurtPlayer(dmg, by) {
     if (player.invuln > 0 || player.dead || player.dashT > 0 || player.guarding || evoMenu || choiceMenu) return;
-    const safe = DIFF.practice || floor.tutorial;
+    const safe = DIFF.practice || floor.tutorial || floor.guide;
     if (!safe) player.hp = Math.max(0, player.hp - dmg);
     setExpr('angry', 0.7);
     chatEvent(`${by ? by + '의 공격!' : '공격받음!'} ${safe ? '연습이라 체력은 그대로' : `체력 -${+dmg.toFixed(1)}`}`, 'hit');
@@ -2338,6 +2388,7 @@
         if (e.dead || e.spawnT > 0 || e.hidden || p.dashHits.includes(e)) continue;
         if (touchesPlayer(e)) {
           damageEnemy(e, dmg, p.dashDir.x * S.knockback, p.dashDir.y * S.knockback);
+          if (e.bot) { tutMark('bump'); floatText(e.x, e.y - 40, '쾅!', '#fde047'); }
           p.dashHits.push(e);
         }
       }
@@ -2394,7 +2445,7 @@
     if (p.vapeT > 0) p.vapeT -= dt;
     else if (pressed('special')) useSpecial();
     if (p.tempT <= 0) p.bond = Math.min(C.bond.max, p.bond + C.bond.per_second * run.mods.bond * dt); // 시간이 지나면 저절로, 적을 지우면 더(killEnemy)
-    if (p.bond >= C.bond.max && p.tempT <= 0 && enemies.some(e => !e.dead)) tryTempEvolve(); // 몰입은 저절로
+    if (p.bond >= C.bond.max && p.tempT <= 0 && !floor.guide && enemies.some(e => !e.dead)) tryTempEvolve(); // 몰입은 저절로
     if (p.invuln > 0) p.invuln -= dt;
 
     collectPickups(dt);
@@ -2696,6 +2747,32 @@
     }
   }
   const AI = {
+    // 조작 안내의 나이트봇(tut.bot)과 꼬마 봇(e.mini). 설명하는 동안은 제자리에 있다가 단계의 act대로 연습 상대가 된다
+    nightbot(e, dt) {
+      const p = player, s = tut && tut.guide && !tut.fly && tutSteps()[tut.i];
+      e.h = 5 + Math.sin(wtime * 4 + (e.i || 0)) * 2;
+      if (!s) return;
+      const go = (x, y, v) => { const dx = x - e.x, dy = y - e.y, d = Math.hypot(dx, dy), m = Math.min(d, v * dt); if (d > 0.5) { e.x += dx / d * m; e.y += dy / d * m; } return d; };
+      const every = (T, f) => { if ((e.cd -= dt) <= 0) { e.cd = T; f(); e.n++; } else if (e.cd < 0.6) e.alertT = 0.1; }; // 하기 직전에는 느낌표
+      const home = v => go(e.home.x, e.home.y, v), aim = Math.atan2(p.y - e.y, p.x - e.x);
+      const near = (r, v) => { const a = Math.atan2(e.y - p.y, e.x - p.x); go(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, v); };
+      if (e.mini) { const b = tut.bot, a = Math.atan2(b.y - p.y, b.x - p.x), r = 42 + e.i * 20; go(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 80); return; } // 땍꾸와 나이트봇 사이에 한 줄로
+      if (tut.okT > 0) return;
+      if (tut.t < BOT_SAY) { home(110); return; }
+      if (s.act === 'drift') { if (Math.hypot(p.x - e.x, p.y - e.y) > 125) near(110, 80); else go(e.home.x + Math.sin(tut.t * 0.8) * 45, e.home.y, 40); } // 펜이 안 닿게 멀어지면 다가온다
+      else if (s.act === 'fan') { home(60); every(2.4, () => { fireFan(e.x, e.y, aim, 7, 14, 75); SFX.enemyShot(); }); }
+      else if (s.act === 'stream') { home(60); every(e.n % 10 === 9 ? 1.6 : 0.22, () => { fireFan(e.x, e.y, aim, 1, 0, 85); SFX.enemyShot(); }); }
+      else if (s.act === 'ring') { home(60); every(0.6, () => { fireRing(e.x, e.y, 12, 55, e.n * 0.2); SFX.enemyShot(); }); }
+      else if (s.act === 'follow') near(34, 34);
+      else if (s.act === 'cling') near(24, 90);
+      else if (s.act === 'line') { home(60); if (!enemies.some(o => o.mini && !o.dead)) every(1, () => { for (let i = 0; i < 3; i++) enemies.push(Object.assign(makeEnemy({ ...e.def, name: '꼬마 봇', size: 14, draw_size: 16 }, e.x, e.y), { bot: true, mini: true, i, spawnT: 0, state: 'guide' })); SFX.item(); }); }
+      else if (s.act === 'run') { // 쪼르르 달리다 잠깐 선다
+        if (!e.way || go(e.way.x, e.way.y, 110) < 2) every(e.way ? 0.9 : 0.1, () => { e.way = { x: FLOOR.x0 + 40 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 80), y: FLOOR.y0 + 60 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 100) }; });
+      } else if (s.act === 'rush') { // 예고한 뒤 땍꾸를 지나쳐 돌진
+        if (e.dash) { e.x += e.dash.x * 230 * dt; e.y += e.dash.y * 230 * dt; if ((e.dash.t -= dt) <= 0) e.dash = null; }
+        else { home(110); every(2, () => { e.dash = { x: Math.cos(aim), y: Math.sin(aim), t: (Math.hypot(p.x - e.x, p.y - e.y) + 70) / 230 }; SFX.swing(); }); }
+      }
+    },
     charge(e, dt) {
       const P = e.def.params, dx = player.x - e.x, dy = player.y - e.y, d = Math.hypot(dx, dy) || 1;
       if (e.state === 'chase') {
@@ -3038,6 +3115,7 @@
   // 땍꾸와 적이 몸으로 닿는가
   function touchesPlayer(e) {
     const b = enemyBox(e), pb = playerBox();
+    if (!b && pb) { const z = drawSizeOf(e); return boxHitsCircle(pb, e.x, e.y - (e.h || 0) - z / 2, z * 0.42); } // 도트 판정이 없는 적(나이트봇): 몸 크기의 동그라미
     return b && pb ? boxesTouch(b, pb) : Math.hypot(e.x - player.x, e.y - player.y) < enemyRadius(e) + C.player.hit_radius;
   }
   // 탄이 바닥 위로 떠서 그려지는 높이
@@ -3108,7 +3186,7 @@
       Object.assign(e, inFloor(e.x, e.y, r));
       if (e.def.behavior !== 'flyer' && !e.isBoss && roomState.obs && roomState.obs.length) { pushOutObstacles(e, Math.max(4, r * 0.8)); Object.assign(e, inFloor(e.x, e.y, r)); }
       // 몸 닿기: 보이는 도트끼리 겹칠 때. 보스가 예고 없이 뛰어다닐 때와 덮칠 때는 몸에 스쳐도 안 다친다(덮치기는 끝에 할퀴는 범위로만 맞고, 끝난 직후 touchSafe 동안은 물러날 틈을 준다)
-      const passing = e.isBoss && (bossRuns(e) || (e.act && e.act.pat.type === 'pounce') || e.touchSafe > 0);
+      const passing = e.isBoss && (bossRuns(e) || (e.act && e.act.pat.type === 'pounce') || e.touchSafe > 0) || (e.bot && !e.dash);
       if (e.touchSafe > 0) e.touchSafe -= dt;
       if (!player.dead && !e.hidden && !passing && touchesPlayer(e)) {
         hurtPlayer(e.def.contact_damage, enemyName(e));
@@ -3133,6 +3211,11 @@
 
   function damageEnemy(e, base, kx, ky) {
     if (e.dead || e.hidden || e.asleep || (e.isBoss && e.invulnT > 0)) return;
+    if (e.bot) { // 나이트봇은 지워지지 않는다. 꼬마 봇은 한 번에 사라진다
+      e.flash = C.enemy.hit_flash; e.kx += kx; e.ky += ky; SFX.hit(); tutMark('hit');
+      if (e.mini) { e.dead = true; splashes.push({ x: e.x, y: e.y - 8, r: 8, t: 0.18, color: '#3ea6ff' }); }
+      return;
+    }
     e.hp -= base; noticePlayer(e);
     e.flash = C.enemy.hit_flash;
     e.kx += kx; e.ky += ky;
@@ -3183,15 +3266,17 @@
 
   // ---------- 탄 ----------
   // 날아오는 적 탄 · 먹물 덩이 중 hit(보이는 x, y, 반지름)인 것을 지운다(지우개 탄 · 우클릭 마스크)
-  function eraseShots(hit) {
+  function eraseShots(hit) { // 지운 수를 돌려준다
+    let n = 0;
     for (const o of bullets) {
       if (!o.active || o.friendly || !hit(o.x, o.y - bulletLift(o), o.r + 2)) continue;
-      o.active = false; splashes.push({ x: o.x, y: o.y, r: 4, t: 0.15, color: '#f5f5f4' });
+      o.active = false; n++; splashes.push({ x: o.x, y: o.y, r: 4, t: 0.15, color: '#f5f5f4' });
     }
     for (let j = inkLobs.length - 1; j >= 0; j--) {
       const L = inkLobs[j], k = L.t / L.T, x = L.sx + (L.tx - L.sx) * k, y = L.sy + (L.ty - L.sy) * k;
       if (k > 0 && hit(x, y, 10)) { inkLobs.splice(j, 1); splashes.push({ x, y, r: 6, t: 0.2, color: '#f5f5f4' }); }
     }
+    return n;
   }
   function updateBullets(rdt) {
     const slow = worldSlow(), pb = playerBox();
@@ -3240,6 +3325,7 @@
           if (hitsEnemy(e, b.x, b.y - bulletLift(b), b.r)) {
             const sp = Math.hypot(b.vx, b.vy) || 1;
             damageEnemy(e, b.dmg, b.vx / sp * C.enemy.knockback * b.kb, b.vy / sp * C.enemy.knockback * b.kb);
+            if (e.bot && b.tool === 'eraser') tutMark('push');
             b.hits.push(e);
             if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }
           }
@@ -3793,7 +3879,7 @@
       const x = Math.round(e.x + drawSize * 0.35), y = Math.round(top + 4);
       ctx.fillStyle = '#1c1917'; ctx.fillRect(x - 1, y - 1, 5, 12); ctx.fillStyle = '#ef4444'; ctx.fillRect(x, y, 3, 6); ctx.fillRect(x, y + 8, 3, 2);
     }
-    if (!e.isBoss) { // 체력: 발밑의 회색 바(보스는 화면 위쪽 바)
+    if (!e.isBoss && !e.bot) { // 체력: 발밑의 회색 바(보스는 화면 위쪽 바)
       const bw = Math.max(14, Math.min(26, Math.round(drawSize * 0.75))), bx = Math.round(e.x - bw / 2), by = Math.round(e.y) + 4;
       ctx.fillStyle = '#1c1917'; ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
       ctx.fillStyle = '#b6bac1'; ctx.fillRect(bx, by, Math.ceil(bw * Math.max(0, e.hp) / e.maxHp), 2);
@@ -5469,6 +5555,7 @@
     drawPaintSplats();
     drawWorld();
     drawCoach();
+    drawDragDemo();
     drawStrikes(true);
     drawQuickMask();
     drawInkLobs();

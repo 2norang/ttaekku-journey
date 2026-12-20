@@ -744,12 +744,13 @@
       }))
     };
     for (const d of [BOSS[th.boss], ...th.enemies.map(id => ENEMY[id])]) if (d) sprite(d.sprite); // 처음 나올 때 그림이 늦지 않게
+    if (BOSS[th.boss]) sprite(bossEyes(BOSS[th.boss].sprite)); // 연습 스테이지에는 보스가 없다
     enterRoom(map.start, null);
     lectureT = 3;
     arrived = true; arriveFade = 0;
     if (tutorial) return;
     if (th.story) startTalk(th.story.intro);
-    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide') ? 'wait' : null; // 이노랑의 조작 안내(updateGuide)
+    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide_try') ? 'wait' : null; // 나이트봇의 조작 안내(updateGuide). 글만 있던 옛 안내의 기록('guide')은 치지 않는다
     if (i === 0) { if (talk) arrived = false; else arriveAtTop(); }
     if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
@@ -1200,7 +1201,8 @@
     return o.r ? { r: [o.r[0], o.r[1] + dy, o.r[2], o.r[3]], c } : Object.assign({}, o, { y: o.y + dy, c });
   }
   // 채팅 프로필: 그림 첫 칸에서 얼굴만 잘라 쓴다 [그림, x, y, 너비, 높이]
-  const CHAT_FACE = { '매니저 이노랑': ['assets/sprites/boss_inorang.png', 11, 2, 25, 22] };
+  const BOT = '매니저 @nightbot'; // 조작을 안내하는 나이트봇
+  const CHAT_FACE = { '매니저 이노랑': ['assets/sprites/boss_inorang.png', 11, 2, 25, 22], [BOT]: ['assets/sprites/nightbot.png', 0, 0, 22, 22] };
   const CHAT_BG = '#1c1917', CHAT_DIM = 'rgba(0,0,0,0.55)';
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
@@ -1235,8 +1237,8 @@
       const m = chatLog[i];
       if (m.t0 > now) continue;
       const face = !m.sys && CHAT_FACE[m.who];
-      const name = m.sys ? '' : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="pc${nickColor(m.who)}">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : face ? m.text : `${name} ${m.text}`), ix, face ? 28 : 0, iw);
+      const name = m.sys ? '' : m.who === BOT ? `<span class="bot">${m.who.slice(4)}</span><span class="check"></span><span class="shield bot"></span>` : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="pc${nickColor(m.who)}">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
+      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : m.who === BOT ? `<span class="botsay">${m.text}</span>` : face ? m.text : `${name} ${m.text}`), ix, face ? 28 : 0, iw);
       if (face) lay.ops.push(...layoutDoc(parseDoc(name), ix + 32, 6, iw - 32).ops); // 얼굴 옆에 이름, 글은 그 아래
       const mh = lay.y + 9; // 줄 사이를 띄운다
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
@@ -1255,7 +1257,7 @@
       if (face) { // 매니저 파란 테
         const [src, sx, sy, sw, sh] = face, img = sprite(src);
         ctx.fillStyle = '#3b82f6'; ctx.fillRect(ix + 1, dy + 2, sw + 2, sh + 2);
-        ctx.fillStyle = '#dbeafe'; ctx.fillRect(ix + 2, dy + 3, sw, sh);
+        ctx.fillStyle = m.who === BOT ? '#2c4a6e' : '#dbeafe'; ctx.fillRect(ix + 2, dy + 3, sw, sh); // 나이트봇은 프로필 바탕과 같은 남색
         if (img) ctx.drawImage(img, sx, sy, sw, sh, ix + 2, dy + 3, sw, sh);
       }
       for (const o of lay.ops) drawOp(chatOp(o, dy + 2, lit));
@@ -1271,7 +1273,7 @@
     else return;
     renderTalk();
   }
-  // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 이노랑이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
+  // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 나이트봇이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
   function updateGuide() { // 대사가 흐르는 동안에는 불리지 않는다
     if (!floor.guide || !arrived || arriveFade > 0) return;
     if (floor.guide === 'wait') { floor.guide = 'intro'; startTalk(D.tutorial.guide.intro); }
@@ -1280,7 +1282,7 @@
   }
   function endGuide() { // 다 해 봤거나 Esc로 건너뛰었을 때
     if (tut) { run.clippy = tut.clippy; tut = null; } // 채워 준 클리피는 돌려놓는다
-    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide');
+    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide_try');
   }
   // 조작 안내 중: 땍꾸 옆에 누를 글쇠(여럿이면 해낸 것부터 초록), 해내면 머리 위에 GOOD!!
   const keyArtW = k => k === 'WASD' ? 70 : k === 'left' || k === 'right' ? 18 : Math.max(22, pxWidth(k, true) + 12);
@@ -1331,7 +1333,7 @@
     if (tut.guide) {
       if (!s) { tut = null; floor.guide = 'outro'; startTalk(D.tutorial.guide.outro); return; }
       for (const m of chatLog) m.focus = false;
-      chatPush('매니저 이노랑', s.text, true); chatFocusT = 8;
+      chatPush(BOT, s.text, true); chatFocusT = 8;
     }
     if (s.fill) run.clippy = Math.max(run.clippy, clippyNeed());
     for (const [id, dx, dy] of s.spawn || []) {
@@ -3552,6 +3554,7 @@
     }
     return m[k];
   }
+  const bossEyes = path => path.replace('.png', '_eyes.png'); // 화난 눈만 있는 시트(tools/make_boss_eyes.py)
   function drawBody(x, footY, size, color, label, opts) {
     let img = sprite(opts.sprite);
     if (img && opts.tint) img = tintSprite(img, opts.tint, opts.tintA);
@@ -3561,7 +3564,14 @@
       const fw = img.height, n = img.width / fw, f = opts.anim < n ? opts.anim : opts.anim % 2;
       ctx.save();
       if (opts.facing < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(img, f * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      const put = m => ctx.drawImage(m, f * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      put(img);
+      let eyes = opts.eyes && sprite(bossEyes(opts.sprite));
+      if (eyes) {
+        if (opts.tint) eyes = tintSprite(eyes, opts.tint, opts.tintA);
+        put(eyes);
+        if (!opts.tint) { ctx.globalAlpha *= 0.35 + 0.35 * Math.sin(performance.now() / 140); ctx.globalCompositeOperation = 'lighter'; put(eyes); } // 눈빛이 일렁인다
+      }
       ctx.restore();
       return;
     }
@@ -3770,7 +3780,7 @@
     if (sq !== 1) { ctx.save(); ctx.translate(e.x, e.y); ctx.scale(2 - sq, sq); ctx.translate(-e.x, -e.y); }
     drawBody(e.x, e.y, drawSize, stun ? e.stunColor : warn && Math.floor(time * 20) % 2 ? '#fca5a5' : def.color,
       e.isBoss ? 'B' : def.behavior[0].toUpperCase(),
-      { sprite: def.sprite, tint: e.flash > 0 ? HIT_RED : stun && e.stunT > 0.4 || stun && Math.floor(time * 16) % 2 ? e.stunColor : null, facing, flash: e.flash > 0, h: e.h, anim });
+      { sprite: def.sprite, tint: e.flash > 0 ? HIT_RED : stun && e.stunT > 0.4 || stun && Math.floor(time * 16) % 2 ? e.stunColor : null, facing, flash: e.flash > 0, h: e.h, anim, eyes: e.isBoss && e.phase > 0 }); // 페이즈가 넘어가면 눈이 붉게 화난다
     if (sq !== 1) ctx.restore();
     ctx.globalAlpha = 1;
     const top = e.y - drawSize - e.h - 4;
@@ -4950,14 +4960,20 @@
         if (cl.contains('red')) s2.color = PX.red;
         if (cl.contains('blue')) s2.color = '#1d4ed8';
         if (cl.contains('sky')) s2.color = '#0284c7'; // 도감의 매니저 이름
+        if (cl.contains('bot')) s2.color = '#3ea6ff'; // 나이트봇: 이름은 하늘색, 글은 옅은 하늘색
+        if (cl.contains('botsay')) s2.color = '#c4e6ff';
         if (cl.contains('gold')) s2.color = '#a16207';
         if (cl.contains('big')) { s2.big = true; s2.bold = true; }
         if (cl.contains('ptitle')) { s2.color = PX.red; s2.bold = true; }
         if (cl.contains('foot')) s2.color = st.color;
         const pc = /\bpc(\d)\b/.exec(n.className); if (pc) s2.color = NICK_COLORS[+pc[1]]; // 시청자 이름: 옅은 색
+        if (cl.contains('check')) { // 확인된 계정 배지(흰 동그라미에 체크)
+          ['..XXXXX..', '.XXXXXXX.', 'XXXXXXXoX', 'XXXXXXoXX', 'XoXXXoXXX', 'XXoXoXXXX', 'XXXoXXXXX', '.XXXXXXX.', '..XXXXX..'].forEach((row, j) => { for (let k = 0; k < 9; k++) if (row[k] !== '.') ops.push({ r: [x + 3 + k, y + 1 + j, 1, 1], c: row[k] === 'X' ? '#e7e5e4' : '#10233f' }); });
+          x += 13; lineStart = false; continue;
+        }
         if (cl.contains('shield')) { // 매니저 방패 배지(파란 방패 · 밝은 테두리)
           const sx = x + 2, sy = y + 1, S = ['XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', 'XXXXXXXXX', '.XXXXXXX.', '.XXXXXXX.', '..XXXXX..', '...XXX...', '....X....'];
-          S.forEach((row, j) => { for (let k = 0; k < 9; k++) if (row[k] === 'X') ops.push({ r: [sx + k, sy + j, 1, 1], c: (j > 0 && j < 5 && k > 0 && k < 4) ? '#bfdbfe' : '#3b82f6' }); });
+          S.forEach((row, j) => { for (let k = 0; k < 9; k++) if (row[k] === 'X') ops.push({ r: [sx + k, sy + j, 1, 1], c: cl.contains('bot') ? '#3ea6ff' : (j > 0 && j < 5 && k > 0 && k < 4) ? '#bfdbfe' : '#3b82f6' }); });
           x += 13; lineStart = false; continue;
         }
         if (cl.contains('sw')) { // 켬 · 끔 스위치: 켜면 초록에 손잡이 오른쪽, 끄면 빨강에 손잡이 왼쪽

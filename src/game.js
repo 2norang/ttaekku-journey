@@ -288,6 +288,7 @@
     coin: () => { beep(2093, 0.07, 'triangle', 0.8); setTimeout(() => { beep(3136, 0.3, 'triangle', 0.8); beep(4186, 0.2, 'sine', 0.4); }, 60); }, // 짤랑
     clippy: () => { beep(330, 0.11, 'triangle', 1.2, 210); breath(0.05, 500, 250, 0.6, false); }, // 탁한 '톡'
     uiSelect: () => { beep(1568, 0.05, 'square', 0.3); setTimeout(() => beep(2093, 0.08, 'square', 0.3), 55); },
+    good: () => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => { beep(f, i === 3 ? 0.28 : 0.09, 'square', 0.4); beep(f * 2, i === 3 ? 0.28 : 0.09, 'triangle', 0.35); }, i * 70)), // 조작 안내 GOOD!!
     uiBack: () => { beep(1318, 0.04, 'square', 0.25); setTimeout(() => beep(880, 0.06, 'square', 0.25), 45); },
     uiError: () => beep(196, 0.12, 'square', 0.35),
     lob: () => beep(300, 0.12, 'triangle', 0.45, 520),
@@ -1165,8 +1166,8 @@
     pxText(s, x + 8, y + 1, PX.white, true);
   }
   // 채팅을 볼 차례: 붉은 화살표가 화면 가운데에서 채팅 쪽으로 날아가 새 글 앞에서 까딱거린다
-  function drawChatArrow(tx, ty) {
-    const t = talkFxT(), k = 1 - Math.pow(1 - Math.min(1, t / 0.6), 3), s = 3;
+  function drawChatArrow(tx, ty, t = talkFxT()) {
+    const k = 1 - Math.pow(1 - Math.min(1, t / 0.6), 3), s = 3;
     const x = Math.round(VIEW.cx + (tx - 8 - VIEW.cx) * k + (k === 1 ? Math.sin(t * 7) * 5 - 5 : 0)), y = Math.round(VIEW.cy + (ty - VIEW.cy) * k);
     const shape = (g, c) => { // 오른쪽을 가리키는 도트 화살표. (x, y)가 끝. g: 테 두께
       ctx.fillStyle = c;
@@ -1211,7 +1212,7 @@
     const ix = x + 4, iw = w - 8;
     let top = y + 17;
     const lec = lectureText();
-    if (lec && !(talk && floor.guide)) { // 조작 안내 중에는 자리를 비워 준다. 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
+    if (lec && !floor.guide) { // 조작 안내 중에는 자리를 비워 준다. 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
       const lay = layoutDoc(parseDoc(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`), ix + 2, top + 2, iw - 4);
       const bh = lay.y - top + 3;
       ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? '#57352f' : '#292524'; ctx.fillRect(ix, top, iw, bh);
@@ -1265,7 +1266,7 @@
   }
   function updateTalk() {
     const k = menuKeys();
-    if (k.back) talk = null;
+    if (k.back) { talk = null; if (floor.guide && floor.guide !== 'wait') endGuide(); }
     else if (k.ok) { talk.i++; if (talk.i >= talk.lines.length) talk = null; }
     else return;
     renderTalk();
@@ -1273,8 +1274,36 @@
   // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 이노랑이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
   function updateGuide() { // 대사가 흐르는 동안에는 불리지 않는다
     if (!floor.guide || !arrived || arriveFade > 0) return;
-    if (floor.guide === 'wait') { floor.guide = 'on'; startTalk(D.tutorial.guide); }
-    else { floor.guide = null; setSeen('guide'); }
+    if (floor.guide === 'wait') { floor.guide = 'intro'; startTalk(D.tutorial.guide.intro); }
+    else if (floor.guide === 'intro') { floor.guide = 'on'; tut = { i: -1, guide: true, clippy: run.clippy }; nextTutStep(); }
+    else if (floor.guide === 'outro') endGuide();
+  }
+  function endGuide() { // 다 해 봤거나 Esc로 건너뛰었을 때
+    if (tut) { run.clippy = tut.clippy; tut = null; } // 채워 준 클리피는 돌려놓는다
+    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide');
+  }
+  // 조작 안내 중: 땍꾸 옆에 누를 글쇠(여럿이면 해낸 것부터 초록), 해내면 머리 위에 GOOD!!
+  const keyArtW = k => k === 'WASD' ? 70 : k === 'left' || k === 'right' ? 18 : Math.max(22, pxWidth(k, true) + 12);
+  function drawGuide() {
+    if (!tut || !tut.guide || paused || quitMenu || player.dead) return;
+    const s = tutSteps()[tut.i], ok = tut.okT > 0, p = player, keys = [].concat(s.key), dos = [].concat(s.do);
+    const sx = VIEW.cx + (p.x - cam.x) * VIEW.z, top = VIEW.cy + (p.y - AVATAR_SIZE * 0.95 - cam.y) * VIEW.z, half = AVATAR_SIZE * VIEW.z / 2;
+    if (ok) {
+      const t = GOOD_T - tut.okT, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx - w / 2), y = Math.round(Math.max(VP.y + 26, top - PXF.line * z - 6) - Math.min(8, t * 24));
+      for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) pxText('GOOD!!', x + dx, y + dy, PX.line, true, z);
+      pxText('GOOD!!', x, y, '#fde047', true, z);
+    } else {
+      const h = keys.includes('WASD') ? 46 : 22, w = keys.reduce((a, k) => a + keyArtW(k) + 12, -12), right = sx + half + 14 + w + 8 < VP.x + VP.w;
+      let x = Math.round(right ? sx + half + 14 : sx - half - 14 - w);
+      const y = Math.round(Math.max(VP.y + 30, Math.min(VP.y + VP.h - h - 40, top + half - h / 2)));
+      ctx.fillStyle = PX.line; ctx.fillRect(x - 7, y - 7, w + 14, h + 14);
+      ctx.fillStyle = PX.white; ctx.fillRect(x - 6, y - 6, w + 12, h + 12);
+      if (s.do === 'guard') { ctx.fillStyle = '#22c55e'; ctx.fillRect(x - 6, y + h + 3, Math.round((w + 12) * Math.min(1, tut.guardT)), 3); } // 1초 채우기
+      keys.forEach((k, i) => { drawKeyArt(k, x, y + (k === 'WASD' ? 0 : Math.round((h - 22) / 2)), dos.length > 1 && tutDid(s, dos[i]) ? '#15803d' : PX.red); x += keyArtW(k) + 12; });
+      if (tut.t < 2.2 && chatRect) drawChatArrow(chatRect[0], chatRect[1] + chatRect[3] - 30, tut.t);
+    }
+    const t = `조작 안내 ${tut.i + 1}/${tutSteps().length}   Esc 건너뛰기`;
+    outlineText(t, VP.x + VP.w - pxWidth(t, true) - 10, VP.y + VP.h - 22, PX.white);
   }
   // ---------- 연습: 작업실에서 여는 연습 스테이지(data/tutorial.js). 비옹이 옆을 떠다니며 한 줄씩 말하고, 해 보면 넘어간다 ----------
   let tut = null, cutIn = null; // tut: 지금 방의 진행 { i 단계, t, moved, guardT, okT, ev }. 방마다 따로 둔다(roomState.tut)
@@ -1282,7 +1311,8 @@
   const coach = { x: 0, y: 0, side: 1 }; // 비옹의 자리
   function seen(k) { try { return localStorage.getItem('tj_' + k) === '1'; } catch (e) { return false; } }
   function setSeen(k) { try { localStorage.setItem('tj_' + k, '1'); } catch (e) { /* 저장 못 해도 된다 */ } }
-  function tutSteps() { return D.tutorial.rooms[room.y]; }
+  const GOOD_T = 0.9; // 해낸 뒤 다음 단계까지
+  function tutSteps() { return tut && tut.guide ? D.tutorial.guide.steps : D.tutorial.rooms[room.y]; }
   // 방에 들어올 때: 연습 방이면 그 방의 단계를 잇고, 콘티면 아직 안 써 본 도구의 팁을 띄운다
   function setupCoach() {
     tut = null; toolTip = null;
@@ -1298,6 +1328,11 @@
   function nextTutStep() {
     Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, okT: 0, ev: {}, lx: player.x, ly: player.y });
     const s = tutSteps()[tut.i];
+    if (tut.guide) {
+      if (!s) { tut = null; floor.guide = 'outro'; startTalk(D.tutorial.guide.outro); return; }
+      for (const m of chatLog) m.focus = false;
+      chatPush('매니저 이노랑', s.text, true); chatFocusT = 8;
+    }
     if (s.fill) run.clippy = Math.max(run.clippy, clippyNeed());
     for (const [id, dx, dy] of s.spawn || []) {
       const e = spawnEnemy(id, { x: FCX + dx, y: FCY + dy });
@@ -1306,14 +1341,15 @@
     if (s.do === 'go' && !roomState.cleared) { roomState.cleared = true; SFX.door(); }
   }
   function tutMark(k) { if (tut && !(tut.okT > 0)) tut.ev[k] = (tut.ev[k] || 0) + 1; } // 그 단계가 시작된 뒤에 한 조작만 센다
-  function tutDone(s) {
-    if (s.do === 'go') return false; // 아래 문으로 나가면 다음 방의 단계가 시작된다
-    if (s.do === 'move') return tut.moved > 60;
-    if (s.do === 'guard') return tut.guardT >= 1;
-    if (s.do === 'kill') return !enemies.length;
-    if (s.do === 'end') return tut.t > 2.5;
-    return (tut.ev[s.do] || 0) >= (s.n || 1);
+  function tutDid(s, d) {
+    if (d === 'go') return false; // 아래 문으로 나가면 다음 방의 단계가 시작된다
+    if (d === 'move') return tut.moved > 60;
+    if (d === 'guard') return tut.guardT >= 1;
+    if (d === 'kill') return !enemies.length;
+    if (d === 'end') return tut.t > 2.5;
+    return (tut.ev[d] || 0) >= (s.n || 1);
   }
+  function tutDone(s) { return [].concat(s.do).every(d => tutDid(s, d)); }
   function updateTutorial(dt) {
     if (!tut && !toolTip) return;
     const p = player, k = Math.min(1, dt * 6);
@@ -1330,7 +1366,7 @@
     if (p.guarding) tut.guardT += dt;
     if (!tutDone(s)) return;
     if (s.do === 'end') leaveTutorial();
-    else { tut.okT = 0.9; SFX.uiSelect(); }
+    else { tut.okT = GOOD_T; if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); } else SFX.uiSelect(); }
   }
   // 연습을 마치거나 건너뛰면 작업실로(연습에서 한 일은 남지 않는다)
   function leaveTutorial() {
@@ -1354,7 +1390,7 @@
     }
     const w = Math.max(22, pxWidth(k, true) + 12); cap(k, x, y, w); return w;
   }
-  function coachOn() { return (tut || toolTip) && !talk && !player.dead; }
+  function coachOn() { return (tut && !tut.guide || toolTip) && !talk && !player.dead; }
   function drawCoach() { // 땍꾸 옆을 떠다니는 비옹
     if (!coachOn()) return;
     const d = ENEMY[D.tutorial.coach], S = d.draw_size || d.size;
@@ -1393,7 +1429,7 @@
   // ---------- 방 ----------
   function doorVisible(dir) { return room.doors[dir] != null && roomShown(room.doors[dir]); }
   function roomShown(to) { return floor.map.rooms[to].type !== 'secret' || floor.state[to].found; } // 비밀 방은 금 간 벽을 쳐서 연다
-  function doorsOpen() { return roomState.cleared && enemies.length === 0; }
+  function doorsOpen() { return roomState.cleared && enemies.length === 0 && !floor.guide; } // 조작 안내를 마치면 열린다
 
   function enterRoom(id, fromDir) {
     stroke = null; strokes = []; bossIntro = bossFill = bossOut = null; evoWait = 0; camAt = null;
@@ -2021,8 +2057,8 @@
   function curTool() { return C.tools[(player && player.tool) || 0]; }
   function fireInterval() { return 1 / (C.player.base_fire_rate * stat('fire_rate') / 100 * curTool().rate); }
   function firePlayer(dir) {
-    tutMark('fire');
     const P = C.player, tl = curTool();
+    tutMark('fire'); if (tl.id === 'eraser') tutMark('eraser');
     const pat = C.shot_patterns[player.form.shot];
     const speed = P.base_bullet_speed * tl.speed;
     const life = (P.base_range * stat('range') / 100) * tl.range / speed;
@@ -2054,7 +2090,7 @@
       const m = mouseWorld(), last = stroke.pts[stroke.pts.length - 1];
       const d = last ? Math.hypot(m.x - last.x, m.y - last.y) : 0;
       if (!last || (d >= 2 && stroke.len + d <= B.max_len)) { stroke.pts.push(m); stroke.len += d; if (last && Math.random() < 0.3) SFX.brush(); }
-    } else if (stroke) { cds[stroke.kind] = B[stroke.kind].cooldown; p.brushUsed = true; stroke = null; tutMark('brush'); }
+    } else if (stroke) { cds[stroke.kind] = B[stroke.kind].cooldown; p.brushUsed = true; if (stroke.len > 6) tutMark(stroke.kind === 'erase' ? 'brush' : 'mask'); stroke = null; }
     for (let i = strokes.length - 1; i >= 0; i--) {
       const st = strokes[i];
       if (st !== stroke && (st.life -= dt) <= 0) { strokes.splice(i, 1); continue; }
@@ -5341,7 +5377,7 @@
     if (pressed('debug_hitbox')) showHitbox = !showHitbox;
     if (DEBUG && pressed('debug_bond') && player.tempT <= 0) player.bond = C.bond.max;
     if (DEBUG && pressed('debug_clear') && !evoMenu) for (const e of enemies) if (!e.dead) killEnemy(e);
-    if (pressed('quit') && !player.dead) { if (floor.tutorial) leaveTutorial(); else if (quitMenu) closeQuit(false); else if (choiceMenu && choiceMenu.shop) closeShop(); else if (!talk) openQuit(); } // 대사 중 Esc는 건너뛰기
+    if (pressed('quit') && !player.dead) { if (floor.tutorial) leaveTutorial(); else if (tut && !paused) endGuide(); else if (quitMenu) closeQuit(false); else if (choiceMenu && choiceMenu.shop) closeShop(); else if (!talk) openQuit(); } // 대사 중 Esc는 건너뛰기
     if (quitMenu && pickCard(quitMenu, SETTING_IDS.length + 2, renderQuitMenu)) chooseQuit(quitMenu.sel);
     if (mode !== 'run') { requestAnimationFrame(frame); return; }
     if (paused && !quitMenu && pressed('restart')) { if (floor.tutorial) leaveTutorial(); else endRun('quit'); requestAnimationFrame(frame); return; }
@@ -5373,7 +5409,7 @@
       updatePlayer(dt);
       const wdt = dt * worldSlow(); // 전자담배의 호흡: 땍꾸 말고는 느리게
       wtime += wdt;
-      if (!floor.tutorial) updateDeadline(dt);
+      if (!floor.tutorial && !floor.guide) updateDeadline(dt);
       updateCollapse(wdt);
       updateObstacles(wdt);
       updateEnemies(wdt);
@@ -5386,8 +5422,8 @@
       if (cutIn) { cutIn.t -= dt; if (cutIn.t <= 0) cutIn = null; }
       updateTutorial(dt);
       updateGuide();
-      if (mode === 'run' && !floor.tutorial) updateDono(dt); if (chatFocusT > 0) chatFocusT -= dt;
-      updateIdleVoice(dt);
+      if (mode === 'run' && !floor.tutorial && !floor.guide) updateDono(dt); if (chatFocusT > 0) chatFocusT -= dt;
+      if (!floor.guide) updateIdleVoice(dt);
       if (mode !== 'run') { requestAnimationFrame(frame); return; } // 마지막 층 구멍으로 런이 끝났을 때
       if (!player.dead && !roomState.cleared && roomState.spawned && enemies.length === 0 && !bossOut && !floor.tutorial) onRoomCleared(); // 연습 방은 단계가 연다(nextTutStep)
       if (evoWait > 0 && !player.dead && (evoWait -= dt) <= 0) openEvolutionMenu();
@@ -5444,6 +5480,7 @@
     drawItemCloud();
     drawSayBubble();
     drawCoachBubble();
+    drawGuide();
     drawTalkHint();
     drawCursor();
     drawWarning();

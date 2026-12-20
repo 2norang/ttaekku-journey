@@ -60,6 +60,20 @@ test('목소리: config voice에 적힌 파일이 assets/voice에 모두 있고,
   for (const [k, v] of Object.entries(V)) for (const f of v.files) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'voice', f + '.wav')), k + ': ' + f);
   ['stage_1', 'stage_2', 'stage_3', 'dono', 'roulette_spin', 'roulette_bad', 'idle_rest', 'idle_busy', 'low_hp', 'vape'].forEach(k => ok(V[k], k));
 });
+test('곁방 흩기: 원정마다 자리가 다르고, 세 줄 넘게 몰리지 않으며, 방 종류 · 좌우 · 상점 자리는 그대로', () => {
+  for (const f of D.worlds[0].floors) {
+    const seen = new Set(), kinds = l => [...l.join('').replace(/\./g, '')].sort().join('');
+    for (let s = 0; s < 200; s++) {
+      const l = Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(s)), has = l.map(r => r[0] !== '.' || r[2] !== '.');
+      seen.add(l.join()); eq(kinds(l), kinds(f.layout), f.name); eq(l.map(r => r[1]).join(''), f.layout.map(r => r[1]).join(''), f.name);
+      ok(l.every(r => '.TEC'.includes(r[0]) && '.R?$'.includes(r[2]) && (r[0] === '.' || r[2] === '.')), f.name + ' ' + l);
+      eq(l[l.length - 2][2], '$', f.name + ' 상점'); ok(!has[0] && !has[l.length - 1], f.name + ' 시작 · 보스');
+      ok(!/111|00/.test(has.slice(1, -1).map(Number).join('')), f.name + ' 간격 ' + l);
+    }
+    ok(seen.size > 30, f.name + ' 가짓수 ' + seen.size);
+    eq(Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(5)).join(), Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(5)).join());
+  }
+});
 test('배경 음악: 스테이지마다 한 곡씩 있고, 적힌 파일이 assets/bgm에 모두 있음', () => {
   const B = D.config.bgm, n = D.worlds[0].floors.length;
   eq(B.stages.length, n);
@@ -74,6 +88,7 @@ test('지도: 왼쪽은 아이템 방, 오른쪽은 룰렛(스테이지마다 �
     for (const k of 'TER') ok(f.layout.join('').split(k).length <= 2, f.name + ' ' + k + ' 하나만');
     eq(f.layout.map((r, i) => r[2] === '$' ? i : -1).filter(i => i >= 0).join(), String(f.layout.length - 2), f.name + ' 상점');
     const { rooms } = Core.DungeonGenerator.fromLayout(f.layout, 1), main = r => ['start', 'normal', 'boss'].includes(r.type);
+    eq(rooms.filter(main).length, 9, f.name + ' 큰 방'); eq(rooms.filter(r => !main(r)).length, 5, f.name + ' 작은 방'); eq(f.waves.length, 7, f.name + ' 웨이브');
     for (const r of rooms) if (!main(r)) { const to = Object.values(r.doors); eq(to.length, 1, f.name + ' ' + r.type + ' 문'); ok(main(rooms[to[0]]), f.name + ' 작은 방끼리 이어짐'); }
   }
 });

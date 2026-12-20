@@ -125,7 +125,8 @@ GAME_DATA.config = {
     "enemy_bit_chance": 0.4, "enemy_bits": 1, "boss_bits": 10,
     "boss_scatter": { "spots": 4, "gap": 80, "center": 48, "edge": 22, "spread": 14, "fly": 0.6, "arc": 46 },
     "room_clear_chance": 0.35,
-    "room_clear_spot": { "from_door": 26, "scale": 2, "radius": 16 },
+    "small_scale": 2,
+    "room_clear_spot": { "from_door": 48, "radius": 16 },
     "room_clear_table": [
       { "kind": "bits", "amount": 3, "w": 5 },
       { "kind": "heart", "amount": 1, "w": 3 },

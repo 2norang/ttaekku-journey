@@ -28,7 +28,7 @@ BOX2 = {'sh': (23, 160, 12, 248), 'quokka': (369, 583, 12, 248), 'sergeant': (78
 CELL = 32   # 기본 칸(일반 적). 40px 적은 40으로(아래 SIZE)
 SIZE = {'jeonggury': 36, 'rigom': 36, 'biong': 40, 'mabeubang': 40, 'wolhyangmi': 24, 'suga': 24, 'gog': 36,
         'gamjakkang': 40}  # 작은 캐릭터는 24, 누운 감자깡은 가로가 길어 40
-HAND = {'biber', 'bada'}  # 손으로 찍은 그림(tools/fan_biber_px.py · fan_bada_px.py): 여기서 다시 만들지 않는다
+HAND = {'biber', 'bada', 'nache', 'sergeant'}  # 손으로 찍은 그림(tools/fan_<이름>_px.py): 여기서 다시 만들지 않는다
 COLORS = 20
 KEEP_EYES = {'jini', 'mabeubang'}
 # 자동으로 못 잡는 눈(안경 속 · 흐린 눈): 그림 이름 → (너비, 높이, [왼쪽 위 칸들])
@@ -208,6 +208,8 @@ def main():
         out[name] = s
     im2 = Image.open(SRC2)
     for name, box in BOX2.items():
+        if name in HAND:
+            out[name] = Image.open(f'assets/sprites/fan_{name}.png').convert('RGBA'); continue
         s = make(name, im2, box)
         s.save(f'assets/sprites/fan_{name}.png')
         out[name] = s

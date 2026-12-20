@@ -3,7 +3,8 @@
 // 패턴: aimed_spread(조준 부채꼴) / ring(원형) / charge(돌진) / summon(소환) / slam(내려찍기 장판)
 //       pounce(근접: 플레이어 왼쪽 · 오른쪽 옆자리로 번갈아 뛰어가 짧게 덮치고 할퀸다, count번)
 //       burrow(모래 속으로 숨어 플레이어 쪽으로 간 뒤 튀어나오며 원형탄. 숨은 동안 무적)
-//       seek(stack처럼 둘레에 쌓은 탄을 shot_gap초마다 하나씩 그 순간의 플레이어 자리로 날린다. seek_time초 동안 turn만큼 꺾어 따라온다)
+//       seek(stack처럼 둘레에 쌓은 탄을 shot_gap초마다 하나씩 그 순간의 플레이어 자리로 날린다. seek_time초 동안 turn만큼 꺾어 따라온다.
+//            탄은 단풍잎이고 zig.time초마다 좌우로 꺾으며 지그재그로 난다. fast가 있으면 하나 걸러 하나는 곧게 나는 빠른 유도탄)
 //       bounce_ring(벽에 bounces번 튕기는 원형탄) / stack(둘레에 멈춘 탄을 count개 쌓았다가 hold초 뒤 바깥으로 터뜨림)
 // 주황문어: ink_stream(예고 뒤 플레이어 쪽으로 검은 탄을 gap초 간격으로 count발 한 줄로 뿜는다, 줄기가 wobble_deg만큼 출렁, repeat번)
 //          ink_lob(먹물 덩이 count개를 플레이어 주변 spread 안에 던진다. 떨어질 자리에 그림자 예고, 맞으면 피해,
@@ -18,7 +19,7 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.bosses = [
   {
     "id": "blank_terror", "name": "비디피아", "world": 0, "role": "mid",
-    "hp": 36, "size": 48, "speed": 26, "contact_damage": 1, "shot_range": 200, "capacity": 20,
+    "hp": 63.13, "size": 48, "speed": 26, "contact_damage": 1, "shot_range": 200, "capacity": 20,
     "code_family": "noise", "sprite": "assets/sprites/boss_bdpia.png", "color": "#f1f5f9",
     "phases": [
       {
@@ -41,14 +42,14 @@ GAME_DATA.bosses = [
   },
   {
     "id": "tangle_lump", "name": "차세인", "world": 0, "role": "mid",
-    "hp": 52, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 220, "capacity": 36,
+    "hp": 58.3, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 220, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/boss_chasein.png", "color": "#6b7280",
     "phases": [
       {
         "hp_from": 1.0, 
         "patterns": [
           {"type": "charge", "telegraph": 0.5, "speed": 180, "time": 0.5, "wait": 0.8},
-          {"type": "seek", "count": 4, "radius": 40, "gap": 0.15, "hold": 0.5, "shot_gap": 0.6, "speed": 82, "turn": 1.2, "seek_time": 2, "wait": 1.2},
+          {"type": "seek", "count": 4, "radius": 40, "gap": 0.15, "hold": 0.5, "shot_gap": 0.6, "speed": 82, "turn": 1.2, "seek_time": 2, "zig": {"speed": 75, "time": 0.32}, "wait": 1.2},
           {"type": "aimed_spread", "count": 5, "spread_deg": 14, "speed": 95, "wait": 1.5},
           {"type": "summon", "enemy": "eraser_crumb", "count": 1, "max_adds": 2, "wait": 1.0}
         ]
@@ -58,7 +59,7 @@ GAME_DATA.bosses = [
         "patterns": [
           {"type": "stack", "count": 6, "radius": 40, "gap": 0.12, "hold": 0.6, "speed": 90, "wait": 1.1},
           {"type": "charge", "telegraph": 0.5, "speed": 200, "time": 0.5, "wait": 0.7},
-          {"type": "seek", "count": 6, "radius": 44, "gap": 0.12, "hold": 0.5, "shot_gap": 0.45, "speed": 90, "turn": 1.4, "seek_time": 2, "wait": 1.2},
+          {"type": "seek", "count": 6, "radius": 44, "gap": 0.12, "hold": 0.5, "shot_gap": 0.45, "speed": 82, "turn": 1.4, "seek_time": 2, "zig": {"speed": 75, "time": 0.32}, "fast": {"speed": 150, "turn": 1.0, "seek_time": 1.2}, "wait": 1.2},
           {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 2.0}
         ]
       }
@@ -66,7 +67,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "shaky_hand", "name": "너굴", "world": 0, "role": "world",
-    "hp": 80, "size": 48, "speed": 28, "contact_damage": 1, "shot_range": 220, "capacity": 60,
+    "hp": 64, "size": 48, "speed": 28, "contact_damage": 1, "shot_range": 220, "capacity": 60,
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "move": {"type": "scamper", "speed": 105, "dash": 0.35, "pause": 0.55, "near": 80, "far": 140, "phase_mult": 1.1},
     "video_loop": {"time": 3, "w": 0.36, "h": 0.34},
@@ -95,7 +96,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "mokbird", "name": "목버드", "world": 0, "role": "mid",
-    "hp": 44, "size": 48, "speed": 32, "contact_damage": 1, "shot_range": 150, "capacity": 40,
+    "hp": 55.5, "size": 48, "speed": 32, "contact_damage": 1, "shot_range": 150, "capacity": 40,
     "code_family": "noise", "sprite": "assets/sprites/boss_mokbird.png", "color": "#e884cc",
     "move": {"type": "flap", "speed": 75, "height": 16, "bob": 2.5, "near": 60, "far": 130, "leg": 0.9, "phase_mult": 1.2},
     "phases": [
@@ -150,7 +151,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "garyang", "name": "가량", "world": 0, "role": "mid",
-    "hp": 64, "size": 52, "speed": 30, "contact_damage": 1, "shot_range": 240, "capacity": 46,
+    "hp": 64, "size": 52, "speed": 30, "contact_damage": 1, "shot": "gear", "shot_range": 240, "capacity": 46,
     "code_family": "noise", "sprite": "assets/sprites/boss_garyang.png", "color": "#74848e",
     "move": {"type": "keep_away", "near": 60, "far": 120},
     "phases": [
@@ -176,7 +177,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "mid",
-    "hp": 44, "size": 48, "speed": 24, "contact_damage": 1, "shot_range": 190, "capacity": 28,
+    "hp": 58.3, "size": 48, "speed": 24, "contact_damage": 1, "shot_range": 190, "capacity": 28,
     "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",
     "phases": [
       {

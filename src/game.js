@@ -225,7 +225,9 @@
     voice(crowd || Math.random() < 0.3 ? 'idle_busy' : 'idle_rest');
   }
   // 배경 음악(assets/bgm): 지금 화면에 맞는 곡으로 서서히 바꾼다. 멈춘 곡은 멈춘 자리를 기억해서, 보스 · 룰렛 뒤에 스테이지 곡이 이어진다
+  // 타이틀이 뜨자마자 틀어 보고, 브라우저가 막으면(bgmBlocked) 첫 키 · 클릭에서 바로 튼다
   const BGM = C.bgm, bgmEl = {};
+  let bgmBlocked = false;
   function bgmWanted() {
     if (mode === 'title' || mode === 'hub') return BGM.intro;
     if (mode === 'result') return BGM[{ clear: 'clear', dead: 'over' }[result.how] || 'intro'];
@@ -233,13 +235,13 @@
     return room.type === 'boss' ? BGM.boss : BGM.stages[floor.index];
   }
   function updateBgm(dt) {
-    if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; // 브라우저는 첫 키 · 클릭 전에는 소리를 막는다
+    if (bgmBlocked) return;
     const want = bgmWanted(), el = bgmEl[want] || (bgmEl[want] = Object.assign(new Audio('assets/bgm/' + want + '.mp3'), { loop: true, volume: 0 }));
     const top = BGM.volume * soundVol('bgm') * (voiceBusy() || paused ? BGM.voice_duck : 1), step = BGM.volume * dt / BGM.fade_time; // 목소리가 나오면 줄인다
     for (const a of Object.values(bgmEl)) {
       const to = a === el ? top : 0;
       a.volume = Math.max(0, Math.min(1, a.volume + Math.max(-step, Math.min(step, to - a.volume))));
-      if (to && a.paused) a.play().catch(() => {}); else if (!to && !a.volume && !a.paused) a.pause();
+      if (to && a.paused) a.play().catch(e => { if (e.name === 'NotAllowedError') bgmBlocked = true; }); else if (!to && !a.volume && !a.paused) a.pause();
     }
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden) for (const a of Object.values(bgmEl)) a.pause(); }); // 창을 가리면 게임도 멈추니 음악도
@@ -316,7 +318,38 @@
   });
   const wakeAudio = () => { try { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); loadVoices(); } catch (e) { /* 소리는 없어도 된다 */ } };
   addEventListener('keydown', wakeAudio, { once: true }); addEventListener('mousedown', wakeAudio, { once: true });
-  addEventListener('mousedown', e => { mouseAt(e); if (mode === 'hub' && e.button === 0 && (hub.click = hubHit())) hub.click.dbl = e.detail > 1; if (mode !== 'run' || !mouse.on) return; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
+  // 막힌 음악은 누른 그 순간에 튼다(사파리는 나중 프레임에서 틀면 또 막는다). 타이틀에서 그 첫 키는 노래만 켜고 넘어가지 않는다
+  const wakeBgm = e => { if (!bgmBlocked) return; bgmBlocked = false; if (mode === 'title') tapped.clear(); updateBgm(0); };
+  addEventListener('keydown', wakeBgm); addEventListener('click', wakeBgm);
+  // ---------- 전체화면 ----------
+  // 켜짐은 저장하지 않고 늘 브라우저의 실제 상태를 읽는다(Esc로 풀려도 버튼 · 설정이 맞는다). webkit 이름은 오래된 사파리
+  const FS_ROOT = document.documentElement, canFull = !!(FS_ROOT.requestFullscreen || FS_ROOT.webkitRequestFullscreen);
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  function toggleFull() {
+    const done = isFull() ? (document.exitFullscreen || document.webkitExitFullscreen).call(document) : (FS_ROOT.requestFullscreen || FS_ROOT.webkitRequestFullscreen).call(FS_ROOT);
+    if (done && done.catch) done.catch(() => {}); // 브라우저가 거절하면 그대로 둔다
+  }
+  for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { fit(); if (quitMenu) renderQuitMenu(); });
+  // 작업실 왼쪽 위 버튼. 도감은 창이 화면을 다 덮어서 숨긴다
+  const fullLabel = () => isFull() ? '전체화면 끄기' : '전체화면 켜기';
+  const fullBtn = () => ({ x: 8, y: 8, w: pxWidth(fullLabel(), true) + 34, h: 22 });
+  const overFullBtn = () => { const b = fullBtn(); return canFull && mode === 'hub' && hub.page !== 'dex' && mouse.sx >= b.x && mouse.sx < b.x + b.w && mouse.sy >= b.y && mouse.sy < b.y + b.h; };
+  addEventListener('click', e => { mouseAt(e); if (overFullBtn()) { SFX.uiSelect(); toggleFull(); } }); // 누른 순간에만 허락되니 프레임이 아니라 여기서
+  function drawFullBtn() {
+    if (!canFull || hub.page === 'dex') return;
+    const { x, y, w, h } = fullBtn(), over = overFullBtn(), on = isFull();
+    ctx.fillStyle = PX.line; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = over ? PX.sel : PX.paper; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = over ? PX.selLine : PX.ink;
+    for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { // 네 모서리: 켜기는 바깥으로, 끄기는 안쪽으로 꺾인다
+      const cx = x + 8 + i * 11, cy = y + 5 + j * 10, k = on ? -1 : 1, dx = (i ? -1 : 1) * k, dy = (j ? -1 : 1) * k;
+      const ox = on ? cx + (i ? -4 : 4) : cx, oy = on ? cy + (j ? -4 : 4) : cy;
+      for (let n = 0; n < 5; n++) { ctx.fillRect(ox + dx * n, oy, 1, 1); ctx.fillRect(ox, oy + dy * n, 1, 1); }
+    }
+    pxText(fullLabel(), x + 26, y + 4, over ? PX.selLine : PX.ink, true);
+    if (over) canvas.style.cursor = 'pointer';
+  }
+  addEventListener('mousedown', e => { mouseAt(e); if (mode === 'hub' && e.button === 0 && !overFullBtn() && (hub.click = hubHit())) hub.click.dbl = e.detail > 1; if (mode !== 'run' || !mouse.on) return; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
   addEventListener('mouseup', e => { if (e.button === 0) mouse.left = false; if (e.button === 2) mouse.right = false; });
   addEventListener('contextmenu', e => { if (mode === 'run') e.preventDefault(); });
   addEventListener('blur', () => { mouse.left = mouse.right = false; });
@@ -1553,10 +1586,11 @@
   }
   // 설정 한 줄: C.options의 켬 · 끔 + 소리 두 가지(켬 · 끔과 크기 0~10)
   const SOUND_LABEL = { sfx: '효과음 · 목소리', bgm: '배경 음악' };
-  const SETTING_IDS = [...Object.keys(C.options), ...Object.keys(SOUND_LABEL)];
-  const settingLabel = id => SOUND_LABEL[id] || C.options[id].label;
-  const settingOn = id => save.sound[id] ? save.sound[id].on : !!save.options[id];
+  const SETTING_IDS = [...Object.keys(C.options), ...Object.keys(SOUND_LABEL), ...(canFull ? ['fullscreen'] : [])];
+  const settingLabel = id => id === 'fullscreen' ? '전체화면' : SOUND_LABEL[id] || C.options[id].label;
+  const settingOn = id => id === 'fullscreen' ? isFull() : save.sound[id] ? save.sound[id].on : !!save.options[id];
   function toggleSetting(id) {
+    if (id === 'fullscreen') { toggleFull(); return; } // 바뀌면 fullscreenchange가 다시 그린다
     if (save.sound[id]) save.sound[id].on = !save.sound[id].on; else save.options[id] = !save.options[id];
     writeSave();
     if (id === 'show_hitbox') showHitbox = save.options[id]; // 하던 판에도 바로
@@ -5015,12 +5049,13 @@
       if (logo) { ctx.drawImage(logo, Math.round(W / 2 - logo.width), ty, logo.width * 2, logo.height * 2); ty += logo.height * 2; }
       if (sub) { ctx.drawImage(sub, Math.round(W / 2 - sub.width / 2), ty); ty += sub.height + 6; }
       if (press && Math.floor(time * 2) % 2 === 0) ctx.drawImage(press, Math.round(W / 2 - press.width / 2), ty);
+      if (bgmBlocked) { const s = '아무 키나 누르면 노래가 나와요'; pxText(s, Math.round((W - pxWidth(s)) / 2) + 1, 11, PX.ink); pxText(s, Math.round((W - pxWidth(s)) / 2), 10, PX.white); }
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
       helpEl.style.visibility = 'hidden'; // 게임 조작 안내는 원정 중에만
       drawIsland(Math.round(W * 0.26));
       updateHub();
-      if (mode === 'hub') drawPxDoc();
+      if (mode === 'hub') { drawPxDoc(); drawFullBtn(); }
     } else if (mode === 'result' && result.overT != null) {
       // 마감 실패: 붉은 바탕에 교도소 사진 · 업로드 완료: 파란 바탕에 웃는 땍꾸. 가장자리는 검고, 사진이 천천히 떠오른 뒤 글이 뒤따른다. Enter: 다 보이기 → 결과 표
       const win = result.how === 'clear', photo = win ? 'clearPhoto' : 'mug';

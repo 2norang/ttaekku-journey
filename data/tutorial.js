@@ -3,6 +3,7 @@
 //   n: 몇 번 해야 넘어가나(할 일마다). 짧은 안내 뒤에 해낸 횟수/전체가 붙는다. 같은 동작은 한 번만 센다(대시 · 돌진 · 그은 선 · 외침 · Shift 한 번)
 //   steps: text 처음 보이는 설명(say초, 기본 4) → tip 짧은 안내로 줄어듦 / when: 해낸 뒤 '이럴 때 써요'로 보여 주는 팁(Enter로 넘김) / act: 나이트봇이 하는 일(src/game.js AI.nightbot) / drag: 끌어서 그리는 시범(erase 오른쪽 버튼 · hold 퀵마스크)
 //     do(여럿이면 모두): move · hit 맞히기 · dodge 탄을 대시로 뚫기 · bump 대시로 들이받기 · pass Shift로 돌진 통과 · phase Shift로 탄 통과 · block 마스크로 탄 막기 · hold 묶기 · push 지우개로 밀기 · pierce 외침으로 둘 이상 꿰뚫기 · stun 페인트로 멈추기 · special · slow · 쓰기만 하면 되는 dash · guard · brush · mask · eraser · shout · lob
+//     read: 설명만(Enter를 누르거나 조금 기다리면 넘어간다)
 //     act trio: 나이트봇이 셋으로 늘어 땍꾸 둘레를 돌며 탄을 쏜다(마지막 복습)
 // bot: 나이트봇의 몸. 연습 스테이지에서도 땍꾸 옆을 떠다닌다
 // 연습 스테이지: 작업실의 '연습'에서 연다. 체력은 줄지 않고 마감 시계 · 후원도 멈춘다.
@@ -45,6 +46,8 @@ GAME_DATA.tutorial = {
       { "key": "R", "do": ["special", "slow"], "fill": true, "act": "ring", "tip": "R로 느리게 만들고 버텨요", "when": "R은 아껴 두었다가 보스 앞이나 탄이 화면을 덮을 때 쓰세요. 쓰면 클리피는 0개부터 다시 모아요.",
         "say": 7,
         "text": "적을 지우면 가끔 <span class='red'><b>클리피</b></span>가 떨어져요. 주워서 <span class='red'><b>10개</b></span>를 모으면(오른쪽 클리피 칸이 10/10) 필살기 <span class='red'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요. 탄이 쏟아질 때 눌러 보세요!" },
+      { "key": "Enter", "do": "read", "say": 9, "tip": "다 읽었으면 Enter",
+        "text": "하나 더! 오른쪽 레이어 칸의 <span class='red'><b>몰입</b></span> 게이지는 시간이 지나면 저절로 차고, 적을 지우면 더 차요. 안 맞고 방을 정리하면 크게 차요. 가득 차면 <span class='red'><b>12초</b></span> 동안 다음 형태로 강해져요(붉은 아우라). 끝나면 <span class='red'><b>3초</b></span> 동안 조금 느려지니 조심!" },
       { "key": ["Space", "Shift", "right", "Q", "E", "C", "F"], "do": ["dash", "guard", "brush", "mask", "eraser", "shout", "lob"], "act": "trio", "say": 6, "tip": "R 말고 배운 기술을 한 번씩!",
         "text": "마지막 복습! 제가 <span class='red'><b>셋</b></span>으로 늘어날게요. <span class='red'><b>R</b></span> 말고 배운 기술을 <span class='red'><b>한 번씩</b></span> 다 써 보세요. 해낸 글쇠는 초록으로 바뀌어요!" }
     ],

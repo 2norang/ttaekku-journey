@@ -281,12 +281,33 @@
       src.start(t); src.stop(t + dur);
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
+  // 퍽: 짧게 걸러 낸 잡음(때리는 소리) + 아래로 떨어지는 낮은 울림. big이면 더 크고 낮고 길다
+  function thud(vol, big) {
+    const sv = soundVol('sfx');
+    if (!sv) return;
+    try {
+      if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+      const t = audio.currentTime, dur = big ? 0.16 : 0.07, n = Math.floor(audio.sampleRate * dur), v = vol * C.sound.volume * sv;
+      const buf = audio.createBuffer(1, n, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+      const src = audio.createBufferSource(); src.buffer = buf;
+      const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.2;
+      f.frequency.setValueAtTime(big ? 1400 : 2200, t); f.frequency.exponentialRampToValueAtTime(big ? 180 : 400, t + dur);
+      const g = audio.createGain(); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(f).connect(g).connect(audio.destination); src.start(t); src.stop(t + dur);
+      const o = audio.createOscillator(), og = audio.createGain(); o.type = 'sine';
+      o.frequency.setValueAtTime(big ? 150 : 210, t); o.frequency.exponentialRampToValueAtTime(big ? 45 : 90, t + dur * 1.3);
+      og.gain.setValueAtTime(v * (big ? 1.4 : 0.9), t); og.gain.exponentialRampToValueAtTime(0.0001, t + dur * 1.3);
+      o.connect(og).connect(audio.destination); o.start(t); o.stop(t + dur * 1.3);
+    } catch (e) { /* 소리는 없어도 된다 */ }
+  }
   const SFX = {
     shout: () => { beep(330, 0.16, 'sawtooth', 0.6, 520); breath(0.2, 1800, 900, 0.8, false); },
     shoot: () => beep(880, 0.05, 'square', 0.25, 660),
-    hit: () => beep(220, 0.06, 'square', 0.4, 160),
+    hit: () => thud(0.9), // 적이 맞으면 작은 퍽
     kill: () => beep(300, 0.15, 'sawtooth', 0.5, 80),
     hurt: () => beep(140, 0.25, 'sawtooth', 0.8, 60),
+    ouch: () => thud(2.2, true), // 내가 맞으면 큰 퍽
     evolve: () => { beep(392, 0.12, 'square', 0.6); setTimeout(() => beep(523, 0.12, 'square', 0.6), 110); setTimeout(() => beep(784, 0.3, 'square', 0.6), 220); },
     snipe: () => beep(1400, 0.16, 'sawtooth', 0.45, 180),
     swing: () => breath(0.22, 700, 2400, 0.7, false),
@@ -1452,6 +1473,7 @@
     if (d === 'guard') return tut.guardT >= 1;
     if (d === 'kill') return !enemies.length;
     if (d === 'end') return tut.t > 2.5;
+    if (d === 'read') return tut.t > 1 && (tut.ev.enter || tut.t > sayT(s) + 4); // 설명만: Enter로 넘기거나 기다리면
     return (tut.ev[d] || 0) >= (s.n || 1);
   }
   function tutDone(s) { return [].concat(s.do).every(d => tutDid(s, d)); }
@@ -1481,8 +1503,10 @@
       if (p.guarding && tut.bot.dash && (touchesPlayer(tut.bot) || Math.hypot(tut.bot.x - p.x, tut.bot.y - p.y) < 34)) tutOnce('pass', tut.bot.dash); // 돌진 한 번에 한 번
       if (p.vapeT > 0) tut.slowT += dt;
     }
+    if (tut.guide && frameTaps.has('Enter')) tutMark('enter');
     if (!tutDone(s)) return;
     if (s.do === 'end') leaveTutorial();
+    else if (s.do === 'read') tut.okT = tut.okFull = 0.01; // 읽기만 한 단계는 GOOD!! 없이 넘어간다
     else { tut.okT = tut.okFull = GOOD_T + (tut.guide ? whenT(s) : 0); if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); clearEnemyBullets(); const L = D.tutorial.guide.cheer; chatPush('채팅', L[tut.i % L.length]); } else SFX.uiSelect(); }
   }
   // 연습을 마치거나 건너뛰면 작업실로(연습에서 한 일은 남지 않는다)
@@ -2382,7 +2406,7 @@
     chatEvent(`${by ? by + '의 공격!' : '공격받음!'} ${safe ? '연습이라 체력은 그대로' : `체력 -${+dmg.toFixed(1)}`}`, 'hit');
     player.invuln = C.player.invuln_time + run.mods.invuln_add;
     hitThisRoom = true; hurtFlashT = C.hurt_flash.time; // 맞으면 화면이 잠깐 붉게
-    SFX.hurt();
+    SFX.hurt(); SFX.ouch();
     // 처음 맞으면 '아!', hurt_combo_time초 안에 또 맞으면(2번째 · 3번째 …) '아오 빡쳐'
     const now = time;
     player.hurtCombo = now - (player.lastHurtT ?? -99) <= (VOICE.hurt_combo_time || 8) ? (player.hurtCombo || 0) + 1 : 1;
@@ -3533,7 +3557,7 @@
     }
     const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0;
     // 원고 그림(tools/make_stage_art.py): 방마다 세 장 중 하나, 스테이지가 오를수록 뚜렷하다. 원본은 2배 크기, 작은 방은 가운데만 보인다
-    const art = floor.index > 0 && sprite(`assets/stage/${floor.index + 1}_${'abc'[room.id % 3]}.webp`);
+    const art = floor.index > 0 && sprite(stageArt(floor.index + 1, room.y, room.id));
     if (art) {
       ctx.globalAlpha = floor.index === 1 ? 1 : C.stage_art_alpha; // 스케치의 하늘색 밑그림만 그대로, 나머지는 옅게
       ctx.drawImage(art, (art.width - fw * 2) / 2, (art.height - fh * 2) / 2, fw * 2, fh * 2, FLOOR.x0, FLOOR.y0, fw, fh);
@@ -4712,14 +4736,16 @@
   function layerPanel() { const rowH = 25; /* 큰 숫자(20) + 위아래 여백 2씩 + 줄 1 */ const h = 12 + 6 * rowH; return { rx: W - UI.right + 3, rw: UI.right - 6, ly: H - UI.bottom - 3 - h, rowH, h }; }
   // 내비게이터 바탕: 지도 한 줄마다 원고 한 장(스테이지 그림)을 웹툰 원고처럼 세로로 잇는다. 1스테이지는 콘티 칸
   let navArt = null;
+  // 스케치(2)는 방마다 원고 한 쪽: 시작 방이 1쪽, 보스 방이 9쪽. 나머지는 세 장을 돌려 쓴다
+  function stageArt(n, row, id) { return n === 2 ? `assets/stage/2_p${Math.min(9, row + 1)}.webp` : `assets/stage/${n}_${'abc'[id % 3]}.webp`; }
   function drawNavArt(x, y, w, rows, step) {
-    const n = floor.index + 1, imgs = n > 1 ? [...'abc'].map(c => sprite(`assets/stage/${n}_${c}.webp`)) : [];
+    const n = floor.index + 1, imgs = n > 1 ? Array.from({ length: n === 2 ? rows : 3 }, (_, i) => sprite(stageArt(n, i, i))) : [];
     const key = [n, w, rows, step, imgs.filter(Boolean).length].join();
     if (!navArt || navArt.key !== key) { // 크게 줄인 그림이라 한 번만 곱게 그려 둔다
       const cv = document.createElement('canvas'), g = cv.getContext('2d'), h = step - 1;
       cv.width = w; cv.height = rows * step; g.imageSmoothingQuality = 'high';
       for (let i = 0; i < rows; i++) {
-        const img = imgs[i % 3], ry = i * step;
+        const img = imgs[i % imgs.length], ry = i * step;
         g.fillStyle = floor.theme.tiles.floor[0]; g.fillRect(0, ry, w, h);
         if (img) { const k = Math.max(w / img.width, h / img.height), sw = w / k, sh = h / k; g.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, ry, w, h); }
         else if (n === 1) {
@@ -4763,12 +4789,13 @@
     tools.forEach((t, i) => drawTool(TOOL.x, toolY(i), t));
     ctx.fillStyle = CSP.line; for (const i of [2, 5]) ctx.fillRect(TOOL.x, toolY(i) - 4, TOOL.s, 1);
     // 내비게이터(지도): 맨 왼쪽 세로 띠. 칸을 늘려 띠를 꽉 채운다
-    const g = floor.map, gap = 1, cw = Math.min(Math.floor((NAV.w - 2 + gap) / g.grid_w) - gap, Math.floor((Math.floor((VP.h - 18 + gap) / g.grid_h) - gap) * 4 / 3)), ch = Math.round(cw * 3 / 4); // 방과 같은 4:3
+    const g = floor.map, gap = 1, cw = Math.min(Math.floor((NAV.w - 2 + gap) / g.grid_w) - gap, Math.floor((Math.floor((VP.h - 18 + gap) / g.grid_h) - gap) * 3 / 4)), ch = Math.round(cw * 4 / 3); // 방과 같은 3:4
     cspBox(NAV.x, UI.top + 3, NAV.w, VP.h - 6);
     ctx.fillStyle = '#262626'; ctx.fillRect(NAV.x + 1, UI.top + 14, NAV.w - 2, VP.h - 18);
     const my = UI.top + 14 + Math.floor((VP.h - 18 - g.grid_h * (ch + gap) + gap) / 2);
-    drawNavArt(NAV.x + 1, my, NAV.w - 2, g.grid_h, ch + gap);
-    drawMap(NAV.x + 1 + Math.floor((NAV.w - 2 - g.grid_w * (cw + gap) + gap) / 2), my, cw, ch, gap, true, true);
+    const mx = NAV.x + 1 + Math.floor((NAV.w - 2 - g.grid_w * (cw + gap) + gap) / 2), col = floor.map.rooms[floor.map.start].x;
+    drawNavArt(mx + col * (cw + gap), my, cw, g.grid_h, ch + gap); // 가운데 줄 방 칸마다 그 방 그림(3:4)
+    drawMap(mx, my, cw, ch, gap, true, true);
     // 레이어 패널: 땍꾸 · 열쇠 · 골드 · 몰입 · 클리피 · 아이템
     const { rx, rw, ly, rowH, h: lh } = layerPanel();
     cspBox(rx, ly, rw, lh);
@@ -4863,7 +4890,7 @@
 
   // Tab: 큰 지도
   function drawBigMap() {
-    const g = floor.map, cw = 20, ch = 15, gap = 3; // 방과 같은 4:3
+    const g = floor.map, cw = 15, ch = 20, gap = 3; // 방과 같은 3:4
     const w = g.grid_w * (cw + gap), h = g.grid_h * (ch + gap);
     ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, W, H);
     drawMap(Math.round((W - w) / 2) + 50, Math.round((H - h) / 2), cw, ch, gap, true);

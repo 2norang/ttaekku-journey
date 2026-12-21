@@ -753,7 +753,7 @@
     arrived = true; arriveFade = 0;
     if (tutorial) return;
     if (th.story) startTalk(th.story.intro);
-    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !seen('guide_bot') ? 'wait' : null; // 나이트봇의 조작 안내(updateGuide). 옛 안내들의 기록('guide' · 'guide_try')은 치지 않는다
+    floor.guide = i === 0 && WORLD.deadline && !DIFF.practice && !guideShown ? 'wait' : null; // 나이트봇의 조작 안내(updateGuide). 게임을 켤 때마다 한 번, 게임오버 뒤 다시 할 때는 생략
     if (i === 0) { if (talk) arrived = false; else arriveAtTop(); }
     if (WORLD.deadline) voice('stage_' + (i + 1)); // 공정 시작 한마디(녹음이 있는 스테이지만)
   }
@@ -1140,7 +1140,7 @@
     }
     ctx.save(); ctx.imageSmoothingEnabled = false; ctx.translate(x + 24, y + Math.round(h / 2)); ctx.scale(3, 3);
     if (ped) drawItemGem(0, 0, ped.item);
-    else rouletteCuts().map((a, i, L) => [ROULETTE_COLORS[i], a, L[i + 1]]).slice(0, -1).forEach(([c, a, b]) => { // 원판과 같은 색 · 넓이
+    else rouletteSegs().map(g => [ROULETTE_COLORS[g.k], g.lo, g.hi]).forEach(([c, a, b]) => { // 원판과 같은 색 · 넓이
       ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 7, (a * 2 - 0.5) * Math.PI, (b * 2 - 0.5) * Math.PI); ctx.fill();
     });
     ctx.restore();
@@ -1154,9 +1154,10 @@
   }
   // at 머리 위의 말풍선. keys: 글 위에 크게 그릴 글쇠 [[글쇠, 색] …] / under: 자리가 있으면 발밑에 띄운다
   function sayBubble(at, tall, html, age, keys, under) {
-    const bw = Math.min(230, VP.w - 16), keyH = !keys ? 0 : (keys.some(k => k[0] === 'WASD') ? 46 : 22) + 6;
+    const gap = keys && keys.length > 4 ? 6 : 12, kw = keys ? keys.reduce((a, k) => a + keyArtW(k[0]) + gap, -gap) : 0; // 글쇠가 많으면 촘촘히, 그래도 넘치면 말풍선을 넓힌다
+    const bw = Math.min(Math.max(230, kw + 12), VP.w - 16), keyH = !keys ? 0 : (keys.some(k => k[0] === 'WASD') ? 46 : 22) + 6;
     const lay = layoutDoc(parseDoc(html), 0, keyH, bw - 12);
-    let tw = keys ? keys.reduce((a, k) => a + keyArtW(k[0]) + 12, -12) : 0; for (const o of lay.ops) if (o.t) tw = Math.max(tw, o.x + pxWidth(o.t, o.b) * (o.z || 1));
+    let tw = kw; for (const o of lay.ops) if (o.t) tw = Math.max(tw, o.x + pxWidth(o.t, o.b) * (o.z || 1));
     const w = Math.min(bw, Math.max(60, tw + 12)), h = lay.y + 8;
     const px = Math.round(VIEW.cx + (at.x - cam.x) * VIEW.z), py = Math.round(VIEW.cy + (at.y - tall - cam.y) * VIEW.z);
     const x = Math.max(VP.x + 4, Math.min(VP.x + VP.w - w - 4, px - Math.round(w / 2))), foot = Math.round(VIEW.cy + (at.y - cam.y) * VIEW.z) + 16, low = under && foot + h < VP.y + VP.h - 26, y = low ? foot : Math.max(VP.y + 22, py - h - 10);
@@ -1170,7 +1171,7 @@
       ctx.fillStyle = PX.line; ctx.fillRect(tx + i - 1, ty, ww + 2, 1);
       if (ww > 0) { ctx.fillStyle = PX.white; ctx.fillRect(tx + i, ty, ww, 1); }
     }
-    let kx = x + 6; for (const [k, col] of keys || []) { drawKeyArt(k, kx, y + 5 + pop + (k === 'WASD' ? 0 : Math.round((keyH - 28) / 2)), col); kx += keyArtW(k) + 12; }
+    let kx = x + 6; for (const [k, col, lit] of keys || []) { drawKeyArt(k, kx, y + 5 + pop + (k === 'WASD' ? 0 : Math.round((keyH - 28) / 2)), col, lit); kx += keyArtW(k) + gap; }
     for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + x + 6, o.r[1] + y + 4 + pop, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + x + 6, y: o.y + y + 4 + pop }));
   }
   // 대사 중 게임 화면 오른쪽 아래: 넘기기 안내(깜빡이는 ▶). 채팅 쪽만 보면 놓치기 쉬워서
@@ -1284,7 +1285,7 @@
   }
   function updateTalk() {
     const k = menuKeys();
-    if (k.back) { talk = null; if (floor.guide && floor.guide !== 'wait') endGuide(); }
+    if (k.back) { talk = null; if (floor.guide === 'on') endGuide(); } // 인사 대사를 Esc로 넘기면 대사만 넘어가고 안내는 이어진다
     else if (k.ok) { talk.i++; if (talk.i >= talk.lines.length) talk = null; }
     else return;
     renderTalk();
@@ -1292,7 +1293,7 @@
   // ---------- 조작 안내: 첫 스테이지의 적이 없는 시작 방에서 이야기가 끝나면 나이트봇이 채팅으로 알려 준다(한 번 보거나 건너뛰면 다시 안 나온다) ----------
   function updateGuide() {
     if (!floor.guide || talk || !arrived || arriveFade > 0) return;
-    if (floor.guide === 'wait') { floor.guide = 'intro'; startTalk(D.tutorial.guide.intro); }
+    if (floor.guide === 'wait') { floor.guide = 'intro'; guideShown = true; startTalk(D.tutorial.guide.intro); }
     else if (floor.guide === 'intro') { floor.guide = 'on'; botFly(false); }
     else if (floor.guide === 'outro') endGuide();
   }
@@ -1316,11 +1317,13 @@
   const botHomeY = () => player.y < FCY + 12 ? Math.min(FCY + 66, player.y + 105) : Math.max(FCY - 36, player.y - 105); // 땍꾸와 마주 보는, 펜이 닿는 자리
   function endGuide() { // 다 해 봤거나 Esc로 건너뛰었을 때
     if (tut) { run.clippy = tut.clippy; tut = null; botAway(); } // 채워 준 클리피는 돌려놓는다
-    floor.guide = null; chatFocusT = 0; player.tool = 0; setSeen('guide_bot');
+    floor.guide = null; chatFocusT = 0; player.tool = 0;
   }
   // 조작 안내 중: 나이트봇 머리 위 말풍선(누를 글쇠는 해낸 것부터 초록), 해내면 땍꾸 머리 위에 GOOD!!
   const keyArtW = k => k === 'WASD' ? 70 : k === 'left' || k === 'right' ? 18 : Math.max(22, pxWidth(k, true) + 12);
-  const BOT_SAY = 4; // 긴 설명을 보여 주는 시간. 그다음에는 짧은 안내(tip)로 줄고 나이트봇이 움직인다
+  const BOT_SAY = 4; // 긴 설명을 보여 주는 시간(단계의 say가 있으면 그만큼). 그다음에는 짧은 안내(tip)로 줄고 나이트봇이 움직인다
+  const sayT = s => s.say || BOT_SAY;
+  const whenT = s => s.when ? Math.min(5, 2.2 + s.when.length * 0.04) : 0; // 해낸 뒤 '이럴 때 써요'를 보여 주는 시간
   function drawGuide() {
     if (!tut || !tut.guide || paused || quitMenu || player.dead) return;
     const p = player, sx = x => VIEW.cx + (x - cam.x) * VIEW.z, sy = y => VIEW.cy + (y - cam.y) * VIEW.z, img = sprite(D.tutorial.bot.sprite);
@@ -1332,14 +1335,16 @@
       }
       return;
     }
-    const s = tutSteps()[tut.i], ok = tut.okT > 0, keys = [].concat(s.key), dos = [].concat(s.do), e = tut.bot, many = dos.find(d => s.n && d !== 'move');
-    if (ok) {
-      const t = GOOD_T - tut.okT, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx(p.x) - w / 2), y = Math.round(Math.max(VP.y + 26, sy(p.y - AVATAR_SIZE * 0.95) - PXF.line * z - 6) - Math.min(8, t * 24));
+    const s = tutSteps()[tut.i], ok = tut.okT > 0, keys = [].concat(s.key), dos = [].concat(s.do), e = tut.bot, many = dos.find(d => s.n && d !== 'move'), part = s.count ? ` ${dos.filter(d => tutDid(s, d)).length}/${dos.length}` : '';
+    const since = (tut.okFull || GOOD_T) - tut.okT, tips = ok && s.when && since > GOOD_T * 0.5; // 해낸 뒤: GOOD!! 다음에 '이럴 때 써요'
+    if (tips) sayBubble(e, drawSizeOf(e) + 8, `<span class="sky"><b>이럴 때 써요!</b></span><br>${s.when}`, since - GOOD_T * 0.5, null, p.y < e.y);
+    if (ok && since < GOOD_T) {
+      const t = since, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx(p.x) - w / 2), y = Math.round(Math.max(VP.y + 26, sy(p.y - AVATAR_SIZE * 0.95) - PXF.line * z - 6) - Math.min(8, t * 24));
       for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) pxText('GOOD!!', x + dx, y + dy, PX.line, true, z);
       pxText('GOOD!!', x, y, '#fde047', true, z);
-    } else sayBubble(e, drawSizeOf(e) + 8, tut.t < BOT_SAY ? `<span class="sky"><b>나이트봇</b></span><br>${s.text}` : `<b>${s.tip}${many ? ` ${Math.min(s.n, tut.ev[many] || 0)}/${s.n}` : ''}</b>`, tut.t < BOT_SAY ? tut.t : 1,
-      keys.map((k, i) => [k, dos.length > 1 && dos[i] && tutDid(s, dos[i]) ? '#15803d' : PX.red]), p.y < e.y); // 땍꾸가 위에 있으면 둘 사이를 가리지 않게 아래에
-    const t = `조작 안내 ${tut.i + 1}/${tutSteps().length}   Esc 건너뛰기`;
+    } else if (!ok) sayBubble(e, drawSizeOf(e) + 8, tut.t < sayT(s) ? `<span class="sky"><b>나이트봇</b></span><br>${s.text}` : `<b>${s.tip}${many ? ` ${Math.min(s.n, tut.ev[many] || 0)}/${s.n}` : part}</b>`, tut.t < sayT(s) ? tut.t : 1,
+      keys.map((k, i) => [k, dos.length > 1 && (keys.length === 1 ? tutDone(s) : dos[i] && tutDid(s, dos[i])) ? '#15803d' : PX.red, k === 'WASD' ? tut.dirs : null]), p.y < e.y); // 땍꾸가 위에 있으면 둘 사이를 가리지 않게 아래에
+    const t = `조작 안내 ${tut.i + 1}/${tutSteps().length}   ${tips ? 'Enter 다음   ' : ''}Esc 건너뛰기`;
     outlineText(t, VP.x + VP.w - pxWidth(t, true) - 10, VP.y + VP.h - 22, PX.white);
   }
   // 끌어서 그리는 시범(바닥 위, 세계 좌표): 누른 마우스가 선을 그으며 지나간다. 직접 그리기 시작하면 사라진다
@@ -1359,6 +1364,7 @@
   let tut = null, cutIn = null; // tut: 지금 방의 진행 { i 단계, t, moved, guardT, okT, ev }. 방마다 따로 둔다(roomState.tut)
   let toolTip = null; // 콘티에서 처음 한 번 알려 주는 도구 팁 { tool, key, text, t }
   const coach = { x: 0, y: 0, side: 1 }; // 나이트봇의 자리
+  let guideShown = false; // 이번에 게임을 켠 뒤 조작 안내가 나왔는지(브라우저에 남기지 않는다)
   function seen(k) { try { return localStorage.getItem('tj_' + k) === '1'; } catch (e) { return false; } }
   function setSeen(k) { try { localStorage.setItem('tj_' + k, '1'); } catch (e) { /* 저장 못 해도 된다 */ } }
   const GOOD_T = 0.9; // 해낸 뒤 다음 단계까지
@@ -1376,12 +1382,20 @@
     coach.side = player.x > FCX + 20 ? -1 : 1; coach.x = player.x + coach.side * 34; coach.y = player.y;
   }
   function nextTutStep() {
-    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, lx: player.x, ly: player.y });
+    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, dirs: {}, lx: player.x, ly: player.y });
     const s = tutSteps()[tut.i];
     if (tut.guide) {
-      enemies = enemies.filter(e => !e.mini); clearEnemyBullets();
+      enemies = enemies.filter(e => !e.mini && !e.clone); clearEnemyBullets();
       if (!s) { botFly(true); return; }
       Object.assign(tut.bot, { home: { x: FCX + (player.x - FCX) * 0.4, y: botHomeY() }, cd: 0.8, n: 0, dash: null, way: null, stunT: 0, maskT: 0 });
+      if (s.act === 'trio') { // 나이트봇이 셋으로 늘어난다
+        player.vapeT = 0; tut.bot.i = 0;
+        for (const i of [1, 2]) {
+          const b = tut.bot, c = Object.assign(makeEnemy(D.tutorial.bot, b.x + (i === 1 ? -1 : 1) * 4, b.y), { bot: true, clone: true, i, spawnT: 0, state: 'guide', cd: 1 + i * 0.9, n: 0 });
+          enemies.push(c); addCrumbs(c.x, c.y, 8, true);
+        }
+        SFX.item(); floatText(tut.bot.x, tut.bot.y - 44, '분신!', '#3ea6ff');
+      }
     }
     if (s.fill) run.clippy = Math.max(run.clippy, clippyNeed());
     for (const [id, dx, dy] of s.spawn || []) {
@@ -1413,9 +1427,14 @@
     }
     if (tut.fly) { if ((tut.fly.t += dt) >= FLY_T) botLanded(); return; }
     const s = tutSteps()[tut.i];
-    if (tut.okT > 0) { if ((tut.okT -= dt) <= 0) nextTutStep(); return; }
+    if (tut.okT > 0) { // 해낸 뒤: GOOD!! → '이럴 때 써요'(Enter로 넘김)
+      if (tut.guide && tut.okFull - tut.okT > GOOD_T && frameTaps.has('Enter')) tut.okT = 0;
+      if ((tut.okT -= dt) <= 0) nextTutStep();
+      return;
+    }
     tut.t += dt; tut.moved += Math.min(4, Math.hypot(p.x - tut.lx, p.y - tut.ly)); tut.lx = p.x; tut.ly = p.y;
     if (p.guarding) tut.guardT += dt;
+    for (const [n, q] of [['move_up', 'W'], ['move_left', 'A'], ['move_down', 'S'], ['move_right', 'D']]) if (held(n)) tut.dirs[q] = 1; // 눌러 본 방향 글쇠
     if (tut.guide) { // 나이트봇의 탄 · 돌진을 상대로 해낸 것
       if (p.dashT > 0 && bullets.some(b => b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < 30)) tutMark('dodge');
       if (p.guarding && tut.bot.dash && touchesPlayer(tut.bot)) tutMark('pass');
@@ -1423,7 +1442,7 @@
     }
     if (!tutDone(s)) return;
     if (s.do === 'end') leaveTutorial();
-    else { tut.okT = GOOD_T; if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); clearEnemyBullets(); const L = D.tutorial.guide.cheer; chatPush('채팅', L[tut.i % L.length]); } else SFX.uiSelect(); }
+    else { tut.okT = tut.okFull = GOOD_T + (tut.guide ? whenT(s) : 0); if (tut.guide) { SFX.good(); setExpr('smile', GOOD_T); clearEnemyBullets(); const L = D.tutorial.guide.cheer; chatPush('채팅', L[tut.i % L.length]); } else SFX.uiSelect(); }
   }
   // 연습을 마치거나 건너뛰면 작업실로(연습에서 한 일은 남지 않는다)
   function leaveTutorial() {
@@ -1431,11 +1450,13 @@
     paused = false; goHub();
   }
   // 글쇠 그림(왼쪽 위 x, y). 너비를 돌려준다
-  function drawKeyArt(k, x, y, col) {
+  function drawKeyArt(k, x, y, col, lit) { // lit: WASD 중 눌러 본 글쇠 { W: 1 … }(그 글쇠만 초록)
     const cap = (t, cx, cy, w) => { // 키캡: 2px 테 + 아래 두께 2px 더
+      const col0 = col; if (lit) col = lit[t] ? '#15803d' : PX.red;
       ctx.fillStyle = col;
       ctx.fillRect(cx, cy, w, 2); ctx.fillRect(cx, cy, 2, 20); ctx.fillRect(cx + w - 2, cy, 2, 20); ctx.fillRect(cx, cy + 18, w, 4);
       pxText(t, cx + Math.round((w - pxWidth(t, true)) / 2), cy + 3, col, true);
+      col = col0;
     };
     if (k === 'WASD') { [['W', 1, 0], ['A', 0, 1], ['S', 1, 1], ['D', 2, 1]].forEach(([q, a, b]) => cap(q, x + a * 24, y + b * 24, 22)); return 70; }
     if (k === 'left' || k === 'right') { // 마우스 그림: 몸통 + 누르는 쪽 칠함
@@ -1718,7 +1739,13 @@
 
   // ---------- 룰렛 방: 올라설 때마다 골드를 내고 한 판. 소재(아이템) · 잭팟(골드) · 하트 반 개 · 꽝 ----------
   const ROULETTE_WINS = ['item', 'jackpot', 'heart', null], ROULETTE_COLORS = ['#facc15', '#16a34a', '#fecdd3', '#a8a29e'];
-  function rouletteCuts() { const R = C.roulette_room, a = R.item_chance, b = a + R.jackpot_chance; return [0, a, b, b + R.heal_chance, 1]; } // 칸 경계: 넓이 = 확률
+  function rouletteCuts() { const R = C.roulette_room, a = R.item_chance, b = a + R.jackpot_chance; return [0, a, b, b + R.heal_chance, 1]; } // 종류별 확률 경계
+  // 원판의 칸: 당첨 칸 사이사이에 꽝을 똑같이 나눠 끼운다(소재 · 꽝 · 잭팟 · 꽝 · 하트 · 꽝). 넓이 = 확률. k: ROULETTE_WINS 번호
+  function rouletteSegs() {
+    const c = rouletteCuts(), miss = (1 - c[3]) / 3, segs = []; let at = 0;
+    for (let k = 0; k < 3; k++) { for (const [kk, w] of [[k, c[k + 1] - c[k]], [3, miss]]) { segs.push({ k: kk, lo: at, hi: at + w }); at += w; } }
+    return segs;
+  }
   function updateRoulette(dt) {
     if (room.type !== 'roulette') return;
     const R = C.roulette_room, s = roomState.slot || (roomState.slot = { a: 0, t: 0, win: null });
@@ -1741,10 +1768,10 @@
     player.touch = s;
     if (run.bits < R.price) { beep(120, 0.15, 'square', 0.4); showMsg(`골드가 모자랍니다 (${run.bits}/${R.price})`, 1); return; }
     run.bits -= R.price; s.t = R.spin_time;
-    // 원판은 0부터 소재 · 잭팟 · 하트 · 꽝 순서. 바늘(맨 위)이 결과 칸 안쪽에 오게 멈출 각도를 정한다
+    // 종류를 확률대로 고른 뒤(꽝이면 꽝 칸 셋 중 하나), 바늘(맨 위)이 그 칸 안쪽에 오게 멈출 각도를 정한다
     const cuts = rouletteCuts(), roll = run.rng(), k = roll < cuts[1] ? 0 : roll < cuts[2] ? 1 : roll < cuts[3] ? 2 : 3;
     s.win = ROULETTE_WINS[k];
-    const lo = cuts[k], hi = cuts[k + 1];
+    const mine = rouletteSegs().filter(g => g.k === k), { lo, hi } = mine[Math.floor(Math.random() * mine.length)];
     const at = lo + (hi - lo) * (0.15 + Math.random() * 0.7);
     s.to = Math.PI * 2 * (6 - at); s.turn = s.to - s.a;
     SFX.item(); voice('roulette_spin');
@@ -1762,10 +1789,9 @@
     }
     ctx.fillStyle = '#44403c'; ctx.fillRect(x - 2, y + r, 4, 10); ctx.fillRect(x - 8, y + r + 9, 16, 3);
     ctx.fillStyle = '#1c1917'; ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.fill();
-    // 칸 넓이 = 확률: 노랑 소재 · 초록 잭팟 · 분홍 하트 · 회색 꽝
-    const cuts = rouletteCuts();
-    for (let i = 0; i < cuts.length - 1; i++) {
-      const a0 = s.a - Math.PI / 2 + cuts[i] * Math.PI * 2, a1 = s.a - Math.PI / 2 + cuts[i + 1] * Math.PI * 2, am = (a0 + a1) / 2;
+    // 칸 넓이 = 확률: 노랑 소재 · 초록 잭팟 · 분홍 하트, 그 사이사이 회색 꽝
+    for (const { k: i, lo, hi } of rouletteSegs()) {
+      const a0 = s.a - Math.PI / 2 + lo * Math.PI * 2, a1 = s.a - Math.PI / 2 + hi * Math.PI * 2, am = (a0 + a1) / 2;
       ctx.fillStyle = ROULETTE_COLORS[i];
       ctx.beginPath(); ctx.moveTo(x, y); ctx.arc(x, y, r, a0, a1); ctx.closePath(); ctx.fill();
       if (i < 2) { ctx.fillStyle = i ? '#fde047' : '#7c3aed'; ctx.fillRect(Math.round(x + Math.cos(am) * 8) - 2, Math.round(y + Math.sin(am) * 8) - 2, 5, 5); } // 보라 = 소재, 노랑 = 골드
@@ -2203,6 +2229,8 @@
       paintStrokes('erase', '#000');
       ctx.globalCompositeOperation = 'source-in'; ctx.fillStyle = checker; ctx.fillRect(FLOOR.x0 - 200, FLOOR.y0 - 200, FLOOR.x1 - FLOOR.x0 + 400, FLOOR.y1 - FLOOR.y0 + 400);
     }, 0.7 * strokeFade('erase'));
+    // 바닥에 묻히지 않게 붉은 테두리를 두른다
+    throughMask(() => { paintStrokes('erase', '#ef4444', 4); ctx.globalCompositeOperation = 'destination-out'; paintStrokes('erase', '#000'); }, 0.9 * strokeFade('erase'));
   }
   function strokeFade(kind) { return Math.min(1, Math.max(...strokes.filter(st => st.kind === kind).map(st => st === stroke ? 1 : st.life / 0.4))); }
   // 퀵마스크 자국: 옅은 붉은 바탕 + 진한 붉은 테두리, 모두 반투명(적보다 위에 그리고, 적은 비쳐 보인다)
@@ -2765,8 +2793,15 @@
       const home = v => go(e.home.x, e.home.y, v), aim = Math.atan2(p.y - e.y, p.x - e.x);
       const near = (r, v) => { const a = Math.atan2(e.y - p.y, e.x - p.x); go(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, v); };
       if (e.mini) { const b = tut.bot, a = Math.atan2(b.y - p.y, b.x - p.x), r = 42 + e.i * 20; go(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, 80); return; } // 땍꾸와 나이트봇 사이에 한 줄로
+      if (s.act === 'trio') { // 셋이 땍꾸 둘레를 천천히 돌며 번갈아 쏜다
+        const a = (e.i || 0) * Math.PI * 2 / 3 + tut.t * 0.45, k = tut.t < sayT(s) ? 0.6 : 1;
+        go(Math.max(FLOOR.x0 + 24, Math.min(FLOOR.x1 - 24, p.x + Math.cos(a) * 125 * k)), Math.max(FLOOR.y0 + 40, Math.min(FLOOR.y1 - 12, p.y + Math.sin(a) * 110 * k)), tut.t < sayT(s) ? 50 : 70); // 벽 밖으로는 안 나간다
+        if (tut.okT > 0 || tut.t < sayT(s)) return;
+        every(2.8, () => { fireFan(e.x, e.y, aim, 3, 16, 70); SFX.enemyShot(); });
+        return;
+      }
       if (tut.okT > 0) return;
-      if (tut.t < BOT_SAY) { home(110); return; }
+      if (tut.t < sayT(s)) { home(110); return; }
       if (s.act === 'drift') { if (Math.hypot(p.x - e.x, p.y - e.y) > 125) near(110, 80); else go(e.home.x + Math.sin(tut.t * 0.8) * 45, e.home.y, 40); } // 펜이 안 닿게 멀어지면 다가온다
       else if (s.act === 'fan') { home(60); every(2.4, () => { fireFan(e.x, e.y, aim, 7, 14, 75); SFX.enemyShot(); }); }
       else if (s.act === 'stream') { home(60); every(e.n % 10 === 9 ? 1.6 : 0.22, () => { fireFan(e.x, e.y, aim, 1, 0, 85); SFX.enemyShot(); }); }
@@ -2776,9 +2811,9 @@
       else if (s.act === 'line') { home(60); if (!enemies.some(o => o.mini && !o.dead)) every(1, () => { for (let i = 0; i < 3; i++) enemies.push(Object.assign(makeEnemy({ ...e.def, name: '꼬마 봇', size: 14, draw_size: 16 }, e.x, e.y), { bot: true, mini: true, i, spawnT: 0, state: 'guide' })); SFX.item(); }); }
       else if (s.act === 'run') { // 쪼르르 달리다 잠깐 선다
         if (!e.way || go(e.way.x, e.way.y, 110) < 2) every(e.way ? 0.9 : 0.1, () => { e.way = { x: FLOOR.x0 + 40 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 80), y: FLOOR.y0 + 60 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 100) }; });
-      } else if (s.act === 'rush') { // 예고한 뒤 땍꾸를 지나쳐 돌진
+      } else if (s.act === 'rush' || s.act === 'rushfire') { // 예고한 뒤 땍꾸를 지나쳐 돌진(rushfire: 탄 한 번, 돌진 한 번 번갈아)
         if (e.dash) { e.x += e.dash.x * 230 * dt; e.y += e.dash.y * 230 * dt; if ((e.dash.t -= dt) <= 0) e.dash = null; }
-        else { home(110); every(2, () => { e.dash = { x: Math.cos(aim), y: Math.sin(aim), t: (Math.hypot(p.x - e.x, p.y - e.y) + 70) / 230 }; SFX.swing(); }); }
+        else { home(110); every(2, () => { if (s.act === 'rushfire' && e.n % 2 === 0) { fireFan(e.x, e.y, aim, 5, 12, 80); SFX.enemyShot(); } else { e.dash = { x: Math.cos(aim), y: Math.sin(aim), t: (Math.hypot(p.x - e.x, p.y - e.y) + 70) / 230 }; SFX.swing(); } }); }
       }
     },
     charge(e, dt) {
@@ -3338,6 +3373,7 @@
             if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }
           }
         }
+      } else if (player.guarding && tut && tut.guide && !b.phased && Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) { b.phased = true; tutMark('phase'); // 조작 안내: Shift로 탄을 통과시켰다
       } else if (!player.dead && player.invuln <= 0 && !player.guarding && b.life >= C.enemy_bullet.fade_time) { // 클리핑 마스크 중이거나 탄이 흐려지는 중이면 안 맞는다
         if (pb ? boxHitsCircle(pb, b.x, b.y - bulletLift(b), b.r) : Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) {
           b.active = false;
@@ -3844,11 +3880,14 @@
   function drawEnemy(e) {
     const def = e.def, size = def.size * (e.sizeMult || 1);
     const drawSize = drawSizeOf(e);
-    if (e.spawnT > 0 && !e.asleep) {
-      if (Math.floor(e.spawnT * 12) % 2) {
-        ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.moveTo(e.x - 5, e.y - 5); ctx.lineTo(e.x + 5, e.y + 5);
-        ctx.moveTo(e.x + 5, e.y - 5); ctx.lineTo(e.x - 5, e.y + 5); ctx.stroke();
+    if (e.spawnT > 0 && !e.asleep) { // 나올 자리: 붉은 X 위에 검은 실루엣이 깜빡이다(나오기 직전엔 빠르게) 나타난다
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(e.x - 5, e.y - 5); ctx.lineTo(e.x + 5, e.y + 5);
+      ctx.moveTo(e.x + 5, e.y - 5); ctx.lineTo(e.x - 5, e.y + 5); ctx.stroke();
+      if (Math.floor(e.spawnT * (e.spawnT < 0.6 ? 16 : 7)) % 2) {
+        ctx.globalAlpha = e.spawnT < 0.6 ? 0.85 : 0.55;
+        drawBody(e.x, e.y, drawSize, '#111111', '', { sprite: def.sprite, tint: '#111111', tintA: 1, facing: 1, h: 0, anim: e.isBoss ? 0 : null });
+        ctx.globalAlpha = 1;
       }
       return;
     }
@@ -5380,7 +5419,7 @@
         if (id === 'tutorial') { newRun(randomSeed(), { tutorial: true }); return; }
         if (['options', 'upgrade', 'dex'].includes(id)) { h.page = id; h.sel = 0; }
         if (id === 'wipe') {
-          if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; beep(200, 0.3, 'sawtooth', 0.5, 60); }
+          if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; guideShown = false; beep(200, 0.3, 'sawtooth', 0.5, 60); } // 처음으로 돌리면 조작 안내도 다시
           else h.wipeArm = true;
         }
       } else if (h.page === 'upgrade') {
@@ -5634,6 +5673,6 @@
     // 점검용: 화면이 숨어 있어도 n프레임(1/60초씩)을 바로 진행한다(그동안 다음 프레임 예약은 막는다)
     step(n) { const raf = window.requestAnimationFrame; window.requestAnimationFrame = () => 0; try { for (let i = 0; i < n; i++) { const t = performance.now(); last = t - 1000 / 60; frame(t); } } finally { window.requestAnimationFrame = raf; } },
     bullets, spawnEnemy, obsPush, enterRoom, newRun, endRun, goHub, startFloor, goNextFloor, saveCheckpoint, resumeCheckpoint,
-    spawnBoss: id => Object.assign(spawnBoss(BOSS[id]), { asleep: false, spawnT: 0.8 }), pickUpItem, damageEnemy, hurtPlayer, SFX, get talk() { return talk; }, get bossIntro() { return bossIntro; }, get bossFill() { return bossFill; }, get bossOut() { return bossOut; }, get evoWait() { return evoWait; }, VIEW, get bgm() { return bgmEl; }, get strokes() { return strokes; }, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { zones }; }, get dono() { return dono; }, get view() { return { TOOL, VIEW, cam, VP, itemX }; }, get voice() { return { loaded: Object.values(voiceEl).filter(el => el.duration > 0).length, last: { ...voiceLast }, now: performance.now() / 1000, q: voiceQ.map(q => ({ s: q.s, e: q.e, pri: q.pri })) }; }
+    spawnBoss: id => Object.assign(spawnBoss(BOSS[id]), { asleep: false, spawnT: 0.8 }), pickUpItem, damageEnemy, hurtPlayer, SFX, rouletteSegs, get talk() { return talk; }, get guideShown() { return guideShown; }, set guideShown(v) { guideShown = v; }, get bossIntro() { return bossIntro; }, get bossFill() { return bossFill; }, get bossOut() { return bossOut; }, get evoWait() { return evoWait; }, VIEW, get bgm() { return bgmEl; }, get strokes() { return strokes; }, updateDeadline, get gimmick() { return gimmick(); }, get holes() { return holes; }, get obsFx() { return { zones }; }, get dono() { return dono; }, get view() { return { TOOL, VIEW, cam, VP, itemX }; }, get voice() { return { loaded: Object.values(voiceEl).filter(el => el.duration > 0).length, last: { ...voiceLast }, now: performance.now() / 1000, q: voiceQ.map(q => ({ s: q.s, e: q.e, pri: q.pri })) }; }
   };
 })();

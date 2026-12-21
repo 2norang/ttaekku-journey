@@ -38,24 +38,19 @@ for y, row in enumerate(ART):
             im.putpixel((x, y), INK[c] + (255,))
 im.save(os.path.join(ROOT, 'assets', 'sprites', 'nightbot.png'))
 
-# ---------- 맵에 들어온 몸(64×64, 크기 32로 그려 화면과 1:1) → assets/sprites/nightbot_body.png ----------
-from PIL import ImageDraw, ImageFilter
-L, WH, SH, NV, SKY, SKY2 = (27, 48, 82), (255, 255, 255), (196, 210, 228), (44, 74, 110), (62, 166, 255), (165, 220, 255)
-b = Image.new('RGBA', (64, 64), (0, 0, 0, 0))
-d = ImageDraw.Draw(b)
-d.fontmode = '1'
-for x in (17, 45):  # 더듬이 · 끝의 불빛
-    d.rectangle((x, 8, x + 2, 18), fill=WH)
-    d.rectangle((x - 1, 3, x + 3, 7), fill=SKY); d.rectangle((x, 4, x + 1, 5), fill=SKY2)
-for x0, x1 in ((6, 15), (48, 57)):  # 팔
-    d.ellipse((x0, 41, x1, 51), fill=WH); d.arc((x0, 41, x1, 51), 20, 160, fill=SH, width=2)
-d.ellipse((16, 34, 47, 58), fill=WH); d.chord((16, 34, 47, 58), 25, 155, fill=SH)  # 몸통
-d.rectangle((27, 46, 36, 50), fill=SKY); d.rectangle((28, 47, 31, 48), fill=SKY2)  # 가슴 표시등
-d.rounded_rectangle((7, 14, 56, 41), 13, fill=WH); d.ellipse((15, 10, 48, 30), fill=WH)  # 머리
-d.rounded_rectangle((12, 37, 51, 40), 2, fill=SH)
-for x in (27, 41):  # 눈(오른쪽을 본다)
-    d.ellipse((x, 20, x + 6, 32), fill=L); d.rectangle((x + 1, 22, x + 2, 24), fill=WH)
-d.rectangle((20, 31, 24, 32), fill=SKY2); d.rectangle((49, 31, 52, 32), fill=SKY2)  # 볼
-al = b.getchannel('A'); out = Image.new('RGBA', (64, 64), (0, 0, 0, 0))  # 2px 남색 테
-out.paste(L + (255,), (0, 0), al.filter(ImageFilter.MaxFilter(5))); out.alpha_composite(b)
+# ---------- 맵에 들어온 몸 → assets/sprites/nightbot_body.png ----------
+# 프로필의 로봇(남색 바탕을 뺀 부분)을 3배로 키우고 남색 테(원래 1칸 = 3px)를 둘러 64×64 가운데에 둔다(크기 32로 그려 화면과 1:1)
+from PIL import ImageFilter
+S, SZ = 3, 64
+bot = Image.new('RGBA', (22 * S, 22 * S), (0, 0, 0, 0))
+for y, row in enumerate(ART):
+    for x, c in enumerate(row):
+        if c not in '.b':
+            bot.paste(INK[c] + (255,), (x * S, y * S, x * S + S, y * S + S))
+edge = bot.getchannel('A').filter(ImageFilter.MaxFilter(2 * S + 1))
+full = Image.new('RGBA', bot.size, (0, 0, 0, 0)); full.paste(INK['b'] + (255,), (0, 0), edge); full.alpha_composite(bot)
+box = full.getbbox(); full = full.crop(box)
+assert full.width <= SZ and full.height <= SZ, full.size
+out = Image.new('RGBA', (SZ, SZ), (0, 0, 0, 0))
+out.paste(full, ((SZ - full.width) // 2, SZ - full.height - 2))
 out.save(os.path.join(ROOT, 'assets', 'sprites', 'nightbot_body.png'))

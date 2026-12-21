@@ -173,6 +173,20 @@
       o.start(t); o.stop(t + dur);
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
+  // 나이트봇 목소리: 작은 로봇처럼 오르내리는 삐요 소리를 글 길이만큼(효과음 크기를 따른다). 새 말을 하면 하던 말은 끊는다
+  let botVoiceT = [];
+  function botVoice(text) {
+    for (const t of botVoiceT) clearTimeout(t);
+    botVoiceT = [];
+    if (!soundVol('sfx')) return;
+    const n = Math.max(3, Math.min(12, Math.round(String(text || '').replace(/<[^>]*>/g, '').length / 4)));
+    let at = 0;
+    for (let i = 0; i < n; i++) {
+      const f = 430 + Math.random() * 650, up = i === n - 1 ? Math.random() < 0.7 : Math.random() < 0.55, d = 0.05 + Math.random() * 0.06;
+      botVoiceT.push(setTimeout(() => { beep(f, d, 'sine', 0.5, up ? f * 1.7 : f * 0.6); beep(f * 2.01, d, 'square', 0.07, up ? f * 3.4 : f * 1.2); }, at * 1000));
+      at += d + 0.025 + (i % 4 === 3 ? 0.08 : 0); // 네 소리마다 잠깐 쉰다
+    }
+  }
   // 땍꾸 목소리(assets/voice, TTS 녹음을 다듬은 것): 상황 이름 → 파일 여러 개 중 하나.
   // 한 번에 한 목소리만(우선순위가 높으면 끊고 튼다), 상황마다 쉬는 간격이 있다. 효과음이 꺼져 있으면 안 난다
   const VOICE = C.voice || { clips: {}, volume: 0 };
@@ -1048,6 +1062,7 @@
     const [who, text, cue] = talk.lines[talk.i];
     talk.by = who !== '땍꾸' && talk.boss ? talk.boss : null;
     if (who === '땍꾸' || talk.by) talk.say = text.replace(/^\(픽셀\) /, ''); else { talk.say = null; chatPush(who, text, true); } // 스테이지 · 보스 대사 채팅은 강조
+    if (who === BOT) botVoice(text);
     talk.t0 = performance.now() / 1000;
     if (talk.boss) for (let j = talk.all.indexOf(talk.lines[talk.i]) + 1; j < talk.all.length && talk.all[j][0] === '채팅'; j++) chatPush('채팅', talk.all[j][1]);
     if (cue && cue.expr) setExpr(cue.expr, 999);
@@ -1405,8 +1420,9 @@
     coach.side = player.x > FCX + 20 ? -1 : 1; coach.x = player.x + coach.side * 34; coach.y = player.y;
   }
   function nextTutStep() {
-    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, once: {}, dirs: {}, lx: player.x, ly: player.y });
+    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, once: {}, dirs: {}, saidWhen: false, lx: player.x, ly: player.y });
     const s = tutSteps()[tut.i];
+    if (s && s.text) botVoice(s.text); // 나이트봇이 말한다
     if (tut.guide) {
       enemies = enemies.filter(e => !e.mini && !e.clone); clearEnemyBullets();
       if (!s) { botFly(true); return; }
@@ -1452,6 +1468,7 @@
     if (tut.fly) { if ((tut.fly.t += dt) >= FLY_T) botLanded(); return; }
     const s = tutSteps()[tut.i];
     if (tut.okT > 0) { // 해낸 뒤: GOOD!! → '이럴 때 써요'(Enter로 넘김)
+      if (tut.guide && s.when && !tut.saidWhen && tut.okFull - tut.okT > GOOD_T * 0.5) { tut.saidWhen = true; botVoice(s.when); } // '이럴 때 써요'도 말한다
       if (tut.guide && tut.okFull - tut.okT > GOOD_T && frameTaps.has('Enter')) tut.okT = 0;
       if ((tut.okT -= dt) <= 0) nextTutStep();
       return;
@@ -4746,7 +4763,7 @@
     tools.forEach((t, i) => drawTool(TOOL.x, toolY(i), t));
     ctx.fillStyle = CSP.line; for (const i of [2, 5]) ctx.fillRect(TOOL.x, toolY(i) - 4, TOOL.s, 1);
     // 내비게이터(지도): 맨 왼쪽 세로 띠. 칸을 늘려 띠를 꽉 채운다
-    const g = floor.map, gap = 1, cw = Math.floor((NAV.w - 2 + gap) / g.grid_w) - gap, ch = Math.floor((VP.h - 18 + gap) / g.grid_h) - gap;
+    const g = floor.map, gap = 1, cw = Math.min(Math.floor((NAV.w - 2 + gap) / g.grid_w) - gap, Math.floor((Math.floor((VP.h - 18 + gap) / g.grid_h) - gap) * 4 / 3)), ch = Math.round(cw * 3 / 4); // 방과 같은 4:3
     cspBox(NAV.x, UI.top + 3, NAV.w, VP.h - 6);
     ctx.fillStyle = '#262626'; ctx.fillRect(NAV.x + 1, UI.top + 14, NAV.w - 2, VP.h - 18);
     const my = UI.top + 14 + Math.floor((VP.h - 18 - g.grid_h * (ch + gap) + gap) / 2);
@@ -4846,7 +4863,7 @@
 
   // Tab: 큰 지도
   function drawBigMap() {
-    const g = floor.map, cw = 22, ch = 14, gap = 3;
+    const g = floor.map, cw = 20, ch = 15, gap = 3; // 방과 같은 4:3
     const w = g.grid_w * (cw + gap), h = g.grid_h * (ch + gap);
     ctx.fillStyle = 'rgba(0,0,0,0.8)'; ctx.fillRect(0, 0, W, H);
     drawMap(Math.round((W - w) / 2) + 50, Math.round((H - h) / 2), cw, ch, gap, true);

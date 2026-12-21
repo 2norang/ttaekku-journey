@@ -1348,17 +1348,28 @@
     outlineText(t, VP.x + VP.w - pxWidth(t, true) - 10, VP.y + VP.h - 22, PX.white);
   }
   // 끌어서 그리는 시범(바닥 위, 세계 좌표): 누른 마우스가 선을 그으며 지나간다. 직접 그리기 시작하면 사라진다
-  // 나이트봇이 돌진할 길(하늘색 띠, 화살표가 흐른다). 바닥 위, 몸들보다 먼저 그린다
+  // 돌진할 길: 띠 + 흐르는 화살표. 바닥 위, 몸들보다 먼저 그린다(rgb: 띠 색, tip: 화살표 색)
+  function drawLane(x, y, dx, dy, len, W, rgb, tip) {
+    const blink = 0.45 + 0.2 * Math.sin(time * 20);
+    ctx.save(); ctx.beginPath(); ctx.rect(FLOOR.x0, FLOOR.y0 - 30, FLOOR.x1 - FLOOR.x0, FLOOR.y1 - FLOOR.y0 + 30); ctx.clip(); // 방 안에서만
+    ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
+    ctx.fillStyle = `rgba(${rgb},${blink * 0.6})`; ctx.fillRect(0, -W / 2, len, W);
+    ctx.fillStyle = `rgba(${rgb},${blink + 0.3})`; ctx.fillRect(0, -W / 2, len, 2); ctx.fillRect(0, W / 2 - 2, len, 2);
+    ctx.fillStyle = tip;
+    for (let q = (time * 90) % 28; q < len - 6; q += 28) for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(q + i), -5 + i, 2, 10 - i * 2); // ▶
+    for (let i = 0; i < 7; i++) ctx.fillRect(Math.round(len - 7 + i), -7 + i, 2, 14 - i * 2); // 끝은 큰 화살촉
+    ctx.restore();
+  }
+  // 나이트봇은 하늘색, 돌진하는 적 · 보스는 붉은색으로 미리 길을 보여 준다
   function drawBotLane() {
     const e = tut && tut.guide && tut.bot, L = e && e.lane;
-    if (!L) return;
-    const W = 22, a = Math.atan2(L.y, L.x), blink = 0.45 + 0.2 * Math.sin(time * 20);
-    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a);
-    ctx.fillStyle = `rgba(62,166,255,${blink * 0.6})`; ctx.fillRect(0, -W / 2, L.len, W);
-    ctx.fillStyle = `rgba(62,166,255,${blink + 0.3})`; ctx.fillRect(0, -W / 2, L.len, 2); ctx.fillRect(0, W / 2 - 2, L.len, 2);
-    ctx.fillStyle = 'rgba(196,230,255,0.95)';
-    for (let q = (time * 90) % 28; q < L.len - 6; q += 28) for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(q + i), -5 + i, 2, 10 - i * 2); // ▶
-    ctx.restore();
+    if (L) drawLane(e.x, e.y, L.x, L.y, L.len, 22, '62,166,255', 'rgba(196,230,255,0.95)');
+    for (const f of enemies) {
+      if (f.dead || f.hidden || f.spawnT > 0 || f.bot) continue;
+      const A = f.act, P = f.def.params || {}, W = Math.max(16, Math.round(drawSizeOf(f) * 0.6));
+      if (A && A.stage === 'tele' && (A.pat.type === 'charge' || A.pat.type === 'pounce')) drawLane(f.x, f.y, A.dx, A.dy, dashSpeed(A.pat.speed) * A.pat.time + drawSizeOf(f) * 0.4, W, '239,68,68', 'rgba(254,226,226,0.95)');
+      else if (!A && f.def.behavior === 'charge' && f.state === 'windup' && P.dash_dist) drawLane(f.x, f.y, f.tx, f.ty, P.dash_dist + drawSizeOf(f) * 0.4, W, '239,68,68', 'rgba(254,226,226,0.95)');
+    }
   }
   function drawDragDemo() {
     const s = tut && tut.guide && !tut.fly && tutSteps()[tut.i];

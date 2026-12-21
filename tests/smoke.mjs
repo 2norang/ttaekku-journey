@@ -316,6 +316,7 @@ try {
     G.goHub(); await see('logon', '작업실'); go(0, 'normal', 'up'); await see('goblin', '스테이지 1'); go(2, 'normal', 'up'); await see('ctrlz', '펜선'); go(4, 'normal', 'up'); await see('next_episode', '채색');
     G.dono.wheel = { t: -60, pick: 0, who: '', amt: '', done: true }; await see('casino', '룰렛'); G.dono.wheel = null; await see('next_episode', '룰렛 뒤');
     go(4, 'boss', 'up'); await see('managers', '보스'); go(2, 'boss', 'up'); await see('managers', '다른 보스'); go(2, 'roulette'); await see('casino', '룰렛 방'); tap('KeyM'); G.step(90); need(!on(), 'M인데 나옴 ' + on()); tap('KeyM'); G.endRun('dead'); await see('manja_cafe', '패배'); go(6, 'normal', 'up'); G.endRun('clear'); await see('logoff', '마감 성공'); })()`);
+  await test('돌진하는 적은 돌진 전에 붉은 화살표 길을 보여 준다', `go(0, 'normal', 'up'); for (const q of G.enemies) q.dead = true; G.step(2); const p = G.player, e = G.spawnEnemy('doodle_bug', { x: p.x + 70, y: p.y + 20 }); e.spawnT = 0; e.alert = true; for (let i = 0; i < 400 && e.state !== 'windup'; i++) { p.invuln = 9; G.step(1); } need(e.state === 'windup' && isFinite(e.tx + e.ty), '돌진 준비 안 함'); G.step(10);`, 'chargelane');
   await test('큰 지도(Tab)', `go(2, 'normal', 'up'); key('keydown', 'Tab'); G.step(3);`, 'map');
   await send('Browser.close').catch(() => {});
 } catch (e) { fail++; console.log('  FAIL ' + e.message); }

@@ -1335,19 +1335,31 @@
       }
       return;
     }
-    const s = tutSteps()[tut.i], ok = tut.okT > 0, keys = [].concat(s.key), dos = [].concat(s.do), e = tut.bot, many = dos.find(d => s.n && d !== 'move'), part = s.count ? ` ${dos.filter(d => tutDid(s, d)).length}/${dos.length}` : '';
+    const s = tutSteps()[tut.i], ok = tut.okT > 0, keys = [].concat(s.key), dos = [].concat(s.do), e = tut.bot, cnt = s.n ? dos.filter(d => d !== 'move') : [], part = cnt.length ? ` ${cnt.reduce((a, d) => a + Math.min(s.n, tut.ev[d] || 0), 0)}/${s.n * cnt.length}` : ''; // 해낸 횟수 / 해야 할 횟수
     const since = (tut.okFull || GOOD_T) - tut.okT, tips = ok && s.when && since > GOOD_T * 0.5; // 해낸 뒤: GOOD!! 다음에 '이럴 때 써요'
     if (tips) sayBubble(e, drawSizeOf(e) + 8, `<span class="sky"><b>이럴 때 써요!</b></span><br>${s.when}`, since - GOOD_T * 0.5, null, p.y < e.y);
     if (ok && since < GOOD_T) {
       const t = since, z = t < 0.07 ? 4 : 3, w = pxWidth('GOOD!!', true) * z, x = Math.round(sx(p.x) - w / 2), y = Math.round(Math.max(VP.y + 26, sy(p.y - AVATAR_SIZE * 0.95) - PXF.line * z - 6) - Math.min(8, t * 24));
       for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2]]) pxText('GOOD!!', x + dx, y + dy, PX.line, true, z);
       pxText('GOOD!!', x, y, '#fde047', true, z);
-    } else if (!ok) sayBubble(e, drawSizeOf(e) + 8, tut.t < sayT(s) ? `<span class="sky"><b>나이트봇</b></span><br>${s.text}` : `<b>${s.tip}${many ? ` ${Math.min(s.n, tut.ev[many] || 0)}/${s.n}` : part}</b>`, tut.t < sayT(s) ? tut.t : 1,
+    } else if (!ok) sayBubble(e, drawSizeOf(e) + 8, tut.t < sayT(s) ? `<span class="sky"><b>나이트봇</b></span><br>${s.text}` : `<b>${s.tip}${part}</b>`, tut.t < sayT(s) ? tut.t : 1,
       keys.map((k, i) => [k, dos.length > 1 && (keys.length === 1 ? tutDone(s) : dos[i] && tutDid(s, dos[i])) ? '#15803d' : PX.red, k === 'WASD' ? tut.dirs : null]), p.y < e.y); // 땍꾸가 위에 있으면 둘 사이를 가리지 않게 아래에
     const t = `조작 안내 ${tut.i + 1}/${tutSteps().length}   ${tips ? 'Enter 다음   ' : ''}Esc 건너뛰기`;
     outlineText(t, VP.x + VP.w - pxWidth(t, true) - 10, VP.y + VP.h - 22, PX.white);
   }
   // 끌어서 그리는 시범(바닥 위, 세계 좌표): 누른 마우스가 선을 그으며 지나간다. 직접 그리기 시작하면 사라진다
+  // 나이트봇이 돌진할 길(하늘색 띠, 화살표가 흐른다). 바닥 위, 몸들보다 먼저 그린다
+  function drawBotLane() {
+    const e = tut && tut.guide && tut.bot, L = e && e.lane;
+    if (!L) return;
+    const W = 22, a = Math.atan2(L.y, L.x), blink = 0.45 + 0.2 * Math.sin(time * 20);
+    ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(a);
+    ctx.fillStyle = `rgba(62,166,255,${blink * 0.6})`; ctx.fillRect(0, -W / 2, L.len, W);
+    ctx.fillStyle = `rgba(62,166,255,${blink + 0.3})`; ctx.fillRect(0, -W / 2, L.len, 2); ctx.fillRect(0, W / 2 - 2, L.len, 2);
+    ctx.fillStyle = 'rgba(196,230,255,0.95)';
+    for (let q = (time * 90) % 28; q < L.len - 6; q += 28) for (let i = 0; i < 5; i++) ctx.fillRect(Math.round(q + i), -5 + i, 2, 10 - i * 2); // ▶
+    ctx.restore();
+  }
   function drawDragDemo() {
     const s = tut && tut.guide && !tut.fly && tutSteps()[tut.i];
     if (!s || !s.drag || tut.okT > 0 || talk || paused || strokes.some(st => st.kind === s.drag)) return;
@@ -1382,12 +1394,12 @@
     coach.side = player.x > FCX + 20 ? -1 : 1; coach.x = player.x + coach.side * 34; coach.y = player.y;
   }
   function nextTutStep() {
-    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, dirs: {}, lx: player.x, ly: player.y });
+    Object.assign(tut, { i: tut.i + 1, t: 0, moved: 0, guardT: 0, slowT: 0, okT: 0, ev: {}, once: {}, dirs: {}, lx: player.x, ly: player.y });
     const s = tutSteps()[tut.i];
     if (tut.guide) {
       enemies = enemies.filter(e => !e.mini && !e.clone); clearEnemyBullets();
       if (!s) { botFly(true); return; }
-      Object.assign(tut.bot, { home: { x: FCX + (player.x - FCX) * 0.4, y: botHomeY() }, cd: 0.8, n: 0, dash: null, way: null, stunT: 0, maskT: 0 });
+      Object.assign(tut.bot, { home: { x: FCX + (player.x - FCX) * 0.4, y: botHomeY() }, cd: 0.8, n: 0, dash: null, lane: null, way: null, stunT: 0, maskT: 0 });
       if (s.act === 'trio') { // 나이트봇이 셋으로 늘어난다
         player.vapeT = 0; tut.bot.i = 0;
         for (const i of [1, 2]) {
@@ -1404,6 +1416,7 @@
     }
     if (s.do === 'go' && !roomState.cleared) { roomState.cleared = true; SFX.door(); }
   }
+  function tutOnce(k, tok) { if (!tut || !tut.ev || tut.okT > 0) return; const S = tut.once || (tut.once = {}), set = S[k] || (S[k] = new Set()); if (!set.has(tok)) { set.add(tok); tutMark(k); } } // 같은 동작(tok)은 한 번만 센다
   function tutMark(k, n = 1) { if (tut && tut.ev && !(tut.okT > 0)) tut.ev[k] = (tut.ev[k] || 0) + n; } // 그 단계가 시작된 뒤에 한 조작만 센다
   function tutDid(s, d) {
     if (d === 'go') return false; // 아래 문으로 나가면 다음 방의 단계가 시작된다
@@ -1436,8 +1449,8 @@
     if (p.guarding) tut.guardT += dt;
     for (const [n, q] of [['move_up', 'W'], ['move_left', 'A'], ['move_down', 'S'], ['move_right', 'D']]) if (held(n)) tut.dirs[q] = 1; // 눌러 본 방향 글쇠
     if (tut.guide) { // 나이트봇의 탄 · 돌진을 상대로 해낸 것
-      if (p.dashT > 0 && bullets.some(b => b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < 30)) tutMark('dodge');
-      if (p.guarding && tut.bot.dash && touchesPlayer(tut.bot)) tutMark('pass');
+      if (p.dashT > 0 && bullets.some(b => b.active && !b.friendly && Math.hypot(b.x - p.x, b.y - p.y) < 30)) tutOnce('dodge', 'd' + p.dashNo); // 대시 한 번에 한 번
+      if (p.guarding && tut.bot.dash && (touchesPlayer(tut.bot) || Math.hypot(tut.bot.x - p.x, tut.bot.y - p.y) < 34)) tutOnce('pass', tut.bot.dash); // 돌진 한 번에 한 번
       if (p.vapeT > 0) tut.slowT += dt;
     }
     if (!tutDone(s)) return;
@@ -2005,7 +2018,7 @@
         if (!hitsEnemy(e, u.x, u.y, S.radius)) continue;
         damageEnemy(e, u.dmg, u.dir.x * S.knockback, u.dir.y * S.knockback);
         u.hits.push(e);
-        if (e.bot && u.hits.filter(h => h.bot).length > 1) tutMark('pierce');
+        if (e.bot && u.hits.filter(h => h.bot).length > 1) tutOnce('pierce', u); // 외침 한 번에 한 번만 센다
       }
       for (const b of bullets) if (b.active && !b.friendly && Math.hypot(b.x - u.x, b.y - bulletLift(b) - u.y) < S.radius + b.r) { b.active = false; splash(b); }
       for (const o of roomState.obs || []) if (!o.dead && !u.hits.includes(o) && obsPush(o, u.x, o.icon ? u.y : fy, S.radius)) { // 장애물: 부술 수 있으면 피해를 주고 그대로 뚫고 간다
@@ -2109,7 +2122,7 @@
     const d = (mv.x || mv.y) ? Core.normalizeMove(mv.x * 10, mv.y * 10) : p.inputDir; // 멈춰 있으면 마지막 입력 방향
     p.dashDir = { x: d.x, y: d.y };
     p.dashT = S.duration * (hb === 'rabbit' ? HB.rabbit_time : 1);
-    p.dashHits.length = 0; tutMark('dash');
+    p.dashHits.length = 0; p.dashNo = (p.dashNo || 0) + 1; tutMark('dash');
     breath(0.18, 2600, 1200, 0.7, false);
     addCrumbs(p.x, p.y, 4, true);
     if (catAgain) p.catT = 0;
@@ -2182,14 +2195,14 @@
       if (st.kind === 'erase') { const n = eraseShots((x, y, r) => st.pts.some((q, k) => { // 점 사이 선분까지의 거리로 본다(빨리 그어도 새지 않게)
         const o = st.pts[k - 1] || q, dx = q.x - o.x, dy = q.y - o.y, u = Math.max(0, Math.min(1, ((x - o.x) * dx + (y - o.y) * dy) / (dx * dx + dy * dy || 1)));
         return Math.hypot(x - o.x - dx * u, y - o.y - dy * u) < B.width / 2 + r;
-      })); if (st.len > DRAG_MIN) tutMark('block', n); continue; }
+      })); if (st.len > DRAG_MIN && n) tutOnce('block', st); continue; } // 탄을 막은 선 하나에 한 번
       for (const e of enemies) { // 그은 선이 도트에 닿으면
         if (e.dead || e.spawnT > 0 || e.hidden) continue;
         const touch = st.pts.some((q, k) => { // 점 사이가 벌어진 곳은 가운데도 본다
           const o = st.pts[k - 1];
           return hitsEnemy(e, q.x, q.y, B.width / 2) || (o && Math.hypot(q.x - o.x, q.y - o.y) > B.width && hitsEnemy(e, (q.x + o.x) / 2, (q.y + o.y) / 2, B.width / 2));
         });
-        if (touch && e.bot && st.len > DRAG_MIN) tutMark('hold');
+        if (touch && e.bot && st.len > DRAG_MIN) tutOnce('hold', st); // 그은 선 하나에 한 번
         if (touch) e.maskT = 0.1; // 닿아 있는 동안 제자리(updateEnemies). 피해는 없다
       }
     }
@@ -2378,6 +2391,7 @@
     const G = C.guard, wasGuard = p.guarding;
     if (p.guardHp == null) { p.guardHp = G.time; p.guardBreak = false; }
     p.guarding = held('guard') && !p.guardBreak && !(p.dashT > 0);
+    if (p.guarding && !wasGuard) p.guardNo = (p.guardNo || 0) + 1;
     if (p.guarding) {
       if (!wasGuard) voice('guard');
       speed *= G.speed_mult;
@@ -2813,7 +2827,8 @@
         if (!e.way || go(e.way.x, e.way.y, 110) < 2) every(e.way ? 0.9 : 0.1, () => { e.way = { x: FLOOR.x0 + 40 + Math.random() * (FLOOR.x1 - FLOOR.x0 - 80), y: FLOOR.y0 + 60 + Math.random() * (FLOOR.y1 - FLOOR.y0 - 100) }; });
       } else if (s.act === 'rush' || s.act === 'rushfire') { // 예고한 뒤 땍꾸를 지나쳐 돌진(rushfire: 탄 한 번, 돌진 한 번 번갈아)
         if (e.dash) { e.x += e.dash.x * 230 * dt; e.y += e.dash.y * 230 * dt; if ((e.dash.t -= dt) <= 0) e.dash = null; }
-        else { home(110); every(2, () => { if (s.act === 'rushfire' && e.n % 2 === 0) { fireFan(e.x, e.y, aim, 5, 12, 80); SFX.enemyShot(); } else { e.dash = { x: Math.cos(aim), y: Math.sin(aim), t: (Math.hypot(p.x - e.x, p.y - e.y) + 70) / 230 }; SFX.swing(); } }); }
+        else if (e.lane) { if ((e.lane.t -= dt) <= 0) { e.dash = { x: e.lane.x, y: e.lane.y, t: e.lane.len / 230 }; e.lane = null; SFX.swing(); } } // 하늘색 길을 보여 준 뒤 돌진
+        else { home(110); every(2, () => { if (s.act === 'rushfire' && e.n % 2 === 0) { fireFan(e.x, e.y, aim, 5, 12, 80); SFX.enemyShot(); } else e.lane = { x: Math.cos(aim), y: Math.sin(aim), len: Math.hypot(p.x - e.x, p.y - e.y) + 70, t: 0.8 }; }); }
       }
     },
     charge(e, dt) {
@@ -3373,7 +3388,7 @@
             if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }
           }
         }
-      } else if (player.guarding && tut && tut.guide && !b.phased && Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) { b.phased = true; tutMark('phase'); // 조작 안내: Shift로 탄을 통과시켰다
+      } else if (player.guarding && tut && tut.guide && Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) { tutOnce('phase', 'g' + player.guardNo); // Shift를 한 번 누르는 동안 한 번 // 조작 안내: Shift로 탄을 통과시켰다
       } else if (!player.dead && player.invuln <= 0 && !player.guarding && b.life >= C.enemy_bullet.fade_time) { // 클리핑 마스크 중이거나 탄이 흐려지는 중이면 안 맞는다
         if (pb ? boxHitsCircle(pb, b.x, b.y - bulletLift(b), b.r) : Math.hypot(player.x - b.x, player.y - b.y) < C.player.hit_radius + b.r) {
           b.active = false;
@@ -5606,6 +5621,7 @@
     drawStrikes(false);
     drawStrokes();
     drawPaintSplats();
+    drawBotLane();
     drawWorld();
     drawCoach();
     drawDragDemo();

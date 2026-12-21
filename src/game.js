@@ -560,7 +560,7 @@
   const splashes = [];
   function splash(b) {
     if (splashes.length > 60) splashes.shift();
-    splashes.push({ x: b.x, y: b.y, r: b.r, t: 0.18, color: b.friendly ? (b.big ? '#fde68a' : '#fb923c') : '#f472b6' });
+    splashes.push({ x: b.x, y: b.y, r: b.r, t: 0.18, color: b.friendly ? (b.big ? '#fde68a' : '#fb923c') : b.owner && b.owner.bot ? '#3ea6ff' : '#f472b6' });
   }
   const floaters = [];
   function floatText(x, y, text, color) {
@@ -4083,7 +4083,8 @@
       ctx.globalAlpha = 1;
       return;
     }
-    ctx.fillStyle = b.tri ? '#fb923c' : '#f472b6';
+    const sky = b.owner && b.owner.bot; // 조작 안내의 나이트봇이 쏜 탄은 하늘색
+    ctx.fillStyle = sky ? '#3ea6ff' : b.tri ? '#fb923c' : '#f472b6';
     ctx.beginPath();
     if (b.tri) { // 세모: 날아가는 쪽이 뾰족하다
       const a = Math.atan2(b.vy, b.vx), r = b.r * 1.5;
@@ -4091,7 +4092,7 @@
       ctx.closePath();
     } else ctx.arc(b.x, b.y - lift, b.r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = b.tri ? '#7c2d12' : '#9d174d'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.strokeStyle = sky ? '#1e3a8a' : b.tri ? '#7c2d12' : '#9d174d'; ctx.lineWidth = 1; ctx.stroke();
     ctx.globalAlpha = 1;
   }
 

@@ -42,7 +42,7 @@ GAME_DATA.config = {
   },
 
   "lob": { "cooldown": 3, "damage_mult": 1.1, "radius": 44, "flight_time": 0.55, "range_mult": 0.85, "arc_height": 46, "min_range": 20,
-           "stun": 3, "boss_stun": 1, "boss_immune": 5, "colors": ["#ef4444", "#3b82f6", "#f59e0b", "#22c55e", "#a855f7"] },
+           "stun": 2, "boss_stun": 1, "boss_immune": 5, "colors": ["#ef4444", "#3b82f6", "#f59e0b", "#22c55e", "#a855f7"] },
 
   "melee": { "damage_mult": 1.8 },
   "guard": { "time": 2.5, "repair_time": 4, "speed_mult": 0.875 },

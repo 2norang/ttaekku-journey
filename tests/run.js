@@ -96,7 +96,7 @@ test('스테이지 원고 그림: 2~7스테이지에 세 장씩', () => { for (l
 test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
 test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
   eq(D.config.lob.cooldown > 0, true);
-  eq(D.config.lob.stun, 3, '페인트통에 맞으면 3초 멈춤'); eq(D.config.lob.radius, 44, '멈추는 범위 2배'); ok(D.config.lob.boss_immune > 0 && D.config.lob.boss_stun < 3, '보스는 짧게, 연달아 못 멈춤');
+  eq(D.config.lob.stun, 2, '페인트통에 맞으면 2초 멈춤'); eq(D.config.lob.cooldown, 3, '페인트통 쿨타임 3초'); eq(D.config.lob.radius, 44, '멈추는 범위 2배'); ok(D.config.lob.boss_immune > 0 && D.config.lob.boss_stun < 3, '보스는 짧게, 연달아 못 멈춤');
   D.monsters.forEach(m => ['shot', 'melee', 'lob'].forEach(k => { if (!m.attacks || !m.attacks[k]) throw new Error(m.id + ' ' + k); }));
 });
 test('메타: 난이도 배율로 기록 조각이 늘어남', () => eq(Core.Meta.fragmentsFor({ floorsCleared: 2, fragmentMult: 1.5 }, D.config.meta.fragments), Math.round(2 * D.config.meta.fragments.per_floor * 1.5)));

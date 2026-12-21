@@ -41,7 +41,7 @@ GAME_DATA.tutorial = {
       { "key": "C", "do": "pierce", "n": 3, "act": "line", "tip": "커서를 저한테 두고 외쳐요", "when": "적이 줄지어 몰려올 때! 한 번 외치면 줄 선 적을 모두 꿰뚫어요.",
         "text": "<span class='red'><b>C</b></span>는 외침! 말풍선이 커서 쪽으로 적을 모두 뚫고 날아가요. 꼬마 봇을 부를 테니 한 번에 꿰뚫어 보세요! <span class='red'><b>3번</b></span>!" },
       { "key": "F", "do": "stun", "n": 3, "act": "run", "tip": "커서를 저한테 두고 던져요", "when": "빨리 돌아다니는 적이나 단단한 적을 잠깐 세워 둘 때! 멈춘 동안 펜으로 몰아쳐요.",
-        "text": "<span class='red'><b>F</b></span>는 페인트통! 커서 자리에 떨어지고, 맞은 적은 3초 멈춰요. 돌아다니는 저를 <span class='red'><b>3번</b></span> 맞혀 보세요!" },
+        "text": "<span class='red'><b>F</b></span>는 페인트통! 커서 자리에 떨어지고, 맞은 적은 2초 멈춰요. 돌아다니는 저를 <span class='red'><b>3번</b></span> 맞혀 보세요!" },
       { "key": "R", "do": ["special", "slow"], "fill": true, "act": "ring", "tip": "R로 느리게 만들고 버텨요", "when": "R은 아껴 두었다가 보스 앞이나 탄이 화면을 덮을 때 쓰세요. 쓰면 클리피는 0개부터 다시 모아요.",
         "say": 7,
         "text": "적을 지우면 가끔 <span class='red'><b>클리피</b></span>가 떨어져요. 주워서 <span class='red'><b>10개</b></span>를 모으면(오른쪽 클리피 칸이 10/10) 필살기 <span class='red'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요. 탄이 쏟아질 때 눌러 보세요!" },

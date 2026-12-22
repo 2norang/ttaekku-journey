@@ -370,22 +370,20 @@
   }
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { fit(); if (quitMenu) renderQuitMenu(); });
   // 작업실 왼쪽 위 버튼. 도감은 창이 화면을 다 덮어서 숨긴다
-  const fullLabel = () => isFull() ? '전체화면 끄기' : '전체화면 켜기';
-  const fullBtn = () => ({ x: 8, y: 8, w: pxWidth(fullLabel(), true) + 34, h: 22 });
+    const fullBtn = () => ({ x: 8, y: 8, w: 27, h: 22 }); // 글 없이 검은 칸에 아이콘만
   const overFullBtn = () => { const b = fullBtn(); return canFull && mode === 'hub' && hub.page !== 'dex' && mouse.sx >= b.x && mouse.sx < b.x + b.w && mouse.sy >= b.y && mouse.sy < b.y + b.h; };
   addEventListener('click', e => { mouseAt(e); if (overFullBtn()) { SFX.uiSelect(); toggleFull(); } }); // 누른 순간에만 허락되니 프레임이 아니라 여기서
   function drawFullBtn() {
     if (!canFull || hub.page === 'dex') return;
     const { x, y, w, h } = fullBtn(), over = overFullBtn(), on = isFull();
     ctx.fillStyle = PX.line; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = over ? PX.sel : PX.paper; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-    ctx.fillStyle = over ? PX.selLine : PX.ink;
+    ctx.fillStyle = over ? '#3f1d1d' : '#0c0a09'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = over ? '#f87171' : PX.white;
     for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { // 네 모서리: 켜기는 바깥으로, 끄기는 안쪽으로 꺾인다
       const cx = x + 8 + i * 11, cy = y + 5 + j * 10, k = on ? -1 : 1, dx = (i ? -1 : 1) * k, dy = (j ? -1 : 1) * k;
       const ox = on ? cx + (i ? -4 : 4) : cx, oy = on ? cy + (j ? -4 : 4) : cy;
       for (let n = 0; n < 5; n++) { ctx.fillRect(ox + dx * n, oy, 1, 1); ctx.fillRect(ox, oy + dy * n, 1, 1); }
     }
-    pxText(fullLabel(), x + 26, y + 4, over ? PX.selLine : PX.ink, true);
     if (over) canvas.style.cursor = 'pointer';
   }
   addEventListener('mousedown', e => { mouseAt(e); if (mode === 'hub' && e.button === 0 && !overFullBtn() && (hub.click = hubHit())) hub.click.dbl = e.detail > 1; if (mode !== 'run' || !mouse.on) return; if (e.button === 0) mouse.left = true; if (e.button === 2) mouse.right = true; });
@@ -5205,6 +5203,17 @@
           ops.push({ r: [x, y + 1, 24, 11], c: PX.line }, { r: [x + 1, y + 2, 22, 9], c: on ? '#16a34a' : '#dc2626' }, { r: [on ? x + 13 : x + 2, y + 3, 9, 7], c: PX.white });
           x += 27; lineStart = false; continue;
         }
+        if (cl.contains('stages')) { // 시작 스테이지 고르기: 스테이지 그림 카드가 한 줄로(누르면 고른다)
+          newline();
+          const cnt = +n.dataset.n, sel = +n.dataset.sel, gx = x0 + indent, gw = w - indent - 4, gap = 4;
+          const tw = Math.floor((gw - gap * (cnt - 1)) / cnt), th = tw; // 1:1
+          for (let j = 0; j < cnt; j++) {
+            const tx = gx + j * (tw + gap);
+            ops.push({ thumb: { n: j + 1, sel: j === sel, name: n.dataset['s' + j] || '' }, x: tx, y: y + 2, tw, th });
+            ops.push({ hit: [tx, y + 2, tw, th + PXF.line + 2], i: +n.dataset.row, f: j });
+          }
+          y += th + PXF.line + 6; x = x0 + indent; lineStart = true; continue;
+        }
         if (cl.contains('vol')) { // 소리 크기 막대 10칸
           for (let k = 0; k < 10; k++) ops.push({ r: [x + 4 + k * 6, y + 2, 5, 9], c: k < n.dataset.vol ? PX.ink : '#d6d3d1' });
           ops.push({ hit: [x + 2, y, 64, 13], vol: true });
@@ -5258,17 +5267,21 @@
   let pxDoc = null;
   function drawPxDoc() {
     if (!pxDoc || !PXF) return;
-    const full = pxDoc.cls === 'dex';
-    const bx = full ? 12 : Math.round(W * 0.52), by = full ? 12 : 12;
-    const bw = (full ? W - 24 : W - bx - 12), bh = H - 24;
-    const lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16);
+    const full = pxDoc.cls === 'dex', mid = mode === 'hub' && hub.page === 'setup'; // 마감 준비: 화면 가운데에 천천히 떠오른다
+    const fade = mid ? Math.min(1, (hub.pageT || 0) / C.hub_setup_fade) : 1, ease = 1 - Math.pow(1 - fade, 3);
+    const bw = full ? W - 24 : mid ? Math.min(W - 24, Math.round(W * 0.5)) : W - Math.round(W * 0.52) - 12, bh = H - 24;
+    let bx = full ? 12 : mid ? Math.round((W - bw) / 2) : Math.round(W * 0.52), by = 12;
+    let lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16);
+    if (mid) { by = Math.max(12, Math.round((H - (lay.y - by + 8)) / 2 + 10 * (1 - ease))); lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16); }
     const h = full ? bh : Math.min(bh, lay.y - by + 8);
+    ctx.save(); ctx.globalAlpha = ease;
+    if (mid) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; drawHubTtaekku(Math.round(hub.fx)); ctx.globalAlpha = ease; } // 배경만 어둡게, 땍꾸는 밝게
     pxWindow(bx, by, bw, h);
     ctx.save(); ctx.beginPath(); ctx.rect(bx, by + 11, bw, h - 11); ctx.clip();
     ctx.imageSmoothingEnabled = false;
     for (const o of lay.ops) if (!o.hit) drawOp(o);
-    ctx.restore();
-    pxDoc.hits = lay.ops.filter(o => o.hit);
+    ctx.restore(); ctx.restore();
+    pxDoc.hits = fade < 0.5 ? [] : lay.ops.filter(o => o.hit); // 반쯤 떠오르기 전에는 누를 수 없다
     canvas.style.cursor = hubHit() ? 'pointer' : '';
   }
   // 커서 아래의 누를 수 있는 자리: i 줄 번호 · d 글자 버튼(-1 · 1 · back) · v 소리 칸(1~10)
@@ -5276,7 +5289,8 @@
     const at = ((pxDoc && pxDoc.hits) || []).filter(({ hit: [x, y, w, h] }) => mouse.sx >= x && mouse.sx < x + w && mouse.sy >= y && mouse.sy < y + h);
     if (!at.length) return null;
     const row = at.find(o => o.i != null), btn = at.find(o => o.d), vol = at.find(o => o.vol);
-    return { i: row ? row.i : null, d: btn ? btn.d : null, v: vol ? Math.max(1, Math.min(10, Math.ceil((mouse.sx - vol.hit[0] - 1) / 6))) : 0 };
+    const card = at.find(o => o.f != null);
+    return { i: card ? card.i : row ? row.i : null, f: card ? card.f : null, d: btn ? btn.d : null, v: vol ? Math.max(1, Math.min(10, Math.ceil((mouse.sx - vol.hit[0] - 1) / 6))) : 0 };
   }
   // 도감 그림: 도트가 뭉개지지 않게 정수배로 칸에 맞춘다. 못 본 것은 검은 그림자에 흰 ?
   const dexPic = () => H >= 600 ? 216 : 108; // 화면이 넉넉하면 2배
@@ -5294,7 +5308,26 @@
       pxText('?', x, y, '#fff', true, z);
     }
   }
+  // 마감 준비의 스테이지 카드(1:1): 콘티 · 스케치 · 펜선 · 밑색은 표지를 그 단계처럼 가공한 그림(tools/make_stage_cards.py), 나머지는 원고 첫 쪽 그림, 고른 카드는 붉은 테로 살짝 떠오르고 나머지는 흐리게
+  function drawStageThumb(o) {
+    const { n, sel, name } = o.thumb, y = o.y - (sel ? 2 : 0), w = o.tw, h = o.th, img = sprite(n <= 4 ? `assets/stage/${n}_card.webp` : stageArt(n, 0, 0));
+    ctx.fillStyle = sel ? PX.selLine : PX.line; ctx.fillRect(o.x - (sel ? 1 : 0), y - (sel ? 1 : 0), w + (sel ? 2 : 0), h + (sel ? 2 : 0));
+    ctx.fillStyle = '#f5f5f4'; ctx.fillRect(o.x + 1, y + 1, w - 2, h - 2);
+    if (img && img.complete && img.naturalWidth) { // 가운데를 칸에 꽉 차게
+      const k = Math.max((w - 2) / img.naturalWidth, (h - 2) / img.naturalHeight), sw = (w - 2) / k, sh = (h - 2) / k;
+      ctx.save(); ctx.imageSmoothingEnabled = true; ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, o.x + 1, y + 1, w - 2, h - 2); ctx.restore();
+    } else { // 그림을 못 읽으면 빈 원고에 파란 X
+      ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(o.x + 3, y + 3); ctx.lineTo(o.x + w - 3, y + h - 3); ctx.moveTo(o.x + w - 3, y + 3); ctx.lineTo(o.x + 3, y + h - 3); ctx.stroke();
+    }
+    if (sel) { ctx.fillStyle = PX.selLine; ctx.fillRect(o.x + 1, y + 1, w - 2, 1); ctx.fillRect(o.x + 1, y + h - 2, w - 2, 1); ctx.fillRect(o.x + 1, y + 1, 1, h - 2); ctx.fillRect(o.x + w - 2, y + 1, 1, h - 2); }
+    else { ctx.fillStyle = 'rgba(250,250,249,0.45)'; ctx.fillRect(o.x + 1, y + 1, w - 2, h - 2); }
+    ctx.fillStyle = sel ? PX.selLine : PX.ink; ctx.fillRect(o.x + 2, y + 2, pxWidth(String(n), true) + 4, PXF.line); // 왼쪽 위 번호
+    pxText(String(n), o.x + 4, y + 2, PX.white, true);
+    const t = pxWidth(name) > w ? name.slice(0, 3) : name;
+    pxText(t, Math.round(o.x + (w - pxWidth(t, sel)) / 2), o.y + h + 3, sel ? PX.red : PX.dim, sel);
+  }
   function drawOp(o) {
+    if (o.thumb) { drawStageThumb(o); return; }
     if (o.pic) { drawDexPic(o); return; }
     if (o.r) { ctx.fillStyle = o.c; ctx.fillRect(o.r[0], o.r[1], o.r[2], o.r[3]); }
     else pxText(o.t, o.x, o.y, o.c, o.b, o.z);
@@ -5462,12 +5495,12 @@
       const rows = [
         ['파트너', sp.partner.child, C.virtue_labels[sp.partner.virtue_passive.id], []],
         ['월드', sp.world.name, C.gimmick_labels[sp.world.gimmick], []],
-        ['시작 스테이지', `${sp.floor + 1}. ${sp.world.floors[sp.floor].name}`, '고른 스테이지부터 끝까지', []],
+        ['시작 스테이지', `${sp.floor + 1}. ${sp.world.floors[sp.floor].name}`, '고른 스테이지부터 끝까지 · 그림을 눌러 골라요', []],
         ['난이도', sp.diff.label, sp.diff.desc, lockedD],
         ['방송 켜기', '', 'Enter · Space', []]
       ];
       body = `<div class="ptitle">마감 준비</div>` + rows.map((r, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">
-        ${r[0]} ${r[1] ? ([L.partners, L.worlds, sp.world.floors, L.diffs][i].length > 1 ? `<b><span data-d="-1">◀</span> ${r[1]} <span data-d="1">▶</span></b>` : `<b>${r[1]}</b>`) : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span></div>`).join('') +
+        ${r[0]} ${r[1] ? ([L.partners, L.worlds, sp.world.floors, L.diffs][i].length > 1 ? `<b><span data-d="-1">◀</span> ${r[1]} <span data-d="1">▶</span></b>` : `<b>${r[1]}</b>`) : ''}<span class="dim">${r[2]}${r[3].length ? ' · 잠김: ' + r[3].join(', ') : ''}</span>${i === 2 ? `<div class="stages" data-row="2" data-n="${sp.world.floors.length}" data-sel="${sp.floor}" ${sp.world.floors.map((f, j) => `data-s${j}="${f.name}"`).join(' ')}></div>` : ''}</div>`).join('') +
         `<div class="dim foot">↑↓ 줄 · ←→ 바꾸기 · Enter · Space O · <span data-d="back">Esc X</span></div>`;
     } else if (h.page === 'options') {
       body = `<div class="ptitle">설정</div>` + SETTING_IDS.map((id, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">
@@ -5488,6 +5521,7 @@
       h.sel = c.i;
       if (c.v) setVolume(SETTING_IDS[c.i], c.v);
       else if (h.page === 'dex') SFX.uiMove();
+      else if (h.page === 'setup' && c.f != null) { save.last.floor = c.f; writeSave(); SFX.uiMove(); } // 스테이지 그림을 누르면 그 스테이지
       else if (h.page === 'setup' && c.i < 4) { if (c.d !== '-1') k.right = true; else k.left = true; SFX.uiMove(); }
       else if (!(c.dbl && h.wipeArm)) { k.ok = true; SFX.uiSelect(); } // 기록 지우기는 더블클릭으로 지워지지 않게
     }
@@ -5535,6 +5569,9 @@
   function drawIsland(focusX) {
     // 땍꾸의 작업실: 회색 채널아트를 어둡게 깔고 땍꾸만 세운다
     drawBg('hub'); // 어둡게 한 색은 그림에 구워 둠(tools/make_title.py), 반투명 덧칠 없음
+    drawHubTtaekku(focusX);
+  }
+  function drawHubTtaekku(focusX) {
     drawBody(Math.round(focusX), H - 34, 160, '#000', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar) }); // 시트 2배(정수배)
   }
 
@@ -5560,7 +5597,11 @@
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
       helpEl.style.visibility = 'hidden'; // 게임 조작 안내는 원정 중에만
-      drawIsland(Math.round(W * 0.26));
+      if (hub.page !== hub.shown) { hub.shown = hub.page; hub.pageT = 0; } // 쪽이 바뀌면 다시 떠오른다
+      hub.pageT = (hub.pageT || 0) + dt;
+      const to = hub.page === 'setup' ? W * 0.14 : W * 0.26; // 마감 준비: 땍꾸는 왼쪽으로 비켜 선다
+      hub.fx = hub.fx == null ? to : hub.fx + (to - hub.fx) * Math.min(1, dt * 6);
+      drawIsland(Math.round(hub.fx));
       updateHub();
       if (mode === 'hub') { drawPxDoc(); drawFullBtn(); }
     } else if (mode === 'result' && result.overT != null) {

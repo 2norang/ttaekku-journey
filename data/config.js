@@ -194,6 +194,7 @@ GAME_DATA.config = {
     "shop": "상점", "event": "이벤트 방",
     "curse": "저주 방 — 체력을 내고 손상 아이템", "secret": "비밀 방", "roulette": "룰렛 방"
   },
+  "hub_setup_fade": 0.7,
   "room_colors": {
     "boss": "#ef4444", "treasure": "#facc15", "shop": "#60a5fa", "event": "#a78bfa", "curse": "#991b1b", "secret": "#9ca3af", "roulette": "#fb923c"
   },

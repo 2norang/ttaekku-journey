@@ -1256,6 +1256,7 @@
     '매니저 차세인': ['assets/sprites/boss_chasein.png', 12, 5, 25, 22], '매니저 가량': ['assets/sprites/boss_garyang.png', 14, 12, 25, 22],
     '매니저 주황문어': ['assets/sprites/boss_jumun.png', 9, 12, 25, 22], '매니저 목버드': ['assets/sprites/boss_mokbird.png', 10, 7, 25, 22],
     '매니저 너굴': ['assets/sprites/boss_neogul.png', 10, 5, 25, 22], [BOT]: ['assets/sprites/nightbot.png', 0, 0, 22, 22] };
+  const BOSS_FACE = Object.fromEntries(Object.values(CHAT_FACE).map(f => [f[0], f])); // 보스 그림 → 얼굴 자리(지도의 보스 방)
   const CHAT_BG = '#1c1917', CHAT_DIM = 'rgba(0,0,0,0.55)';
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
@@ -3240,7 +3241,7 @@
   function noticePlayer(e) { e.farT = 0; if (!e.alert) { e.alert = true; e.alertT = 0.7; } }
   // lose_range보다 멀어진 채 lose_time초가 지나면 추격을 그만둔다(맞으면 다시 센다). 공격하던 동작은 마치고, 그 자리에서 어슬렁거린다. 보스방 졸개는 그대로 따라온다
   function losePlayer(e, dt) {
-    const E = C.enemy, far = Math.max(E.lose_range, ((e.def.params && e.def.params.keep_distance) || 0) + 30); // 거리를 두고 쏘는 적은 제 거리보다 조금 더 멀어져야
+    const E = C.enemy, P = e.def.params || {}, far = Math.max(E.lose_range, (P.keep_distance || 0) + 30, (P.notice_range || 0) + 30); // 거리를 두고 쏘는 적은 제 거리보다 조금 더 멀어져야
     if (e.isBoss || room.type === 'boss' || Math.hypot(player.x - e.x, player.y - e.y) <= far) { e.farT = 0; return; }
     e.farT = (e.farT || 0) + dt;
     if (e.farT < E.lose_time || !['move', 'chase', 'drift', 'under'].includes(e.state)) return;
@@ -3279,7 +3280,7 @@
       curEnemy = e;
       const ex0 = e.x, ey0 = e.y;
       if (e.alertT > 0) e.alertT -= dt;
-      if (!e.alert && !player.dead && Math.hypot(player.x - e.x, player.y - e.y) < C.enemy.notice_range) noticePlayer(e);
+      if (!e.alert && !player.dead && Math.hypot(player.x - e.x, player.y - e.y) < ((e.def.params && e.def.params.notice_range) || C.enemy.notice_range)) noticePlayer(e); // 다시마처럼 멀리서 알아채는 적도 있다
       if (e.alert) losePlayer(e, dt);
       if (!e.alert) wander(e, dt); else if (!e.def.strike || !strikeStep(e, dt)) AI[e.def.behavior](e, dt);
       if (e.def.hop) hopStep(e, dt, ex0, ey0);
@@ -3559,7 +3560,13 @@
     }
     const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0;
     // 원고 그림(tools/make_stage_art.py): 방마다 세 장 중 하나, 스테이지가 오를수록 뚜렷하다. 원본은 2배 크기, 작은 방은 가운데만 보인다
-    const art = floor.index > 0 && sprite(stageArt(floor.index + 1, room.y, room.id));
+    const rbg = ROOM_ICON[room.type] && sprite(`assets/ui/room_bg_${room.type}.png`); // 작은 방: 지도 아이콘과 같은 그림을 바닥에 꽉 차게
+    if (rbg && rbg.complete && rbg.naturalWidth) {
+      const k = Math.max(fw / rbg.naturalWidth, fh / rbg.naturalHeight), sw = fw / k, sh = fh / k;
+      ctx.save(); ctx.globalAlpha = C.stage_art_alpha; ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(rbg, (rbg.naturalWidth - sw) / 2, (rbg.naturalHeight - sh) / 2, sw, sh, FLOOR.x0, FLOOR.y0, fw, fh); ctx.restore();
+    }
+    const art = !rbg && floor.index > 0 && sprite(stageArt(floor.index + 1, room.y, room.id));
     if (art) {
       ctx.globalAlpha = floor.index === 1 ? 1 : C.stage_art_alpha; // 스케치의 하늘색 밑그림만 그대로, 나머지는 옅게
       ctx.drawImage(art, (art.width - fw * 2) / 2, (art.height - fh * 2) / 2, fw * 2, fh * 2, FLOOR.x0, FLOOR.y0, fw, fh);
@@ -4398,7 +4405,7 @@
   const pageArt = new WeakMap();
   function drawPage() {
     const pg = roomState.page;
-    if (!pg) return;
+    if (!pg || ROOM_ICON[room.type]) return; // 그림이 깔리는 작은 방에는 빈 컷을 덮지 않는다
     let cv = pageArt.get(pg);
     if (!cv) { cv = paintPage(pg); pageArt.set(pg, cv); }
     ctx.drawImage(cv, FLOOR.x0, FLOOR.y0);
@@ -4604,12 +4611,12 @@
       if (!st.known && !st.visited) continue;
       const { x, y, cw, ch } = cell(r);
       const c = C.room_colors[r.type], icon = ROOM_ICON[r.type] && sprite(ROOM_ICON[r.type]);
-      if (icon && icon.complete && icon.naturalWidth) { // 작은 방: 방 색 테의 동그란 프로필(가운데 줄 큰 방 쪽을 본다: 그림은 오른쪽을 보니 오른쪽 방은 뒤집는다)
+      if (icon && icon.complete && icon.naturalWidth) { // 작은 방: 방 색 테의 네모 프로필(가운데 줄 큰 방 쪽을 본다: 그림은 오른쪽을 보니 오른쪽 방은 뒤집는다)
         const d = Math.min(cw, ch), ix = x + Math.floor((cw - d) / 2), iy = y + Math.floor((ch - d) / 2);
         ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = st.visited || r === room ? 1 : 0.55;
         if (r.x > c0) { ctx.translate(ix + d, iy); ctx.scale(-1, 1); ctx.drawImage(icon, 0, 0, d, d); } else ctx.drawImage(icon, ix, iy, d, d);
         ctx.restore();
-        if (r === room) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ix + d / 2, iy + d / 2, d / 2, 0, Math.PI * 2); ctx.stroke(); } // 지금 방은 붉은 동그라미
+        if (r === room) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.strokeRect(ix + 1, iy + 1, d - 2, d - 2); } // 지금 방은 붉은 네모
         continue;
       }
       if (see) { // 검은 테 + 안쪽 테. 지금 방은 붉고 굵게, 들어간 방은 흰 막, 아는 방은 어두운 막
@@ -4624,7 +4631,13 @@
       }
       else if (st.visited) { ctx.fillStyle = big ? '#9ca3af' : HUDC.ink_soft; ctx.fillRect(x, y, cw, ch); }
       else { ctx.strokeStyle = big ? '#6b7280' : HUDC.ink_soft; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1); }
-      if (c) { const m = Math.floor(Math.min(cw, ch) / 4) * 2 + 1; ctx.fillStyle = c; ctx.fillRect(x + Math.floor((cw - m) / 2), y + Math.floor((ch - m) / 2), m, m); }
+      const bf = r.type === 'boss' && st.visited && BOSS_FACE[(BOSS[floor.theme.boss] || {}).sprite], bimg = bf && sprite(bf[0]);
+      if (bimg && bimg.complete && bimg.naturalWidth) { // 보스 방: 들어가 본 뒤에는 붉은 점 대신 보스 얼굴 네모(붉은 테)
+        const [, sx, sy, sw, sh] = bf, d = Math.min(cw, ch) - 4, k = Math.max(1, Math.floor(d / sw)), fw = sw * k, fh = sh * k, fx = x + Math.floor((cw - fw) / 2), fy = y + Math.floor((ch - fh) / 2);
+        ctx.fillStyle = '#ef4444'; ctx.fillRect(fx - 2, fy - 2, fw + 4, fh + 4); ctx.fillStyle = '#1c1917'; ctx.fillRect(fx, fy, fw, fh);
+        ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(bimg, sx, sy, sw, sh, fx, fy, fw, fh); ctx.restore();
+      }
+      else if (c) { const m = Math.floor(Math.min(cw, ch) / 4) * 2 + 1; ctx.fillStyle = c; ctx.fillRect(x + Math.floor((cw - m) / 2), y + Math.floor((ch - m) / 2), m, m); }
     }
     // 내 위치: 지금 방 칸 안에서 땍꾸가 있는 자리에 빨간 점(깜빡)
     const me = map.rooms.find(r => r === room);

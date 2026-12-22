@@ -1255,7 +1255,10 @@
   }
   // 채팅 프로필: 그림 첫 칸에서 얼굴만 잘라 쓴다 [그림, x, y, 너비, 높이]
   const BOT = '매니저 @nightbot'; // 조작을 안내하는 나이트봇
-  const CHAT_FACE = { '매니저 이노랑': ['assets/sprites/boss_inorang.png', 11, 2, 25, 22], [BOT]: ['assets/sprites/nightbot.png', 0, 0, 22, 22] };
+  const CHAT_FACE = { '매니저 이노랑': ['assets/sprites/boss_inorang.png', 11, 2, 25, 22], '매니저 비디피아': ['assets/sprites/boss_bdpia.png', 11, 8, 25, 22],
+    '매니저 차세인': ['assets/sprites/boss_chasein.png', 12, 5, 25, 22], '매니저 가량': ['assets/sprites/boss_garyang.png', 14, 12, 25, 22],
+    '매니저 주황문어': ['assets/sprites/boss_jumun.png', 9, 12, 25, 22], '매니저 목버드': ['assets/sprites/boss_mokbird.png', 10, 7, 25, 22],
+    '매니저 너굴': ['assets/sprites/boss_neogul.png', 10, 5, 25, 22], [BOT]: ['assets/sprites/nightbot.png', 0, 0, 22, 22] };
   const CHAT_BG = '#1c1917', CHAT_DIM = 'rgba(0,0,0,0.55)';
   function drawChat(x, y, w, h) {
     chatRect = [x, y, w, h];
@@ -4585,22 +4588,34 @@
 
   function playerCapacity(form) { return Core.dataCapacity(form || player.form, run.mods, C.capacity); }
 
+  // 작은 방 그림(tools/make_room_icons.py): 카지노(룰렛)는 카지노 땍꾸, 나머지는 방 색에 맞춘 프로필
+  const ROOM_ICON = Object.fromEntries(['roulette', 'secret', 'treasure', 'event', 'curse', 'shop'].map(k => [k, `assets/ui/room_${k}.png`]));
   // 미니맵: 지금 방 진하게, 들어간 방 중간, 옆에 있다고 아는 방은 테두리만
-  function drawMap(ox, oy, cellW, cellH, gap, big, see) { // see: 뒤 그림이 비치게(내비게이터)
-    const map = floor.map;
+  function drawMap(ox, oy, cellW, cellH, gap, big, see, sideW = cellW) { // see: 뒤 그림이 비치게(내비게이터). sideW: 가운데 줄 밖 칸 너비
+    const map = floor.map, c0 = map.rooms[map.start].x;
+    const colX = c => ox + c * (sideW + gap) + (c > c0 ? cellW - sideW : 0), colW = c => c === c0 ? cellW : sideW;
     const cell = r => { // 작은 방은 작게, 이어진 큰 방 쪽에 붙여 그린다
-      const x = ox + r.x * (cellW + gap), y = oy + r.y * (cellH + gap), s = C.small_rooms[r.type];
-      if (!s) return { x, y, cw: cellW, ch: cellH };
-      const cw = Math.round(Math.min(cellW, cellH) * 0.75), ch = Math.min(cellH, Math.round(cw * s.h / s.w));
-      return { x: r.x * 2 < map.grid_w - 1 ? x + cellW - cw : x, y: y + Math.floor((cellH - ch) / 2), cw, ch };
+      const x = colX(r.x), w = colW(r.x), y = oy + r.y * (cellH + gap), s = C.small_rooms[r.type];
+      if (!s) return { x, y, cw: w, ch: cellH };
+      const cw = Math.min(w, Math.round(Math.min(cellW, cellH) * 0.75)), ch = Math.min(cellH, Math.round(cw * s.h / s.w));
+      return { x: r.x < c0 ? x + w - cw : x, y: y + Math.floor((cellH - ch) / 2), cw, ch };
     };
     for (const r of map.rooms) {
       const st = floor.state[r.id];
       if (!st.known && !st.visited) continue;
       const { x, y, cw, ch } = cell(r);
+      const c = C.room_colors[r.type], icon = ROOM_ICON[r.type] && sprite(ROOM_ICON[r.type]);
+      if (icon && icon.complete && icon.naturalWidth) { // 작은 방: 방 색 테의 동그란 프로필(가운데 줄 큰 방 쪽을 본다: 그림은 오른쪽을 보니 오른쪽 방은 뒤집는다)
+        const d = Math.min(cw, ch), ix = x + Math.floor((cw - d) / 2), iy = y + Math.floor((ch - d) / 2);
+        ctx.save(); ctx.imageSmoothingEnabled = true; ctx.globalAlpha = st.visited || r === room ? 1 : 0.55;
+        if (r.x > c0) { ctx.translate(ix + d, iy); ctx.scale(-1, 1); ctx.drawImage(icon, 0, 0, d, d); } else ctx.drawImage(icon, ix, iy, d, d);
+        ctx.restore();
+        if (r === room) { ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(ix + d / 2, iy + d / 2, d / 2, 0, Math.PI * 2); ctx.stroke(); } // 지금 방은 붉은 동그라미
+        continue;
+      }
       if (see) { // 검은 테 + 안쪽 테. 지금 방은 붉고 굵게, 들어간 방은 흰 막, 아는 방은 어두운 막
         const now = r === room;
-        ctx.fillStyle = now ? 'rgba(255,255,255,0.6)' : st.visited ? 'rgba(255,255,255,0.4)' : 'rgba(12,10,9,0.45)'; ctx.fillRect(x, y, cw, ch);
+        ctx.fillStyle = now ? 'rgba(255,255,255,0.25)' : st.visited ? 'rgba(255,255,255,0.15)' : 'rgba(12,10,9,0.25)'; ctx.fillRect(x, y, cw, ch);
         ctx.lineWidth = 1; ctx.strokeStyle = '#0c0a09'; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1);
         ctx.strokeStyle = now ? '#ef4444' : st.visited ? '#ffffff' : '#d6d3d1'; ctx.strokeRect(x + 1.5, y + 1.5, cw - 3, ch - 3);
         if (now) ctx.strokeRect(x + 2.5, y + 2.5, cw - 5, ch - 5);
@@ -4610,7 +4625,6 @@
       }
       else if (st.visited) { ctx.fillStyle = big ? '#9ca3af' : HUDC.ink_soft; ctx.fillRect(x, y, cw, ch); }
       else { ctx.strokeStyle = big ? '#6b7280' : HUDC.ink_soft; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, ch - 1); }
-      const c = C.room_colors[r.type];
       if (c) { const m = Math.floor(Math.min(cw, ch) / 4) * 2 + 1; ctx.fillStyle = c; ctx.fillRect(x + Math.floor((cw - m) / 2), y + Math.floor((ch - m) / 2), m, m); }
     }
     // 내 위치: 지금 방 칸 안에서 땍꾸가 있는 자리에 빨간 점(깜빡)

@@ -1,5 +1,5 @@
 # 마감 준비의 스테이지 카드(1:1): 표지 한 장(assets/ref/stage_cards/cover.jpg)을 작업 단계처럼 가공한다
-#   1 콘티: 얼굴 동그라미 + 정중선 · 눈높이 십자 · 2 스케치: 파란 선 · 3 펜선: 깨끗한 검은 선 · 4 밑색: 그림자 없는 단색 + 선
+#   1 콘티: 손그림 콘티(conti.png) · 2 스케치: 파란 선 · 3 펜선: 깨끗한 검은 선 · 4 밑색: 그림자 없는 단색 + 선
 #   5 채색: 원본 색 · 6 후보정: 대비 · 빛 · 비네트 · 7 식자: 제목까지 들어간 표지 전체
 # 금색 제목 글자는 식자(마지막 단계)에 들어가는 것이라, 제목이 없는 위쪽(두 눈 · 앞머리)만 정사각형으로 잘라 쓴다
 # → assets/stage/<n>_card.webp (256×256)
@@ -19,26 +19,9 @@ edges[gold > 0] = 0
 line = cv2.dilate(edges, np.ones((2, 2), np.uint8))  # 0/255, 255가 선
 def save(n, im): cv2.imwrite(f'{OUT}/{n}_card.webp', cv2.resize(im, (S, S), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_WEBP_QUALITY, 90])
 paper = np.full_like(img, (236, 243, 246))  # 살짝 누런 종이
-# 1 콘티: 종이에 연필로 얼굴 동그라미 · 턱 · 정중선과 눈높이 십자(두 눈을 잇는 기울기), 몇 번 덧그린 러프
-conti = paper.copy()
-rng = np.random.default_rng(3)
-P = lambda x, y: (int(x * WORK), int(y * WORK))
-e1, e2 = np.array([0.15, 0.85]), np.array([0.57, 0.47])  # 잘라 낸 그림에서 두 눈 자리
-u = (e2 - e1) / np.linalg.norm(e2 - e1); nrm = np.array([-u[1], u[0]])  # 눈높이 방향 · 정중선 방향
-c = np.array([0.42, 0.38])  # 칸 가운데에 얼굴 하나(기울기만 그림을 따른다)
-R = 0.27
-for k in range(3):  # 동그라미(머리)
-    j1 = rng.normal(0, 0.008, 3)
-    cv2.ellipse(conti, P(*(c + j1[:2])), (int(WORK * (R + j1[2])), int(WORK * (R * 0.95 + j1[2]))), np.degrees(np.arctan2(u[1], u[0])), 0, 360, (95, 95, 100), 3, cv2.LINE_AA)
-for k in range(2):  # 눈높이 · 정중선 십자, 턱으로 내려가는 선
-    j1 = rng.normal(0, 0.006, 4)
-    cv2.line(conti, P(*(c - u * R * 1.25 + j1[:2])), P(*(c + u * R * 1.25 + j1[2:])), (120, 120, 125), 2, cv2.LINE_AA)
-    cv2.line(conti, P(*(c - nrm * R * 1.15 + j1[:2])), P(*(c + nrm * R * 1.75 + j1[2:])), (120, 120, 125), 2, cv2.LINE_AA)
-    chin = c + nrm * R * 1.6
-    cv2.line(conti, P(*(c - u * R * 0.95 + nrm * R * 0.35 + j1[:2])), P(*chin), (95, 95, 100), 3, cv2.LINE_AA)
-    cv2.line(conti, P(*(c + u * R * 0.95 + nrm * R * 0.35 + j1[2:])), P(*chin), (95, 95, 100), 3, cv2.LINE_AA)
-for e in (c - u * R * 0.45 + nrm * 0.06, c + u * R * 0.45 + nrm * 0.06): cv2.ellipse(conti, P(*e), (int(WORK * 0.05), int(WORK * 0.025)), np.degrees(np.arctan2(u[1], u[0])), 0, 360, (95, 95, 100), 3, cv2.LINE_AA)  # 눈 자리
-save(1, cv2.GaussianBlur(conti, (3, 3), 0))
+# 1 콘티: 손으로 그린 콘티 그림(assets/ref/stage_cards/conti.png: 흰 바탕에 굵은 하늘색 곡선)을 테두리만 떼고 그대로
+ref = cv2.imread('assets/ref/stage_cards/conti.png')[14:742, 31:759]  # 검은 · 파란 테 안쪽 정사각형
+save(1, cv2.resize(ref, (WORK, WORK), interpolation=cv2.INTER_AREA))
 # 2 스케치: 파란 선을 두세 번 겹쳐 흔들린 느낌
 sk = paper.astype(float)
 for dx, dy, a in [(0, 0, 0.6), (3, -2, 0.28), (-2, 3, 0.22)]:

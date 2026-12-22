@@ -47,11 +47,15 @@
          text-shadow: 0 0.12em 0 #b91c1c, 0.08em 0 0 #000, -0.08em 0 0 #000, 0 -0.08em 0 #000, 0 0.2em 0 #000; font-weight: 900; }
   #help { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #9ca3af; pointer-events: none;
           text-shadow: 0 1px 0 #000; }
-  /* 거점 · 타이틀 · 결과 화면 (링커 LCD) */
-  #screen { display: none; position: absolute; padding: 0.8em 1em; line-height: 1.55; background: #fafaf9; color: #1c1917;
-            border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
-            background-image: radial-gradient(circle at 0.9em -0.65em, #ef4444 0.28em, transparent 0.3em), radial-gradient(circle at 1.7em -0.65em, #f59e0b 0.28em, transparent 0.3em), radial-gradient(circle at 2.5em -0.65em, #22c55e 0.28em, transparent 0.3em);
-            background-origin: border-box; background-clip: border-box; }
+  /* 창 셋의 같은 겉모습: 어두운 테두리 · 신호등 제목 줄 · LCD 바탕 */
+  #screen, #evo, #panel {
+    background: #fafaf9; color: #1c1917;
+    border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
+    background-image: radial-gradient(circle at 0.9em -0.65em, #ef4444 0.28em, transparent 0.3em), radial-gradient(circle at 1.7em -0.65em, #f59e0b 0.28em, transparent 0.3em), radial-gradient(circle at 2.5em -0.65em, #22c55e 0.28em, transparent 0.3em);
+    background-origin: border-box; background-clip: border-box;
+  }
+  /* 거점 · 타이틀 · 결과 화면 */
+  #screen { display: none; position: absolute; padding: 0.8em 1em; line-height: 1.55; }
   #screen.hub { left: 54%; right: 3%; top: 8%; max-height: 80%; overflow: hidden; }
   #screen.title { left: 0; right: 0; top: 66%; text-align: center; background: none; border: 0; box-shadow: none; color: #fff; }
   #screen.title .logo { font-size: 3em; font-weight: 900; letter-spacing: 0.06em; color: #fff;
@@ -77,11 +81,7 @@
   #screen .detail { flex: 1; font-size: 0.9em; }
   #screen .blink { animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0.2; } }
-  /* 링커 단말 창: 어두운 테두리 + LCD 바탕 */
-  #evo { display: none; position: absolute; left: 6%; right: 6%; top: 10%; padding: 1em; text-align: center; background: #fafaf9; color: #1c1917;
-            border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
-            background-image: radial-gradient(circle at 0.9em -0.65em, #ef4444 0.28em, transparent 0.3em), radial-gradient(circle at 1.7em -0.65em, #f59e0b 0.28em, transparent 0.3em), radial-gradient(circle at 2.5em -0.65em, #22c55e 0.28em, transparent 0.3em);
-            background-origin: border-box; background-clip: border-box; }
+  #evo { display: none; position: absolute; left: 6%; right: 6%; top: 10%; padding: 1em; text-align: center; }
   #evo .title { font-weight: bold; margin-bottom: 0.6em; letter-spacing: 0.05em; }
   #evo .cards { display: flex; gap: 0.8em; justify-content: center; }
   #evo .card { flex: 1; max-width: 32%; border: 0.15em solid #a8a29e; padding: 0.6em; text-align: left; background: #fff; }
@@ -117,10 +117,7 @@
   #evo .shopbox .card.out { max-width: none; margin-top: 0.6em; padding: 0.4em; text-align: center; background: #b91c1c; border-color: #7f1d1d; color: #fff; }
   #evo .shopbox .card.out.sel { background: #dc2626; border-color: #fff; box-shadow: 0 0 0 0.18em #0c0a09; }
   #evo .foot { margin-top: 0.8em; color: #78716c; font-size: 0.8em; }
-  #panel { display: none; position: absolute; left: 3%; top: 10%; width: 38%; padding: 0.6em 0.8em; pointer-events: none; line-height: 1.5; background: #fafaf9; color: #1c1917;
-            border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
-            background-image: radial-gradient(circle at 0.9em -0.65em, #ef4444 0.28em, transparent 0.3em), radial-gradient(circle at 1.7em -0.65em, #f59e0b 0.28em, transparent 0.3em), radial-gradient(circle at 2.5em -0.65em, #22c55e 0.28em, transparent 0.3em);
-            background-origin: border-box; background-clip: border-box; }
+  #panel { display: none; position: absolute; left: 3%; top: 10%; width: 38%; padding: 0.6em 0.8em; pointer-events: none; line-height: 1.5; }
   #panel .ptitle { font-weight: bold; color: #b91c1c; border-bottom: 0.1em solid #1c1917; margin: 0.4em 0 0.2em; }
   #panel .ptitle:first-child { margin-top: 0; }
   #panel .dim { color: #78716c; font-size: 0.85em; }
@@ -137,20 +134,20 @@
   <div id="talk"></div>
   <div id="help">이동 WASD · 펜 쏘기 마우스 왼쪽 · 마스크 마우스 오른쪽(끌어서 탄막기) · 펜 1 · 지우개 E(탄 지우기) · 퀵마스크 Q(적 묶기) · 클리핑 마스크 통과 Shift(꾹) · 대시 Space · 외침 C · 페인트통 F · 필살기 R(클리피 10개) · 나가기 ESC · 저장 Ctrl+S(층마다 한 번) · 지도 Tab · 일시정지 P · 소리 M</div>
 </div>
-<script src="data/config.js?v=20261222onepunch"></script>
+<script src="data/config.js?v=20261223review"></script>
 <script src="data/monsters.js?v=20261219bubble2"></script>
 <script src="data/partners.js?v=20261219bubble2"></script>
 <script src="data/avatar_head.js?v=20261219bubble2"></script>
 <script src="data/masks.js?v=20261220tutorial"></script>
-<script src="data/enemies.js?v=20261222rooms"></script>
-<script src="data/items.js?v=20261219review"></script>
-<script src="data/bosses.js?v=20261220tutorial"></script>
-<script src="data/worlds.js?v=20261220rooms4"></script>
+<script src="data/enemies.js?v=20261223fuse12"></script>
+<script src="data/items.js?v=20261222gain"></script>
+<script src="data/bosses.js?v=20261223every"></script>
+<script src="data/worlds.js?v=20261222walls"></script>
 <script src="data/tutorial.js?v=20261222bond"></script>
 <script src="data/events.js?v=20261219bubble2"></script>
 <script src="data/hub.js?v=20261219bubble2"></script>
-<script src="data/font.js?v=20261222onepunch"></script>
-<script src="src/core.js?v=20261220rooms"></script>
-<script src="src/game.js?v=20261222rooms"></script>
+<script src="data/font.js?v=20261223every"></script>
+<script src="src/core.js?v=20261223review"></script>
+<script src="src/game.js?v=20261223review"></script>
 </body>
 </html>

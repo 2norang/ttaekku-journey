@@ -71,11 +71,11 @@ GAME_DATA.bosses = [
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "move": {"type": "scamper", "speed": 105, "dash": 0.35, "pause": 0.55, "near": 80, "far": 140, "phase_mult": 1.1},
     "video_loop": {"time": 3, "w": 0.36, "h": 0.34},
+    "spawn_every": {"enemy": "notif_popup", "every": 10},
     "phases": [
       {
         "hp_from": 1.0, 
         "patterns": [
-          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 0.8},
           {"type": "pounce", "count": 1, "side": 60, "jitter": 14, "hop": 0.4, "telegraph": 0.6, "speed": 240, "time": 0.2, "radius": 18, "damage": 1, "wait": 1.6},
           {"type": "slam", "telegraph": 0.9, "radius": 28, "damage": 1, "wait": 1.5},
           {"type": "pounce", "count": 2, "side": 60, "jitter": 18, "hop": 0.4, "telegraph": 0.55, "speed": 250, "time": 0.2, "radius": 18, "damage": 1, "wait": 1.8},
@@ -85,7 +85,6 @@ GAME_DATA.bosses = [
       {
         "hp_from": 0.5, "name": "너굴 · 번진 펜선", "size_mult": 1.15,
         "patterns": [
-          {"type": "summon", "enemy": "notif_popup", "count": 1, "max_adds": 2, "wait": 0.8},
           {"type": "pounce", "count": 2, "side": 60, "jitter": 18, "hop": 0.36, "telegraph": 0.5, "speed": 260, "time": 0.2, "radius": 20, "damage": 1, "wait": 1.5},
           {"type": "slam", "telegraph": 0.8, "radius": 32, "damage": 1, "wait": 1.3},
           {"type": "charge", "telegraph": 0.6, "speed": 240, "time": 0.45, "wait": 1.3},

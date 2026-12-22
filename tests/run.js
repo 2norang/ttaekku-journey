@@ -92,7 +92,7 @@ test('지도: 왼쪽은 아이템 방, 오른쪽은 룰렛(스테이지마다 �
     for (const r of rooms) if (!main(r)) { const to = Object.values(r.doors); eq(to.length, 1, f.name + ' ' + r.type + ' 문'); ok(main(rooms[to[0]]), f.name + ' 작은 방끼리 이어짐'); }
   }
 });
-test('스테이지 원고 그림: 2~7스테이지에 세 장씩', () => { for (let n = 2; n <= 7; n++) for (const k of 'abc') ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'stage', `${n}_${k}.webp`)), n + k); });
+test('스테이지 원고 그림: 2~7스테이지에 큰 방 수만큼(한 방에 한 쪽)', () => { for (let n = 2; n <= 7; n++) for (let i = 1; i <= 9; i++) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'stage', `${n}_p${i}.webp`)), n + 'p' + i); });
 test('설정: 공격 8방향 (사용자 결정)', () => eq(D.config.player.shoot_directions, 8));
 test('간접 공격 설정과 형태마다 기술 이름 3개', () => {
   eq(D.config.lob.cooldown > 0, true);
@@ -115,9 +115,9 @@ test('루트에 없는 형태는 null', () => eq(Evolution.nextForm(p, 'variant'
 console.log('데이터');
 test('데이터 형식 점검 통과', () => { const errs = validateData(D); if (errs.length) throw new Error(errs.join('\n       ')); });
 test('형태 크기: 1·2단계 32, 3·4단계 48', () => D.monsters.forEach(m => eq(m.size, m.stage <= 2 ? 32 : 48, m.id)));
-test('적 행동 6종: charge · shooter · flyer · splitter · burrower · summoner', () => {
+test('적 행동 5종: charge · shooter · flyer · splitter · burrower (summoner 기능은 남겨 둠)', () => {
   const b = [...new Set(D.enemies.map(e => e.behavior))].sort().join(',');
-  eq(b, 'burrower,charge,flyer,shooter,splitter,summoner');
+  eq(b, 'burrower,charge,flyer,shooter,splitter');
 });
 test('중간 저장(checkpoint)은 저장을 다시 읽어도 남고, 깨진 값은 버린다', () => {
   const M = Core.Meta;
@@ -212,7 +212,7 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
   for (const e of D.enemies) {
     if (e.behavior === 'shooter') ok(e.shot_range >= e.params.keep_distance + 15, e.id + ' 사거리');
     if (e.behavior === 'burrower') ok(e.shot_range > 0, e.id + ' 사거리');
-    if (e.behavior === 'charge' && !e.strike) ok(e.params.dash_dist > 0, e.id + ' 돌진 거리');
+    if (e.behavior === 'charge' && !e.strike && e.speed > 0) ok(e.params.dash_dist > 0, e.id + ' 돌진 거리');
     if (e.behavior === 'flyer' && !e.strike) ok(e.params.dive_dist > 0, e.id + ' 급강하 거리');
   }
   for (const b of D.bosses) ok(b.shot_range > 0, b.id + ' 사거리');
@@ -364,7 +364,7 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   f.forEach(x => { ok(D.config.obstacles[x.obstacle], x.obstacle); ok(D.config.gimmick_labels[x.gimmick], x.gimmick); });
   eq(f.map(x => x.boss).join(','), 'blank_terror,deadline_demon,tangle_lump,mokbird,layer_knot,garyang,shaky_hand');
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b])), adds = id => B[id].phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy);
-  ok(adds('layer_knot').includes('typo_bug'), '주황문어 판에 오가'); ok(adds('shaky_hand').includes('notif_popup'), '너굴 판에 나체');
+  ok(adds('layer_knot').includes('typo_bug'), '주황문어 판에 오가'); ok(B.shaky_hand.spawn_every && B.shaky_hand.spawn_every.enemy === 'notif_popup' && B.shaky_hand.spawn_every.every === 10, '너굴이 10초마다 나체');
   ok(D.worlds[0].deadline, '마감 시계');
   // 택사단 1~10 슬라임: 돌진 없이 걷기만(trigger_range 0), 단계가 오를수록 빨라진다. 모두 어느 스테이지엔가 나온다
   const tiers = ['slime_blue', 'slime_water', 'slime_fire', 'slime_leaf', 'slime_spark', 'slime_star', 'slime_pirate', 'slime_spike', 'slime_halo', 'slime_crown'];

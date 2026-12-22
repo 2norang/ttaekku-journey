@@ -370,17 +370,16 @@
   }
   for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(ev, () => { fit(); if (quitMenu) renderQuitMenu(); });
   // 작업실 왼쪽 위 버튼. 도감은 창이 화면을 다 덮어서 숨긴다
-    const fullBtn = () => ({ x: 8, y: 8, w: 27, h: 22 }); // 글 없이 검은 칸에 아이콘만
+    const fullBtn = () => ({ x: 8, y: 8, w: 30, h: 30 }); // 글 없이 검은 둥근 칸에 아이콘만
   const overFullBtn = () => { const b = fullBtn(); return canFull && mode === 'hub' && hub.page !== 'dex' && mouse.sx >= b.x && mouse.sx < b.x + b.w && mouse.sy >= b.y && mouse.sy < b.y + b.h; };
   addEventListener('click', e => { mouseAt(e); if (overFullBtn()) { SFX.uiSelect(); toggleFull(); } }); // 누른 순간에만 허락되니 프레임이 아니라 여기서
   function drawFullBtn() {
     if (!canFull || hub.page === 'dex') return;
     const { x, y, w, h } = fullBtn(), over = overFullBtn(), on = isFull();
-    ctx.fillStyle = PX.line; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = over ? '#3f1d1d' : '#0c0a09'; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    pxRound(x, y, w, over ? '#f87171' : '#57534e'); pxRound(x + 1, y + 1, w - 2, over ? '#3f1d1d' : '#0c0a09');
     ctx.fillStyle = over ? '#f87171' : PX.white;
     for (const [i, j] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { // 네 모서리: 켜기는 바깥으로, 끄기는 안쪽으로 꺾인다
-      const cx = x + 8 + i * 11, cy = y + 5 + j * 10, k = on ? -1 : 1, dx = (i ? -1 : 1) * k, dy = (j ? -1 : 1) * k;
+      const cx = x + 8 + i * 14, cy = y + 8 + j * 14, k = on ? -1 : 1, dx = (i ? -1 : 1) * k, dy = (j ? -1 : 1) * k;
       const ox = on ? cx + (i ? -4 : 4) : cx, oy = on ? cy + (j ? -4 : 4) : cy;
       for (let n = 0; n < 5; n++) { ctx.fillRect(ox + dx * n, oy, 1, 1); ctx.fillRect(ox, oy + dy * n, 1, 1); }
     }
@@ -5264,15 +5263,79 @@
       ctx.fillStyle = c; ctx.fillRect(x + dx - 2, y + 3, 5, 4); ctx.fillRect(x + dx - 1, y + 2, 3, 6);
     });
   }
+  // 마감 준비 창: 가운데 정렬. 고를 게 둘 이상인 줄만(파트너 · 월드는 하나뿐이면 숨김), 맨 아래는 방송 켜기 버튼
+  function setupRows() {
+    const L = setupLists();
+    return [L.partners.length > 1 && 0, L.worlds.length > 1 && 1, 2, 3, 4].filter(i => i !== false);
+  }
+  function layoutSetup(x0, y0, w) {
+    const ops = [], sp = setupPick(), L = setupLists(), cx = x0 + w / 2, sel = hub.sel, line = PXF.line;
+    const center = (t, y, c, b) => { const tx = Math.round(cx - pxWidth(t, b) / 2); ops.push({ t, x: tx, y, c, b }); return tx; };
+    const wrap = (t, max) => { const out = []; let cur = ''; for (const wd of t.split(' ')) { const nx = cur ? cur + ' ' + wd : wd; if (cur && pxWidth(nx) > max) { out.push(cur); cur = wd; } else cur = nx; } if (cur) out.push(cur); return out; };
+    let y = y0;
+    ops.push({ t: '마감 준비', x: x0, y, c: PX.red, b: true }); y += line + 1; ops.push({ r: [x0, y, w, 1], c: PX.ink }); y += 7;
+    const lockedD = Object.entries(C.difficulty).filter(([id]) => !L.diffs.includes(id)).map(([, d]) => `${d.label}(${C.difficulty[d.unlock.clear_on].label}로 클리어)`);
+    const ROW = {
+      0: ['파트너', sp.partner.child, C.virtue_labels[sp.partner.virtue_passive.id], L.partners.length],
+      1: ['월드', sp.world.name, C.gimmick_labels[sp.world.gimmick], L.worlds.length],
+      2: ['시작 스테이지', `${sp.floor + 1}. ${sp.world.floors[sp.floor].name}`, '고른 스테이지부터 끝까지 · 그림을 눌러 골라요', sp.world.floors.length],
+      3: ['난이도', sp.diff.label, sp.diff.desc + (lockedD.length ? ' · 잠김: ' + lockedD.join(', ') : ''), L.diffs.length]
+    };
+    for (const i of setupRows()) {
+      const top = y, at = ops.length;
+      if (i === 4) { // 방송 켜기 버튼: 붉은 둥근 칸, 고르면 밝아지고 ▶가 깜빡
+        const t = '방송 켜기', bw = pxWidth(t, true) + 40, bh = line + 12, bx = Math.round(cx - bw / 2), on = sel === 4;
+        y += 4;
+        ops.push({ r: [bx + 2, y, bw - 4, bh], c: PX.line }, { r: [bx, y + 2, bw, bh - 4], c: PX.line });
+        ops.push({ r: [bx + 2, y + 1, bw - 4, bh - 2], c: on ? '#ef4444' : '#b91c1c' }, { r: [bx + 1, y + 2, bw - 2, bh - 4], c: on ? '#ef4444' : '#b91c1c' });
+        ops.push({ r: [bx + 3, y + 2, bw - 6, 1], c: on ? '#fca5a5' : '#dc2626' });
+        const dot = on && Math.floor(time * 3) % 2 ? '#fde047' : PX.white, dy = y + Math.round(bh / 2) - 3; // 녹화 점(고르면 깜빡)
+        ops.push({ r: [bx + 13, dy, 4, 6], c: dot }, { r: [bx + 12, dy + 1, 6, 4], c: dot });
+        ops.push({ t, x: bx + 26, y: y + Math.round((bh - line) / 2), c: PX.white, b: true });
+        ops.push({ hit: [bx, y, bw, bh], i: 4 });
+        y += bh + 4;
+        continue;
+      }
+      const [label, val, desc, cnt] = ROW[i];
+      y += 3;
+      center(label, y, PX.dim); y += line;
+      if (cnt > 1) { // ◀ 값 ▶: 화살표를 누르면 바뀐다
+        const vw = pxWidth(val, true), aw = pxWidth('◀', true), gap = 10, tx = Math.round(cx - vw / 2);
+        ops.push({ t: '◀', x: tx - gap - aw, y, c: sel === i ? PX.red : PX.ink, b: true }, { hit: [tx - gap - aw - 4, y - 1, aw + 8, line + 2], d: '-1', i });
+        ops.push({ t: val, x: tx, y, c: PX.ink, b: true });
+        ops.push({ t: '▶', x: tx + vw + gap, y, c: sel === i ? PX.red : PX.ink, b: true }, { hit: [tx + vw + gap - 4, y - 1, aw + 8, line + 2], d: '1', i });
+      } else center(val, y, PX.ink, true);
+      y += line + 1;
+      if (i === 2) { // 스테이지 그림 카드
+        const n = sp.world.floors.length, gap = 4, tw = Math.min(64, Math.floor((w - 8 - gap * (n - 1)) / n)), gx = Math.round(cx - (tw * n + gap * (n - 1)) / 2);
+        for (let j = 0; j < n; j++) {
+          const tx = gx + j * (tw + gap);
+          ops.push({ thumb: { n: j + 1, sel: j === sp.floor, name: sp.world.floors[j].name }, x: tx, y: y + 3, tw, th: tw });
+          ops.push({ hit: [tx, y + 3, tw, tw + line + 2], i: 2, f: j });
+        }
+        y += tw + line + 7;
+      }
+      for (const l of wrap(desc, w - 24)) { center(l, y, PX.dim); y += line; }
+      y += 3;
+      ops.splice(at, 0, { hit: [x0, top, w, y - top], i });
+      if (sel === i) ops.splice(at, 0, { r: [x0, top, w, y - top], c: PX.selLine }, { r: [x0 + 1, top + 1, w - 2, y - top - 2], c: PX.sel });
+    }
+    y += 6;
+    const foot = '↑↓ 줄 · ←→ 바꾸기 · Enter · Space 방송 켜기 · ', back = 'Esc 돌아가기', fx = Math.round(cx - (pxWidth(foot) + pxWidth(back)) / 2);
+    ops.push({ t: foot, x: fx, y, c: PX.dim }, { t: back, x: fx + pxWidth(foot), y, c: PX.ink }, { hit: [fx + pxWidth(foot) - 3, y - 1, pxWidth(back) + 6, line + 2], d: 'back' });
+    y += line;
+    return { ops, y };
+  }
   let pxDoc = null;
   function drawPxDoc() {
     if (!pxDoc || !PXF) return;
     const full = pxDoc.cls === 'dex', mid = mode === 'hub' && hub.page === 'setup'; // 마감 준비: 화면 가운데에 천천히 떠오른다
     const fade = mid ? Math.min(1, (hub.pageT || 0) / C.hub_setup_fade) : 1, ease = 1 - Math.pow(1 - fade, 3);
-    const bw = full ? W - 24 : mid ? Math.min(W - 24, Math.round(W * 0.5)) : W - Math.round(W * 0.52) - 12, bh = H - 24;
+    const bw = full ? W - 24 : mid ? Math.min(W - 24, Math.round(W * 0.46)) : W - Math.round(W * 0.52) - 12, bh = H - 24;
     let bx = full ? 12 : mid ? Math.round((W - bw) / 2) : Math.round(W * 0.52), by = 12;
-    let lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16);
-    if (mid) { by = Math.max(12, Math.round((H - (lay.y - by + 8)) / 2 + 10 * (1 - ease))); lay = layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16); }
+    const lays = () => mid ? layoutSetup(bx + 10, by + 16, bw - 20) : layoutDoc(parseDoc(pxDoc.html), bx + 8, by + 15, bw - 16);
+    let lay = lays();
+    if (mid) { by = Math.max(12, Math.round((H - (lay.y - by + 8)) / 2 + 10 * (1 - ease))); lay = lays(); }
     const h = full ? bh : Math.min(bh, lay.y - by + 8);
     ctx.save(); ctx.globalAlpha = ease;
     if (mid) { ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; drawHubTtaekku(Math.round(hub.fx)); ctx.globalAlpha = ease; } // 배경만 어둡게, 땍꾸는 밝게
@@ -5308,9 +5371,9 @@
       pxText('?', x, y, '#fff', true, z);
     }
   }
-  // 마감 준비의 스테이지 카드(1:1): 콘티 · 스케치 · 펜선 · 밑색은 표지를 그 단계처럼 가공한 그림(tools/make_stage_cards.py), 나머지는 원고 첫 쪽 그림, 고른 카드는 붉은 테로 살짝 떠오르고 나머지는 흐리게
+  // 마감 준비의 스테이지 카드(1:1): 표지 한 장을 단계마다 가공한 그림(tools/make_stage_cards.py), 고른 카드는 붉은 테로 살짝 떠오르고 나머지는 흐리게
   function drawStageThumb(o) {
-    const { n, sel, name } = o.thumb, y = o.y - (sel ? 2 : 0), w = o.tw, h = o.th, img = sprite(n <= 4 ? `assets/stage/${n}_card.webp` : stageArt(n, 0, 0));
+    const { n, sel, name } = o.thumb, y = o.y - (sel ? 2 : 0), w = o.tw, h = o.th, img = sprite(`assets/stage/${n}_card.webp`);
     ctx.fillStyle = sel ? PX.selLine : PX.line; ctx.fillRect(o.x - (sel ? 1 : 0), y - (sel ? 1 : 0), w + (sel ? 2 : 0), h + (sel ? 2 : 0));
     ctx.fillStyle = '#f5f5f4'; ctx.fillRect(o.x + 1, y + 1, w - 2, h - 2);
     if (img && img.complete && img.naturalWidth) { // 가운데를 칸에 꽉 차게
@@ -5525,8 +5588,10 @@
       else if (h.page === 'setup' && c.i < 4) { if (c.d !== '-1') k.right = true; else k.left = true; SFX.uiMove(); }
       else if (!(c.dbl && h.wipeArm)) { k.ok = true; SFX.uiSelect(); } // 기록 지우기는 더블클릭으로 지워지지 않게
     }
-    if (k.up) { h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
-    if (k.down) { h.sel = (h.sel + 1) % n; h.wipeArm = false; }
+    const vis = h.page === 'setup' ? setupRows() : null; // 마감 준비: 보이는 줄만 오간다
+    if (vis && !vis.includes(h.sel)) h.sel = vis[vis.length - 1];
+    if (k.up) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + vis.length - 1) % vis.length]; else h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
+    if (k.down) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + 1) % vis.length]; else h.sel = (h.sel + 1) % n; h.wipeArm = false; }
     if (h.page === 'setup' && h.sel < 4 && (k.left || k.right)) cycleSetup(h.sel, k.left ? -1 : 1);
     if (h.page === 'options' && (k.left || k.right)) nudgeVolume(SETTING_IDS[h.sel], k.left ? -1 : 1);
     if (k.back && h.page !== 'main') { h.page = 'main'; h.sel = 0; }

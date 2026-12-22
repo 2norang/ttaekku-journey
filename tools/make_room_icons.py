@@ -15,7 +15,7 @@ def square(k):
     return ImageOps.mirror(bg.convert('RGB'))
 for k, ring in RING.items():
     sq = square(k)
-    bg = Image.open(f'{SRC}/roulette.jpg').convert('RGB') if k == 'roulette' else sq  # 카지노 방 바닥은 금화 더미까지 다 보이게
+    bg = ImageOps.mirror(Image.open(f'{SRC}/roulette.jpg').convert('RGB')) if k == 'roulette' else sq  # 카지노 방 바닥은 금화 더미까지 다 보이게, 좌우를 뒤집어 왼쪽을 본다
     bg.resize((256, 256), Image.LANCZOS).save(f'{OUT}/room_bg_{k}.png')
     ic = sq.resize((64, 64), Image.LANCZOS); d = ImageDraw.Draw(ic)
     d.rectangle((0, 0, 63, 63), outline=(12, 10, 9), width=2); d.rectangle((2, 2, 61, 61), outline=ring, width=4)

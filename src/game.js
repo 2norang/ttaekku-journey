@@ -1572,7 +1572,7 @@
   // ---------- 방 ----------
   function doorVisible(dir) { return room.doors[dir] != null && roomShown(room.doors[dir]); }
   function roomShown(to) { return floor.map.rooms[to].type !== 'secret' || floor.state[to].found; } // 비밀 방은 금 간 벽을 쳐서 연다
-  function doorsOpen() { return roomState.cleared && enemies.length === 0 && !floor.guide; } // 조작 안내를 마치면 열린다
+  function doorsOpen() { return (DIFF.open_doors || (roomState.cleared && enemies.length === 0)) && !floor.guide; } // 원펀맨: 문이 잠기지 않는다 // 조작 안내를 마치면 열린다
 
   function enterRoom(id, fromDir) {
     stroke = null; strokes = []; bossIntro = bossFill = bossOut = null; evoWait = 0; camAt = null;
@@ -1621,6 +1621,7 @@
         }
       } else if (room.type === 'boss') {
         spawnBoss(BOSS[floor.theme.boss], fromDir === 'up');
+      } else if (DIFF.no_items) { // 원펀맨: 곁방은 비어 있다
       } else if (room.type === 'treasure') {
         roomState.pedestal = { item: drawItem() };
       } else if (room.type === 'shop' && !DIFF.no_shop) {
@@ -1842,7 +1843,7 @@
     SFX.item(); voice('roulette_spin');
   }
   // 원판이나 발자국 가까이 왔는가(도는 동안은 원판을 보게 설명을 치운다)
-  function nearRoulette() { const s = roomState.slot; return room.type === 'roulette' && !player.dead && !(s && s.t > 0) && Math.hypot(player.x - itemX(), player.y - FCY) < 44; }
+  function nearRoulette() { const s = roomState.slot; return room.type === 'roulette' && !DIFF.no_items && !player.dead && !(s && s.t > 0) && Math.hypot(player.x - itemX(), player.y - FCY) < 44; }
   function drawRoulette() {
     const R = C.roulette_room, s = roomState.slot || { a: 0, t: 0 }, x = itemX(), y = FCY - 24, r = 13;
     // 발자국: 여기에 서면 돌아간다(원판 앞, 땍꾸가 원판을 가리지 않는 자리). 골드가 있으면 깜빡인다
@@ -3326,6 +3327,7 @@
       if (e.mini) { e.dead = true; splashes.push({ x: e.x, y: e.y - 8, r: 8, t: 0.18, color: '#3ea6ff' }); }
       return;
     }
+    if (DIFF.one_hit) base = Math.max(base, e.hp); // 원펀맨: 어떤 기술이든 한 방
     e.hp -= base; noticePlayer(e);
     e.flash = C.enemy.hit_flash;
     e.kx += kx; e.ky += ky;
@@ -3508,7 +3510,7 @@
   }
 
   function afterEvolution() {
-    roomState.pedestal = { item: drawItem() }; // 보스 방 보상
+    if (!DIFF.no_items) roomState.pedestal = { item: drawItem() }; // 보스 방 보상(원펀맨은 없음)
     roomState.trapdoor = true;
   }
 
@@ -3623,7 +3625,7 @@
       ctx.strokeStyle = '#1d3b33'; ctx.lineWidth = 1; ctx.strokeRect(ex - 7.5, FCY - 11.5 + bob, 15, 15);
       if (Math.floor(time * 3) % 2) { ctx.fillStyle = '#fff'; ctx.fillRect(ex - 1, FCY - 7 + bob, 2, 5); ctx.fillRect(ex - 1, FCY + bob, 2, 2); }
     }
-    if (room.type === 'roulette') drawRoulette();
+    if (room.type === 'roulette' && !DIFF.no_items) drawRoulette(); // 원펀맨: 룰렛 없음
     for (const it of roomState.pickups) {
       if (it.kind !== 'heart' && it.kind !== 'key') { drawPickup(it.kind, it.x, it.y - (it.lift || 0), it.item); continue; }
       const z = C.drops.small_scale; // 그림이 작은 하트 · 열쇠만 키운다
@@ -5598,7 +5600,7 @@
     if (k.ok) {
       if (h.page === 'main') {
         const id = hubMain()[h.sel].id;
-        if (id === 'go') { h.page = 'setup'; h.sel = 4; }
+        if (id === 'go') { h.page = 'setup'; h.sel = 2; } // 마감 준비는 시작 스테이지 줄부터
         if (id === 'continue') { resumeCheckpoint(); return; }
         if (id === 'tutorial') { newRun(randomSeed(), { tutorial: true }); return; }
         if (['options', 'upgrade', 'dex'].includes(id)) { h.page = id; h.sel = 0; }

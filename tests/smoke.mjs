@@ -293,12 +293,17 @@ try {
   await test('교도소 사진: 중간', `go(0, 'normal', 'up'); G.endRun('dead'); G.step(100);`, 'over1');
   await test('교도소 사진: 끝', `G.step(200);`, 'over2');
   await test('원정 준비: 스테이지 4 · 연습으로 출발', `G.save.last.floor = 0; G.save.last.difficulty = 'normal'; G.goHub(); G.step(2); while (G.hub.page !== 'setup') { G.hub.sel = G.save.checkpoint ? 1 : 0; tap('Enter'); }
-    tap('ArrowUp'); tap('ArrowLeft'); tap('ArrowUp'); for (let i = 0; i < 3; i++) tap('ArrowRight');`, 'setup');
+    tap('ArrowDown'); tap('ArrowLeft'); tap('ArrowUp'); for (let i = 0; i < 3; i++) tap('ArrowRight');`, 'setup');
   await test('연습: 이야기 없이 고른 스테이지에서, 맞아도 체력 그대로, 기록 안 남음', `const f0 = G.save.fragments, n0 = G.save.runs; tap('ArrowDown'); tap('ArrowDown'); tap('Enter');
     need(G.mode === 'run' && G.floor.index === 3 && G.run.difficulty === 'practice', G.mode + G.floor.index + G.run.difficulty); need(!G.talk, '대사가 나옴');
     G.enterRoom(G.floor.map.rooms.find(r => r.type === 'boss').id, 'up'); near(); need(G.bossIntro, '보스가 안 나옴'); G.step(120); need(!G.talk, '보스 대사가 나옴'); const hp = G.player.hp;
     for (let i = 0; i < 30; i++) { G.player.invuln = 0; G.hurtPlayer(1); } need(G.player.hp === hp && !G.player.dead, '체력 ' + G.player.hp);
     G.step(600); G.run.floorsCleared = 3; G.endRun('quit'); need(G.save.fragments === f0 && G.save.runs === n0, '기록이 남음'); G.save.last.floor = 0; G.save.last.difficulty = 'normal';`);
+  await test('원펀맨: 이야기 없이, 한 방에 지워지고(보스도), 곁방은 비고, 체력은 그대로', `G.newRun(7, { difficulty: 'onepunch' }); G.step(30); need(!G.talk, '대사가 나옴');
+    const t = G.floor.map.rooms.find(r => r.type === 'treasure'); if (t) { G.enterRoom(t.id, 'up'); G.step(5); need(!G.roomState.pedestal, '아이템이 나옴'); }
+    G.enterRoom(G.floor.map.rooms.find(r => r.type === 'normal').id, 'up'); G.step(120); for (const e of G.enemies) e.spawnT = 0; G.step(2); const e = G.enemies.find(x => !x.dead); G.damageEnemy(e, 0.1, 0, 0); need(e.dead, '한 방에 안 지워짐');
+    G.enterRoom(G.floor.map.rooms.find(r => r.type === 'boss').id, 'up'); G.step(400); const b = G.enemies.find(x => x.isBoss); need(b, '보스 없음'); b.invulnT = 0; b.asleep = false; G.damageEnemy(b, 0.1, 0, 0); need(b.dead, '보스가 한 방에 안 지워짐');
+    const hp = G.player.hp; G.player.invuln = 0; G.hurtPlayer(1); need(G.player.hp === hp, '체력이 닳음'); G.endRun('quit');`);
   await test('작업실: 마우스만으로 설정을 바꾸고, 돌아가고, 도감 · 원정 준비(스테이지 그림 누르기)를 고른다', `const cv = document.getElementById('game'), D = () => document.querySelector('canvas') && G.pxHits, click = f => { G.step(1); for (let k = 0; k < 60 && !G.pxHits.find(f); k++) G.step(1); const o = G.pxHits.find(f); need(o, '누를 자리 없음 ' + f); const r = cv.getBoundingClientRect(), [x, y, w, h] = o.hit, fx = f.at || 0.5; cv.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0, buttons: 1, clientX: r.left + (x + w * fx) * r.width / cv.width, clientY: r.top + (y + h / 2) * r.height / cv.height })); G.step(1); }, row = i => click(Object.assign(o => o.i === i, { at: 0.95 })), btn = d => click(o => o.d === d);
     G.goHub(); G.step(1); const M = [...new DOMParser().parseFromString(G.pxDocState.html, 'text/html').querySelectorAll('.opt')].map(e => e.textContent), at = t => M.findIndex(x => x.includes(t)); row(at('설정')); need(G.hub.page === 'options', '설정 안 열림 ' + G.hub.page);
     const a = !!G.save.options.show_hitbox; row(0); need(!!G.save.options.show_hitbox === !a, '스위치'); row(0); need(!!G.save.options.show_hitbox === a, '다시'); click(Object.assign(o => o.vol, { at: 0.46 })); need(G.save.sound.sfx.vol === 5, '소리 ' + G.save.sound.sfx.vol); click(Object.assign(o => o.vol, { at: 0.97 })); need(G.save.sound.sfx.vol === 10 && G.save.sound.sfx.on, '끝 칸 ' + G.save.sound.sfx.vol);

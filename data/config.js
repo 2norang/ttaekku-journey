@@ -4,7 +4,7 @@ var GAME_DATA = GAME_DATA || {};
 GAME_DATA.config = {
   "screen": { "w": 640, "h": 360 },
   "tile": 16,
-  "room_tiles": { "w": 19, "h": 21 },
+  "room_tiles": { "w": 17, "h": 27 },
   "small_rooms": { "treasure": { "w": 7, "h": 7 }, "shop": { "w": 7, "h": 9 }, "event": { "w": 7, "h": 7 }, "curse": { "w": 7, "h": 7 }, "secret": { "w": 7, "h": 7 }, "roulette": { "w": 7, "h": 7 } },
   "item_margin": 20,
   "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.13, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
@@ -161,7 +161,7 @@ GAME_DATA.config = {
     "practice": { "label": "연습",        "desc": "맞아도 체력이 닳지 않음 · 이야기 없음 · 기록에 남지 않음", "practice": true,
                   "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 0, "unlock": null },
     "normal":   { "label": "기본",        "desc": "처음 하는 사람용", "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": null },
-    "onepunch": { "label": "원펀맨",      "desc": "어떤 기술이든 한 방 · 체력이 닳지 않음 · 문이 안 잠김 · 아이템 · 이야기 없음 · 기록에 남지 않음", "practice": true,
+    "onepunch": { "label": "원펀맨",      "desc": "스페이스바 대시로만 친다 · 졸개는 한 방, 보스는 다섯 방 · 체력이 닳지 않음 · 문이 안 잠김 · 아이템 · 이야기 없음 · 기록에 남지 않음", "practice": true, "dash_only": true, "boss_hits": 5,
                   "one_hit": true, "open_doors": true, "no_items": true,
                   "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 0, "unlock": null },
     "hard":     { "label": "하드",        "desc": "적 체력 +35% · 탄 +15% · 방마다 적 +1 · 기록 조각 ×1.5",
@@ -185,8 +185,6 @@ GAME_DATA.config = {
     "stage_base": { "1": 8, "2": 32, "3": 96, "4": 256 },
     "note": "용량 = 단계 기본값 × 공격/100 × 연사/100 × (이동+사거리)/200. 아이템 배율도 곱한다."
   },
-
-  "hud": { "ink": "#1c1917", "ink_soft": "#78716c" },
 
   "code_families": { "machine": "기계", "damaged": "손상", "noise": "잡음" },
 

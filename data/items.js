@@ -12,7 +12,7 @@ GAME_DATA.items = [
   {"id": "pen_tablet", "name": "판 타블렛", "type": "passive", "tags": ["gear"], "desc": "손에 익은 판 타블렛. 펜 피해 +20%", "color": "#334155", "effects": [{"type": "stat", "stat": "attack", "mult": 1.2}]},
   {"id": "pen_display", "name": "액정 타블렛", "type": "passive", "tags": ["gear", "machine"], "desc": "화면에 바로 그린다. 펜 피해 +15%, 사거리 +20%", "color": "#1e293b", "effects": [{"type": "stat", "stat": "attack", "mult": 1.15}, {"type": "stat", "stat": "range", "mult": 1.2}]},
   {"id": "herman_miller", "name": "허먼밀러 의자", "type": "passive", "tags": ["gear"], "desc": "허리가 산다. 닳은 하트 2칸 회복", "color": "#111827", "effects": [{"type": "heal", "amount": 2}]},
-  {"id": "stream_mic", "name": "방송용 마이크", "type": "passive", "tags": ["broadcast"], "desc": "외치면서 휘두른다. 연기 피해 +40%", "color": "#52525b", "effects": [{"type": "melee", "mult": 1.4}]},
+  {"id": "stream_mic", "name": "방송용 마이크", "type": "passive", "tags": ["broadcast"], "desc": "외치면서 휘두른다. 말풍선 피해 +40%", "color": "#52525b", "effects": [{"type": "melee", "mult": 1.4}]},
   {"id": "webcam", "name": "웹캠", "type": "passive", "tags": ["broadcast", "machine"], "desc": "다 보고 있다. 사거리 +25%", "color": "#0f172a", "effects": [{"type": "stat", "stat": "range", "mult": 1.25}]},
   {"id": "ring_light", "name": "링 라이트", "type": "passive", "tags": ["broadcast", "light"], "desc": "눈부신 조명. 펜촉이 적 1명을 뚫고 지나감", "color": "#fef3c7", "effects": [{"type": "pierce", "add": 1}]},
   {"id": "dual_monitor", "name": "듀얼 모니터", "type": "passive", "tags": ["gear", "machine"], "desc": "레퍼런스는 옆 화면에. 펜 속도 +15%, 사거리 +10%", "color": "#475569", "effects": [{"type": "stat", "stat": "fire_rate", "mult": 1.15}, {"type": "stat", "stat": "range", "mult": 1.1}]},

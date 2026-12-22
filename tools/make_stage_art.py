@@ -12,7 +12,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'stage')
-W, H = 544, 608  # 방 바닥(272×304)의 2배
+W, H = 480, 800  # 방 바닥(240×400, 3:5)의 2배
 FONT = os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/NotoSansKR-Black.ttf')
 # 이름: (원본, 가로 중심 0~1, 말풍선 [(글, x, y)])
 ART = {

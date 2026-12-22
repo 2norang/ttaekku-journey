@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!-- 크기 비교 인덱스: 게임이 실제로 그리는 크기 그대로(적 = draw_size 또는 size × size_mult, 보스 = size, 땍꾸 = 40) 모든 유닛을 늘어놓는다.
+     데이터는 게임과 같은 data/*.js에서 읽으니, 데이터나 그림을 바꾸면 새로 고침만 하면 된다. 열기: http://localhost:8796/tools/sizes.html -->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>땍꾸는 마감중 · 크기 비교</title>
+<style>
+  body { margin: 0; background: #1c1917; color: #e7e5e4; font: 13px/1.4 system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; background: #0c0a09; padding: 10px 16px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid #44403c; }
+  header h1 { font-size: 15px; margin: 0; }
+  header label { display: flex; gap: 6px; align-items: center; }
+  h2 { font-size: 14px; margin: 22px 16px 6px; color: #fbbf24; }
+  h2 small { color: #a8a29e; font-weight: normal; }
+  .row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 6px; margin: 0 16px; padding: 10px 8px 0;
+    background-color: #f5f5f4; background-image: linear-gradient(#e7e5e4 1px, transparent 1px), linear-gradient(90deg, #e7e5e4 1px, transparent 1px);
+    background-size: var(--tile) var(--tile); border-radius: 4px; }
+  .u { display: flex; flex-direction: column; align-items: center; color: #292524; padding-bottom: 6px; }
+  .u canvas { image-rendering: pixelated; display: block; }
+  .u .base { height: 2px; background: #a8a29e; align-self: stretch; margin-bottom: 4px; }
+  .u b { font-size: 12px; white-space: nowrap; }
+  .u span { font-size: 11px; color: #57534e; white-space: nowrap; }
+  .u.me b { color: #dc2626; }
+  .u.boss b { color: #7c3aed; }
+  table { margin: 6px 16px 30px; border-collapse: collapse; font-size: 12px; }
+  td, th { padding: 2px 10px; border-bottom: 1px solid #44403c; text-align: left; }
+  th { color: #a8a29e; font-weight: normal; }
+</style>
+</head>
+<body>
+<header>
+  <h1>크기 비교 · 게임에 나오는 크기 그대로</h1>
+  <label>배율 <select id="zoom"><option value="1">1배(원본 px)</option><option value="2" selected>2배(게임 화면)</option><option value="3">3배</option></select></label>
+  <label><input type="checkbox" id="hit"> 맞는 범위(size) 테두리</label>
+  <span style="color:#a8a29e">바닥 칸 = 16px · 아래 회색 선 = 발 위치 · 숫자 = 그리는 크기 / 맞는 범위</span>
+</header>
+<main id="out"></main>
+<script>var GAME_DATA = {};</script>
+<script src="../data/config.js?v=20261219i"></script>
+<script src="../data/monsters.js?v=20261219i"></script>
+<script src="../data/partners.js?v=20261219i"></script>
+<script src="../data/enemies.js?v=20261219i"></script>
+<script src="../data/bosses.js?v=20261219i"></script>
+<script src="../data/worlds.js?v=20261219i"></script>
+<script>
+(function () {
+  const D = GAME_DATA, out = document.getElementById('out');
+  const ENEMY = Object.fromEntries(D.enemies.map(e => [e.id, e])), BOSS = Object.fromEntries(D.bosses.map(b => [b.id, b]));
+  const PARTNER = D.partners.find(p => p.avatar) || {};
+  const AVATAR_SIZE = 40; // game.js AVATAR_SIZE
+  const cache = {};
+  const load = src => cache[src] || (cache[src] = new Promise(r => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = '../' + src; }));
+
+  // 게임(drawBody)과 같은 칸 고르기: 4 · 8칸 보스 시트는 0번 칸, 5칸 시트는 앞모습 칸, 아바타 시트는 서기 줄 첫 칸, 한 장이면 통째로
+  function frameOf(img, def) {
+    const meta = def.sheet;
+    if (meta) return [0, (meta.rows.idle || 0) * meta.cell, meta.cell, meta.cell];
+    if (img.width === img.height * 4 || img.width === img.height * 8 || img.width === img.height * 5) return [0, 0, img.height, img.height];
+    return [0, 0, img.width, img.height];
+  }
+
+  function unit(row, u, z, showHit) {
+    const box = document.createElement('div'); box.className = 'u' + (u.cls ? ' ' + u.cls : '');
+    const cv = document.createElement('canvas');
+    const W = Math.max(u.draw, u.hit) * z, H = u.draw * z;
+    cv.width = W; cv.height = H; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    const c = cv.getContext('2d'); c.imageSmoothingEnabled = false;
+    box.appendChild(cv);
+    const base = document.createElement('div'); base.className = 'base'; box.appendChild(base);
+    box.insertAdjacentHTML('beforeend', `<b>${u.name}</b><span>${u.note}</span>`);
+    row.appendChild(box);
+    load(u.sprite).then(img => {
+      const x0 = (W - u.draw * z) / 2;
+      if (img) { const [sx, sy, sw, sh] = frameOf(img, u); c.drawImage(img, sx, sy, sw, sh, x0, 0, u.draw * z, u.draw * z); }
+      else { c.fillStyle = u.color || '#999'; c.beginPath(); c.arc(W / 2, H / 2, u.draw * z * 0.42, 0, 7); c.fill(); }
+      if (showHit) { c.strokeStyle = '#ef4444'; c.setLineDash([3, 3]); c.lineWidth = 1; c.strokeRect((W - u.hit * z) / 2 + 0.5, H - u.hit * z + 0.5, u.hit * z - 1, u.hit * z - 1); }
+    });
+  }
+
+  const me = () => ({ name: '땍꾸', sprite: PARTNER.avatar, sheet: PARTNER.avatar_sheet, draw: AVATAR_SIZE, hit: AVATAR_SIZE, note: `${AVATAR_SIZE}px`, cls: 'me' });
+  const enemyU = id => { const e = ENEMY[id]; if (!e) return null; const m = e.size_mult || 1, draw = Math.round((e.draw_size || e.size) * m), hit = Math.round(e.size * m);
+    return { name: e.name, sprite: e.sprite, color: e.color, draw, hit, note: draw === hit ? `${draw}px` : `${draw} / ${hit}px` }; };
+  const bossU = id => { const b = BOSS[id]; if (!b) return null; const big = Math.max(1, ...b.phases.map(p => p.size_mult || 1));
+    return { name: b.name, sprite: b.sprite, color: b.color, draw: b.size, hit: b.size, cls: 'boss', note: `${b.size}px` + (big > 1 ? ` · 막판 ×${big} = ${Math.round(b.size * big)}` : '') }; };
+
+  function section(title, sub, units, z, hit) {
+    units = units.filter(Boolean);
+    if (!units.length) return;
+    out.insertAdjacentHTML('beforeend', `<h2>${title} <small>${sub || ''}</small></h2>`);
+    const row = document.createElement('div'); row.className = 'row'; row.style.setProperty('--tile', 16 * z + 'px');
+    out.appendChild(row);
+    units.forEach(u => unit(row, u, z, hit));
+  }
+
+  function render() {
+    const z = +document.getElementById('zoom').value, hit = document.getElementById('hit').checked;
+    out.innerHTML = '';
+    const seen = new Set(), seenB = new Set();
+    // 원고 1화: 층마다 땍꾸 · 그 층 보스 · 그 층에 나오는 적(웨이브 · 소환 포함)
+    const w0 = D.worlds.find(w => w.id === 0);
+    if (w0) {
+      section('원고 1화 · 매니저 보스 한눈에', '땍꾸와 나란히', [me(), ...w0.floors.map(f => { seenB.add(f.boss); return bossU(f.boss); })], z, hit);
+      w0.floors.forEach((f, i) => {
+        const b = BOSS[f.boss];
+        const ids = [...new Set([...f.enemies, ...(f.waves || []).flat(), ...(b ? b.phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy) : [])])];
+        for (const id of [...ids]) { const ch = ENEMY[id] && ENEMY[id].params && ENEMY[id].params.child; if (ch && !ids.includes(ch)) ids.push(ch); } // 분열 · 소환으로 나오는 적
+        ids.forEach(id => seen.add(id));
+        section(`${i + 1}. ${f.name}`, '땍꾸 · 보스 · 나오는 적', [me(), bossU(f.boss), ...ids.map(enemyU).sort((a, b) => (a && b ? a.draw - b.draw : 0))], z, hit);
+      });
+    }
+    // 표: 크기 순
+    // 원고 1화 층에 실제로 나오는 보스와 적만 싣는다
+    const all = [me(), ...[...seenB].map(bossU), ...[...seen].map(enemyU)].filter(Boolean).sort((a, b) => b.draw - a.draw);
+    out.insertAdjacentHTML('beforeend', `<h2>전체 크기 표 <small>${all.length}개</small></h2><table><tr><th>이름</th><th>그리는 크기</th><th>맞는 범위</th><th>그림</th></tr>${
+      all.map(u => `<tr><td>${u.name}</td><td>${u.draw}px</td><td>${u.hit}px</td><td>${(u.sprite || '').replace('assets/sprites/', '')}</td></tr>`).join('')}</table>`);
+  }
+  document.getElementById('zoom').onchange = render;
+  document.getElementById('hit').onchange = render;
+  render();
+})();
+</script>
+</body>
+</html>

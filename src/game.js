@@ -707,7 +707,7 @@
       run.tags = Core.itemTags(run.items, ITEM);
       run.pool = run.pool.filter(id => !run.items.includes(id));
       Object.assign(run, { codes: cp.codes || {}, bits: cp.bits || 0, keys: cp.keys || 0, forms: cp.forms || run.forms,
-        deadline: cp.deadline, floorsCleared: cp.floorsCleared || 0, bossesKilled: cp.bossesKilled || 0,
+        deadline: cp.deadline, late: cp.deadline === 0 /* 휴재에 들어가면 0에서 멈춘다 */, floorsCleared: cp.floorsCleared || 0, bossesKilled: cp.bossesKilled || 0,
         fragmentsBonus: cp.fragmentsBonus || 0, clippy: cp.clippy || 0, playT: cp.playT || 0, paid: cp.paid || null, savedFloor: cp.floorIndex });
       player.baseForm = player.form = MON[cp.form]; player.route = cp.route || 'normal';
       player.bond = cp.bond || 0; player.tool = cp.tool || 0;

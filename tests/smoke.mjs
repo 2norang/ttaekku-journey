@@ -58,7 +58,7 @@ try {
   const test = async (name, code, pic) => {
     const n = errors.length;
     try { await ev(`(() => { ${code} })()`); if (errors.length > n) throw new Error(errors[n]); pass++; console.log('  ok  ' + name); }
-    catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message.split('\n').slice(0, 3).join('\n       ')); }
+    catch (e) { fail++; console.log('  FAIL ' + name + '\n       ' + e.message.split('\n').slice(0, 3).join('\n       ')); await ev(`dispatchEvent(new Event('blur')); 1`); } // 누르던 키가 다음 테스트로 넘어가지 않게 뗀다
     if (pic) await shot(pic);
   };
 
@@ -327,6 +327,7 @@ try {
     go(4, 'boss', 'up'); await see('managers', '보스'); go(2, 'boss', 'up'); await see('managers', '다른 보스'); go(2, 'roulette'); await see('casino', '룰렛 방'); tap('KeyM'); G.step(90); need(!on(), 'M인데 나옴 ' + on()); tap('KeyM'); G.endRun('dead'); await see('manja_cafe', '패배'); go(6, 'normal', 'up'); G.endRun('clear'); await see('logoff', '마감 성공'); })()`);
   await test('돌진하는 적은 돌진 전에 붉은 화살표 길을 보여 준다', `go(0, 'normal', 'up'); for (const q of G.enemies) q.dead = true; G.step(2); const p = G.player, e = G.spawnEnemy('doodle_bug', { x: p.x + 70, y: p.y + 20 }); e.spawnT = 0; e.alert = true; for (let i = 0; i < 400 && e.state !== 'windup'; i++) { p.invuln = 9; G.step(1); } need(e.state === 'windup' && isFinite(e.tx + e.ty), '돌진 준비 안 함'); G.step(10);`, 'chargelane');
   await test('휴재 뒤에 만나는 보스도 졸개처럼 체력이 늘어난다', `const hp = late => { G.newRun(7); skip(); G.run.late = late; G.enterRoom(G.floor.map.rooms.find(r => r.type === 'boss').id, 'up'); return G.enemies.find(e => e.isBoss).maxHp; }, k = hp(true) / hp(false); need(Math.abs(k - GAME_DATA.config.deadline.late_enemy_hp) < 0.01, '배수 ' + k);`);
+  await test('휴재 중에 저장하고 이어해도 휴재가 이어지고 안내가 다시 나오지 않는다', `const m = document.getElementById('msg'), play = h => { G.newRun(7); skip(); G.run.deadline = h; G.run.late = !h; G.saveCheckpoint(); G.resumeCheckpoint(); const late = G.run.late; G.step(3); return late; }; need(play(0) === true, '휴재가 풀림'); need(!m.textContent.includes('휴재'), m.textContent); need(play(5) === false && !G.run.late, '마감 전인데 휴재');`);
   await test('마지막 형태에서는 몰입이 가득 차도 안내 글이 되풀이되지 않는다', `go(1, 'normal', 'up'); const p = G.player, m = document.getElementById('msg'); p.baseForm = p.form = GAME_DATA.monsters.find(x => x.id === 'corona_drake'); p.route = 'normal'; p.bond = 100; m.textContent = ''; G.step(5); need(!m.textContent && !(p.tempT > 0), m.textContent);`);
   await test('ESC 창을 Space로 닫아도 대시가 나가지 않는다', `go(1, 'normal', 'up'); G.step(60); const p = G.player; p.moveCd = 0; p.dashT = 0; tap('Escape'); need(G.quitMenu, '창 없음'); tap('Space'); need(!G.quitMenu && !(p.dashT > 0) && !(p.moveCd > 0), '대시함');`);
   await test('떠다니는 적은 벽에 닿으면 튕겨 나온다', `go(1, 'normal', 'up'); const p = G.player, F = G.floorBox; for (const e of G.enemies) e.dead = true; G.step(2); G.roomState.cleared = false; for (const id of ['blank_ghost', 'layer_ghost']) { const e = G.spawnEnemy(id, { x: F.x0 + 20, y: p.y - 60 }); e.spawnT = 0; e.alert = true; e.diveT = 99; e.vx = -40; e.vy = 0; G.step(40); need(e.vx > 0 && e.x > F.x0 + 12, id + ' 벽에 붙음 ' + (e.x - F.x0)); e.dead = true; }`);

@@ -66,7 +66,7 @@ def build():
     clean_bg(os.path.join(UI, 'src', 'title_bg_raw.png'), os.path.join(UI, 'title_bg.png'))
     clean_bg(os.path.join(UI, 'src', 'hub_bg_raw.png'), os.path.join(UI, 'hub_bg.png'), colors=16, dark=0.62)  # 작업실: 메뉴 창이 앞에 서게 어둡게
     bold = os.path.join(FONTS, 'malgunbd.ttf')
-    text_img('땍꾸는 마감중', bold, 30, (255, 255, 255), shadow=(185, 28, 28)).save(os.path.join(UI, 'title_logo.png'))
+    text_img('땍꾸 마감 탈출 대소동', bold, 23, (255, 255, 255), shadow=(185, 28, 28)).save(os.path.join(UI, 'title_logo.png'))
     text_img('방해하는 택청자들 사이에서 원고 끝내기', bold, 12, (255, 255, 255)).save(os.path.join(UI, 'title_sub.png'))
     text_img('Enter 또는 Space', bold, 12, (253, 224, 71)).save(os.path.join(UI, 'title_press.png'))
     black = os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/NotoSansKR-Black.ttf')  # 게임오버(마감 실패): 게임에서 2배로 그린다

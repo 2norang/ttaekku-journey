@@ -68,7 +68,7 @@ def build():
     bold = os.path.join(FONTS, 'malgunbd.ttf')
     text_img('땍꾸 마감 탈출 대소동', bold, 23, (255, 255, 255), shadow=(185, 28, 28)).save(os.path.join(UI, 'title_logo.png'))
     text_img('방해하는 택청자들 사이에서 원고 끝내기', bold, 12, (255, 255, 255)).save(os.path.join(UI, 'title_sub.png'))
-    text_img('Enter 또는 Space', bold, 12, (253, 224, 71)).save(os.path.join(UI, 'title_press.png'))
+    text_img('start to game (Enter)', bold, 12, (253, 224, 71)).save(os.path.join(UI, 'title_press.png'))
     black = os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/NotoSansKR-Black.ttf')  # 게임오버(마감 실패): 게임에서 2배로 그린다
     text_img('마감 실패', black, 36, (255, 255, 255), shadow=(69, 10, 10)).save(os.path.join(UI, 'over_title.png'))
     text_img('펑크내서 죄송합니다.', black, 17, (255, 255, 255)).save(os.path.join(UI, 'over_sub.png'))

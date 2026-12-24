@@ -161,6 +161,9 @@
   let audio = null;
   const soundVol = k => save.sound[k].on ? save.sound[k].vol / 10 : 0;
   const pick = L => L[Math.floor(Math.random() * L.length)];
+  let level = 1; // 지금 내는 효과음에 곱하는 크기
+  const atLevel = (v, f) => { const o = level; level = v; try { return f(); } finally { level = o; } };
+  const later = (f, ms) => { const v = level; return setTimeout(() => atLevel(v, f), ms); };
   const openAudio = () => { if (!audio) { audio = new (window.AudioContext || window.webkitAudioContext)(); loadClips(); } return audio; };
   // 녹음한 효과음(assets/sfx → data/sfx.js에 묶음). clips.squish = [소리, 소리 …]: 이름_번호가 같은 것끼리 모아 돌아가며 튼다
   const clips = {}, clipLast = {};
@@ -177,7 +180,7 @@
       if (!L) return false;
       const src = audio.createBufferSource(), g = audio.createGain();
       src.buffer = clipLast[name] = pick(L.length > 1 ? L.filter(b => b !== clipLast[name]) : L); // 방금 나온 것은 피한다
-      src.playbackRate.value = (rate || 1) * (0.94 + Math.random() * 0.12); g.gain.value = vol * C.sound.volume * sv;
+      src.playbackRate.value = (rate || 1) * (0.94 + Math.random() * 0.12); g.gain.value = vol * C.sound.volume * level * sv;
       src.connect(g).connect(audio.destination); src.start();
       return true;
     } catch (e) { return false; }
@@ -199,7 +202,7 @@
       o.type = type || 'square';
       o.frequency.setValueAtTime(freq, t);
       if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
-      g.gain.setValueAtTime((vol || 1) * C.sound.volume * sv, t);
+      g.gain.setValueAtTime((vol || 1) * C.sound.volume * level * sv, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g).connect(audio.destination);
       o.start(t); o.stop(t + dur);
@@ -306,7 +309,7 @@
       const t = audio.currentTime, src = noiseSource(dur, () => 1);
       const f = audio.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 0.9;
       f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
-      const g = audio.createGain(), v = vol * C.sound.volume * sv;
+      const g = audio.createGain(), v = vol * C.sound.volume * level * sv;
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(v, t + (inhale ? dur * 0.85 : 0.04));
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -322,7 +325,7 @@
     if (!sv) return;
     try {
       openAudio();
-      const t = audio.currentTime, k = stageDepth(), pitch = 0.92 + Math.random() * 0.16, dur = (big ? 0.16 : 0.07) * (1 + 0.5 * k), v = vol * C.sound.volume * sv;
+      const t = audio.currentTime, k = stageDepth(), pitch = 0.92 + Math.random() * 0.16, dur = (big ? 0.16 : 0.07) * (1 + 0.5 * k), v = vol * C.sound.volume * level * sv;
       if (t - thudT[vol] < 0.03) return; // 여럿이 한꺼번에 맞거나 잡혀도 같은 소리는 한 번(뭉개지고 느려지지 않게)
       thudT[vol] = t;
       const layer = (at, len, type, f0, f1, gain, q) => {
@@ -350,7 +353,7 @@
     try {
       openAudio();
       const t = audio.currentTime + at, src = noiseSource(len, u => Math.pow(1 - u, 3)), f = audio.createBiquadFilter(), g = audio.createGain();
-      f.type = 'bandpass'; f.Q.value = q; f.frequency.value = f0; g.gain.value = vol * C.sound.volume * sv;
+      f.type = 'bandpass'; f.Q.value = q; f.frequency.value = f0; g.gain.value = vol * C.sound.volume * level * sv;
       src.connect(f).connect(g).connect(audio.destination); src.start(t); src.stop(t + len);
     } catch (e) { /* 소리는 없어도 된다 */ }
   }
@@ -361,7 +364,7 @@
     try {
       openAudio();
       const t = audio.currentTime + at, src = noiseSource(len, shape), f = audio.createBiquadFilter(), g = audio.createGain();
-      f.type = type; f.Q.value = q; g.gain.value = vol * C.sound.volume * sv;
+      f.type = type; f.Q.value = q; g.gain.value = vol * C.sound.volume * level * sv;
       freqs.forEach(([u, hz], i) => i ? f.frequency.exponentialRampToValueAtTime(hz, t + len * u) : f.frequency.setValueAtTime(hz, t));
       src.connect(f).connect(g).connect(audio.destination); src.start(t); src.stop(t + len);
     } catch (e) { /* 소리는 없어도 된다 */ }
@@ -384,52 +387,71 @@
     homing: () => { beep(420, 0.24, 'triangle', 0.5, 1300); hiss(0, 0.26, 'bandpass', 1.5, [[0, 700], [1, 2600]], 0.6, swell); }, // 유도탄이 출발할 때 슈웅
     slide: () => { if (clip('slide', 1.5)) return; hiss(0, 0.26, 'bandpass', 1.4, [[0, 5200], [1, 2200]], 1.5, u => Math.pow(1 - u, 1.3) * (0.75 + 0.25 * Math.sin(u * 90))); hiss(0, 0.2, 'lowpass', 0.8, [[0, 500], [1, 180]], 0.8, u => 1 - u); }, // 쉬익: 바닥에 쓸리는 마찰
     zap: () => { if (clip('zap', 1.7)) return; for (let i = 0; i < 7; i++) { const at = i * 0.035 + Math.random() * 0.02; hiss(at, 0.03, 'highpass', 0.8, [[0, 2600 + Math.random() * 2500]], 1.5, u => 1 - u); }
-      beep(1900, 0.09, 'sawtooth', 0.4, 240); setTimeout(() => beep(1300, 0.16, 'square', 0.3, 110), 70); }, // 번개 대시: 파지직
-    boing: () => { [[230, 620], [560, 330], [340, 480], [460, 380]].forEach(([a, b], i) => setTimeout(() => beep(a, 0.1, 'triangle', 1 - i * 0.22, b), i * 75)); }, // 토끼 뛰기: 띠용
+      beep(1900, 0.09, 'sawtooth', 0.4, 240); later(() => beep(1300, 0.16, 'square', 0.3, 110), 70); }, // 번개 대시: 파지직
+    boing: () => { beep(270, 0.2, 'square', 0.6, 980); beep(270, 0.2, 'triangle', 0.8, 980); }, // 토끼 뛰기: 흔한 게임 점프
     shout: () => { beep(330, 0.16, 'sawtooth', 0.6, 520); breath(0.2, 1800, 900, 0.8, false); },
     shoot: () => beep(880, 0.05, 'square', 0.25, 660),
-    hit: () => thud(0.9), // 적이 맞으면 작은 퍽
+    hit: () => { if (!spaced('hit', 0.03)) return; const p = 0.94 + Math.random() * 0.12; tick(0, 0.018, 2900 * p, 3, 2.5); tick(0, 0.03, 1100 * p, 1.6, 3); }, // 적이 맞으면 짧고 또렷한 소리
+    slimeHit: () => { if (!spaced('slimeHit', 0.04)) return; beep(170, 0.08, 'sine', 1, 70); if (!clip('splat', 1.8)) hiss(0, 0.1, 'lowpass', 1.5, [[0, 1800], [1, 350]], 2.5, u => 1 - u); }, // 슬라임이 맞으면 철퍽(뛰는 소리와 다르게)
+    rubber: () => { if (spaced('rubber', 0.05) && !clip('rubber', 2)) beep(330, 0.1, 'sine', 1.6, 170); }, // 지우개가 적에게 부딪히는 소리
+    dono: () => { if (!clip('jingle', 2)) SFX.coin(); }, // 후원: 동전이 짤랑
     kill: () => { beep(300, 0.15, 'sawtooth', 0.45, 80); thud(1.1, true); },
     hurt: () => beep(140, 0.25, 'sawtooth', 0.8, 60),
     ouch: () => thud(2.2, true), // 내가 맞으면 큰 퍽
-    evolve: () => { beep(392, 0.12, 'square', 0.6); setTimeout(() => beep(523, 0.12, 'square', 0.6), 110); setTimeout(() => beep(784, 0.3, 'square', 0.6), 220); },
-    snipe: () => { hiss(0, 0.05, 'highpass', 0.7, [[0, 2200]], 2.2, u => Math.pow(1 - u, 2)); hiss(0, 0.24, 'lowpass', 0.8, [[0, 2600], [1, 160]], 2.1, u => Math.pow(1 - u, 2)); beep(180, 0.2, 'sine', 1.4, 42); // 저격: 탕
-      hiss(0.12, 0.55, 'bandpass', 0.7, [[0, 900], [1, 220]], 0.7, u => Math.pow(1 - u, 2)); }, // 멀리 울리는 메아리
+    evolve: () => { beep(392, 0.12, 'square', 0.6); later(() => beep(523, 0.12, 'square', 0.6), 110); later(() => beep(784, 0.3, 'square', 0.6), 220); },
+    snipe: () => { if (!clip('snipe', 2.4)) { hiss(0, 0.05, 'highpass', 0.7, [[0, 2200]], 2.2, u => Math.pow(1 - u, 2)); hiss(0, 0.24, 'lowpass', 0.8, [[0, 2600], [1, 160]], 2.1, u => Math.pow(1 - u, 2)); } beep(135, 0.28, 'sine', 1.7, 34); // 저격: 낮은 탕
+      hiss(0.12, 0.6, 'bandpass', 0.7, [[0, 520], [1, 130]], 0.9, u => Math.pow(1 - u, 2)); }, // 멀리 울리는 메아리
     swing: () => { if (spaced('swing', 0.05) && !clip('swing', 1.8)) hiss(0, 0.26, 'bandpass', 1.6, [[0, 380], [0.45, 2300], [1, 600]], 2, swell); }, // 우쉬
     enemyShot: () => SFX.pop(),
     rub: () => { if (!spaced('rub', 0.14)) return; hiss(0, 0.08, 'bandpass', 1.6, [[0, 1500], [1, 2600]], 2, swell); hiss(0.1, 0.09, 'bandpass', 1.6, [[0, 2700], [1, 1300]], 1.8, swell); }, // 지우개 · 마스크로 탄을 지울 때 두 번 문지르는 소리
     slap: () => { if (!spaced('slap', 0.12)) return; hiss(0, 0.05, 'bandpass', 0.8, [[0, 2400], [1, 900]], 3.2, u => Math.pow(1 - u, 2)); hiss(0.02, 0.1, 'bandpass', 5, [[0, 500], [1, 1300]], 1.6, swell); }, // 퀵마스크에 묶일 때 달라붙는 소리
     flame: () => clip('flame', 1.8) || hiss(0, 0.42, 'bandpass', 0.8, [[0, 350], [0.3, 1300], [1, 400]], 2.4, u => swell(u) * (0.55 + 0.45 * Math.random())), // 여우불이 타오르는 소리
-    meow: k => { const p = k || 1; if (clip('meow', 1.6, p)) return; beep(620 * p, 0.09, 'triangle', 0.9, 1050 * p); setTimeout(() => beep(1050 * p, 0.2, 'triangle', 0.9, 560 * p), 80); }, // 고양이 냥
+    meow: k => { const p = k || 1; if (clip('meow', 1.6, p)) return; beep(620 * p, 0.09, 'triangle', 0.9, 1050 * p); later(() => beep(1050 * p, 0.2, 'triangle', 0.9, 560 * p), 80); }, // 고양이 냥
     splurt: () => { if (!spaced('splurt', 0.1) || clip('ink', 1.9)) return; const p = 0.9 + Math.random() * 0.2; // 먹물 뿌직
       hiss(0, 0.3, 'bandpass', 3.5, [[0, 900 * p], [0.3, 300 * p], [1, 700 * p]], 3, u => Math.pow(1 - u, 0.8) * (0.5 + 0.5 * Math.sign(Math.sin(u * 75)))); beep(130 * p, 0.2, 'sawtooth', 0.5, 65 * p); },
     wade: () => { if (clip('wade', 1.2)) return; const p = 0.85 + Math.random() * 0.3; hiss(0, 0.05, 'bandpass', 1.2, [[0, 1700 * p], [1, 800 * p]], 1.6, u => 1 - u); hiss(0.04, 0.1, 'bandpass', 5, [[0, 420 * p], [1, 1200 * p]], 1.5, swell); }, // 먹물 웅덩이를 밟을 때 찰박
-    stageDone: () => { hiss(0.2, 0.3, 'bandpass', 0.9, [[0, 2200], [0.5, 5200], [1, 3000]], 1.4, u => swell(u) * (0.6 + 0.4 * Math.random())); setTimeout(() => { if (clip('stamp', 2.4)) return; thud(2, true); beep(120, 0.18, 'sine', 1.6, 50); }, 680); }, // 원고를 넘기고(사락) 도장 쾅
+    stageDone: () => { hiss(0.2, 0.3, 'bandpass', 0.9, [[0, 2200], [0.5, 5200], [1, 3000]], 1.4, u => swell(u) * (0.6 + 0.4 * Math.random())); later(() => { if (clip('stamp', 2.4)) return; thud(2, true); beep(120, 0.18, 'sine', 1.6, 50); }, 680); }, // 원고를 넘기고(사락) 도장 쾅
     aim: k => beep(1250 + 650 * k, 0.05, 'square', 0.55), // 저격 조준: 쏠 때가 가까울수록 높은 삐
-    heart: () => { for (const [at, v] of [[0, 1], [0.17, 0.7]]) { hiss(at, 0.09, 'lowpass', 1, [[0, 260], [1, 90]], 3 * v, u => Math.pow(1 - u, 2)); setTimeout(() => beep(105, 0.13, 'sine', 2.2 * v, 48), at * 1000); } }, // 두근
+    heart: () => { for (const [at, v] of [[0, 1], [0.17, 0.7]]) { hiss(at, 0.09, 'lowpass', 1, [[0, 260], [1, 90]], 3 * v, u => Math.pow(1 - u, 2)); later(() => beep(105, 0.13, 'sine', 2.2 * v, 48), at * 1000); } }, // 두근
     graze: () => { if (spaced('graze', 0.08)) hiss(0, 0.13, 'bandpass', 2.5, [[0, 3400], [1, 1100]], 1.6, swell); }, // 탄이 스칠 때
     fuse: odd => { tick(0, 0.022, odd ? 2100 : 3000, 3.2, 5); beep(odd ? 900 : 1300, 0.025, 'square', 0.3); }, // 터지기 직전 초침
-    door: () => beep(260, 0.12, 'square', 0.4, 390),
-    item: () => { beep(660, 0.1, 'square', 0.5); setTimeout(() => beep(990, 0.18, 'square', 0.5), 90); },
+    door: () => clip('door', 1.6) || beep(260, 0.12, 'square', 0.4, 390),
+    item: () => { beep(660, 0.1, 'square', 0.5); later(() => beep(990, 0.18, 'square', 0.5), 90); },
     roar: () => { beep(95, 0.75, 'sawtooth', 1, 48); beep(142, 0.6, 'square', 0.4, 60); breath(0.7, 900, 250, 1, false); },
-    bossGone: () => { breath(1.3, 3200, 500, 0.5, false); [1568, 1319, 1047, 784, 523].forEach((f, i) => setTimeout(() => beep(f, 0.16, 'triangle', 0.5), i * 170)); }, // 도트가 부서져 흩어지는 소리
+    bossGone: () => { breath(1.3, 3200, 500, 0.5, false); [1568, 1319, 1047, 784, 523].forEach((f, i) => later(() => beep(f, 0.16, 'triangle', 0.5), i * 170)); }, // 도트가 부서져 흩어지는 소리
     // 보스가 터질 때: 쾅 두 번(겹치는 잡음 · 뚝 떨어지는 저음) 뒤에 파편이 흩어지며 쏟아진다
     bossBoom: () => { thud(3, true); beep(170, 0.9, 'sine', 3.2, 28); beep(90, 0.55, 'square', 0.9, 30); breath(0.9, 2600, 90, 3, false);
-      setTimeout(() => { thud(2.4, true); breath(1.1, 1500, 70, 2.2, false); beep(120, 0.8, 'sine', 2.4, 26); }, 170);
-      for (let i = 0; i < 7; i++) setTimeout(() => tick(0, 0.05, 1200 + Math.random() * 3200, 2.2, 3), 380 + i * 90); },
+      later(() => { thud(2.4, true); breath(1.1, 1500, 70, 2.2, false); beep(120, 0.8, 'sine', 2.4, 26); }, 170);
+      for (let i = 0; i < 7; i++) later(() => tick(0, 0.05, 1200 + Math.random() * 3200, 2.2, 3), 380 + i * 90); },
     // 페이즈 전환: 기운이 빨려 올라가다 쿵, 이어지는 낮은 울부짖음
-    tv: () => { for (let i = 0; i < 6; i++) setTimeout(() => beep(420 - i * 45, 0.5, 'sine', 0.35, 90), i * 120); setTimeout(() => breath(1.4, 1400, 5200, 0.6, true), 1200); setTimeout(() => breath(4.5, 5200, 900, 0.6), 2550); }, // 방송 끄기: 퍼지는 원마다 낮아지는 울림 → TV 잡음이 커졌다가 게임오버 화면이 떠오르며 잦아든다
+    tv: () => { for (let i = 0; i < 6; i++) later(() => beep(420 - i * 45, 0.5, 'sine', 0.35, 90), i * 120); later(() => breath(1.4, 1400, 5200, 0.6, true), 1200); later(() => breath(4.5, 5200, 900, 0.6), 2550); }, // 방송 끄기: 퍼지는 원마다 낮아지는 울림 → TV 잡음이 커졌다가 게임오버 화면이 떠오르며 잦아든다
     phaseShift: () => { beep(70, 0.42, 'sawtooth', 0.9, 620); beep(105, 0.42, 'square', 0.4, 930); breath(0.42, 300, 3200, 1.4, true);
-      setTimeout(() => { thud(2.8, true); beep(150, 0.7, 'sawtooth', 1.2, 42); beep(159, 0.7, 'sawtooth', 0.9, 45); breath(0.7, 1300, 160, 1.8, false); }, 420); },
+      later(() => { thud(2.8, true); beep(150, 0.7, 'sawtooth', 1.2, 42); beep(159, 0.7, 'sawtooth', 0.9, 45); breath(0.7, 1300, 160, 1.8, false); }, 420); },
+    // 보스가 맞을 때의 목소리(악 · 으악 · 억 …). 연달아 맞으면 사이를 둔다. who: low · girl, k: 보스마다의 높낮이
+    bossVoice: (who, k) => { if (spaced('bossVoice', 0.4)) clip(who || 'low', 1.8, k || 1); },
+    // 보스 기술: 종류마다 다른 소리
+    bossFan: () => { for (let i = 0; i < 4; i++) later(() => { hiss(0, 0.05, 'bandpass', 1.4, [[0, 1500 + i * 450], [1, 3200 + i * 450]], 1.8, swell); beep(420 + i * 120, 0.05, 'triangle', 0.6, 800 + i * 160); }, i * 32); }, // 부채꼴 탄: 차라락
+    bossRing: () => { beep(520, 0.26, 'sine', 1.1, 130); beep(780, 0.2, 'triangle', 0.5, 200); hiss(0, 0.28, 'bandpass', 1, [[0, 700], [1, 3200]], 1.2, u => Math.pow(1 - u, 1.4)); }, // 둥근 탄: 퍼지는 물결
+    bossBounce: () => { [[180, 420], [230, 520], [290, 640]].forEach(([a, b], i) => later(() => beep(a, 0.09, 'triangle', 1.1 - i * 0.25, b), i * 70)); }, // 튕기는 탄: 통통통
+    bossCharge: () => { for (let i = 0; i < 4; i++) later(() => { beep(95 + i * 14, 0.07, 'sine', 1.6, 50); hiss(0, 0.06, 'lowpass', 1, [[0, 900], [1, 250]], 1.4, u => 1 - u); }, i * 75); }, // 돌진 예고: 발 구르기
+    bossRush: () => { clip('swing', 1.6, 0.7) || hiss(0, 0.35, 'bandpass', 1, [[0, 300], [0.5, 1500], [1, 400]], 2, swell); beep(140, 0.3, 'sine', 1.2, 60); }, // 돌진: 낮고 무거운 바람
+    bossSlam: () => { beep(120, 0.32, 'sine', 2.2, 36); if (!clip('stamp', 2)) thud(2, true); hiss(0.04, 0.35, 'lowpass', 0.8, [[0, 1100], [1, 140]], 1.4, u => Math.pow(1 - u, 2)); }, // 내려찍기: 쿵
+    bossClaw: () => { for (let i = 0; i < 3; i++) hiss(i * 0.035, 0.09, 'bandpass', 2.2, [[0, 3800 - i * 500], [1, 1500 - i * 200]], 2, u => Math.pow(1 - u, 1.2)); }, // 덮쳐서 할퀴기
+    bossSummon: () => { for (const [at, v] of [[0, 1], [260, 1], [520, 0.4], [780, 0.16]]) later(() => { beep(784, 0.42, 'sine', v, 780); beep(1175, 0.34, 'sine', 0.55 * v, 1170); beep(788, 0.42, 'triangle', 0.35 * v, 784); }, at); }, // 부하 부르기: 두 번 울리는 신호음 + 멀어지는 메아리
+    bossCloud: () => { hiss(0, 0.7, 'lowpass', 0.8, [[0, 300], [0.4, 1600], [1, 250]], 2, swell); beep(90, 0.5, 'sine', 1, 55); }, // 먹물 연막이 퍼짐
+    bossBurst: () => { beep(260, 0.12, 'square', 0.5, 1400); later(() => { hiss(0, 0.3, 'bandpass', 0.8, [[0, 3000], [1, 700]], 2.2, u => Math.pow(1 - u, 1.5)); beep(300, 0.2, 'sine', 1.2, 70); }, 90); }, // 쌓은 탄을 한꺼번에 날림
+    bossGather: () => { beep(60, 0.9, 'sawtooth', 0.6, 240); breath(0.9, 250, 2400, 1.1, true); }, // 포효 앞에 힘을 모음
+    bossRewind: () => { for (let i = 0; i < 9; i++) later(() => beep(1500 - i * 110 + (i % 2) * 260, 0.045, 'square', 0.4, 700 + (i % 2) * 500), i * 42); hiss(0, 0.42, 'bandpass', 3, [[0, 4200], [1, 900]], 1.2, () => 1); }, // 되감기: 테이프가 거꾸로 도는 소리
+    bossLeaf: () => { hiss(0, 0.2, 'highpass', 0.8, [[0, 2600], [1, 4200]], 1.3, u => swell(u) * (0.4 + 0.6 * Math.random())); hiss(0, 0.24, 'bandpass', 1.4, [[0, 600], [0.5, 1500], [1, 700]], 1.2, swell); }, // 큰 잎을 날림
     bossPhase: () => beep(120, 0.5, 'sawtooth', 0.8, 400),
-    warning: () => { for (let i = 0; i < 4; i++) setTimeout(() => beep(i % 2 ? 520 : 700, 0.22, 'square', 0.35), i * 300); },
+    warning: () => { for (let i = 0; i < 4; i++) later(() => beep(i % 2 ? 520 : 700, 0.22, 'square', 0.35), i * 300); },
     // 메뉴: 짧고 높은 단말기 삑 소리. 이동은 한 번, 결정은 두 번 올라가는 소리, 뒤로는 내려가는 소리
     uiMove: () => beep(1480, 0.06, 'square', 0.5, 1760),
-    coin: () => { beep(2093, 0.07, 'triangle', 0.8); setTimeout(() => { beep(3136, 0.3, 'triangle', 0.8); beep(4186, 0.2, 'sine', 0.4); }, 60); }, // 짤랑
+    coin: () => { beep(2093, 0.07, 'triangle', 0.8); later(() => { beep(3136, 0.3, 'triangle', 0.8); beep(4186, 0.2, 'sine', 0.4); }, 60); }, // 짤랑
     clippy: () => { beep(330, 0.11, 'triangle', 1.2, 210); breath(0.05, 500, 250, 0.6, false); }, // 탁한 '톡'
-    uiSelect: () => { beep(1568, 0.05, 'square', 0.3); setTimeout(() => beep(2093, 0.08, 'square', 0.3), 55); },
-    good: () => [784, 988, 1175, 1568].forEach((f, i) => setTimeout(() => { beep(f, i === 3 ? 0.28 : 0.09, 'square', 0.4); beep(f * 2, i === 3 ? 0.28 : 0.09, 'triangle', 0.35); }, i * 70)), // 조작 안내 GOOD!!
-    uiBack: () => { beep(1318, 0.04, 'square', 0.25); setTimeout(() => beep(880, 0.06, 'square', 0.25), 45); },
+    uiSelect: () => { beep(1568, 0.05, 'square', 0.3); later(() => beep(2093, 0.08, 'square', 0.3), 55); },
+    good: () => [784, 988, 1175, 1568].forEach((f, i) => later(() => { beep(f, i === 3 ? 0.28 : 0.09, 'square', 0.4); beep(f * 2, i === 3 ? 0.28 : 0.09, 'triangle', 0.35); }, i * 70)), // 조작 안내 GOOD!!
+    uiBack: () => { beep(1318, 0.04, 'square', 0.25); later(() => beep(880, 0.06, 'square', 0.25), 45); },
     uiError: () => beep(196, 0.12, 'square', 0.35),
     // 페인트통 던지기: 휙 + 쇠 손잡이 달그락 + 안에서 출렁
     lob: () => { if (!clip('swing', 1.5, 0.85)) hiss(0, 0.24, 'bandpass', 1.4, [[0, 450], [0.5, 1900], [1, 800]], 1.6, swell); tick(0.01, 0.05, 2900, 2, 14); tick(0.08, 0.05, 3500, 1.4, 14);
@@ -440,6 +462,8 @@
     brush: () => breath(0.06, 2400, 1400, 0.25, false),
     lobLand: () => beep(110, 0.18, 'sawtooth', 0.5, 50)
   };
+  // 소리마다 곱하는 크기(data/config.js의 sound.levels). 늦게 나는 소리도 later가 같은 크기로 낸다
+  for (const [k, v] of Object.entries(C.sound.levels || {})) { const f = SFX[k]; if (f) SFX[k] = (...a) => atLevel(level * v, () => f(...a)); }
 
   // ---------- 입력 ----------
   const keys = new Set();
@@ -1173,7 +1197,7 @@
     const video = Math.random() < 0.5; // 절반은 영상 자리, 절반은 룰렛
     if (video && Math.random() < D2.picture_chance) { // 영상 대신 이미지 후원: 짤랑 소리와 함께 아무 그림이 아무 자리에 잠깐
       dono.video = { t: D2.picture_time, max: D2.picture_time, who, amt, img: pick(D2.pictures), rx: Math.random(), ry: Math.random() };
-      chatEvent(`${who}님 이미지 후원 ${amt}원!`, 'dono'); SFX.coin(); voice('dono');
+      chatEvent(`${who}님 이미지 후원 ${amt}원!`, 'dono'); SFX.dono(); voice('dono');
     } else if (video) {
       const corners = [[0, 0], [1, 0], [0, 1], [1, 1]], [cx, cy] = corners[Math.floor(Math.random() * 4)];
       dono.video = { t: D2.video_time, max: D2.video_time, who, amt, cx, cy, title: pick(D2.videos) };
@@ -2009,7 +2033,7 @@
       else if (it.kind === 'key') run.keys += it.amount;
       else if (it.kind === 'clippy') { run.clippy += it.amount; if (run.clippy === clippyNeed()) showMsg('R 전자담배의 호흡 준비 완료!', 1); }
       else if (it.kind === 'heart') player.hp = Math.min(maxHp(), player.hp + it.amount);
-      if (it.kind === 'bits') SFX.coin(); else if (it.kind === 'clippy') SFX.clippy(); else beep(700, 0.06, 'square', 0.3, 1000);
+      if (it.kind === 'bits') SFX.coin(); else if (it.kind === 'clippy') SFX.clippy(); else beep(700, 0.06, 'square', 0.9, 1000);
       floatText(it.x, it.y - 8, `+${it.amount} ${PICKUP_LABEL[it.kind]}`, it.kind === 'heart' ? '#f87171' : it.kind === 'clippy' ? '#5eead4' : '#fde68a');
     }
   }
@@ -3417,14 +3441,15 @@
         e.patternIdx++;
         const toP = Math.atan2(player.y - e.y, player.x - e.x);
         if (pat.type === 'aimed_spread') {
-          fireFan(e.x, e.y, toP, pat.count, pat.spread_deg, pat.speed); SFX.enemyShot();
+          fireFan(e.x, e.y, toP, pat.count, pat.spread_deg, pat.speed); SFX.bossFan();
           e.waitT = pat.wait;
         } else if (pat.type === 'ring') {
           e.act = { pat, left: pat.repeat || 1, t: 0, n: 0 };
         } else if (pat.type === 'charge') {
-          e.act = { pat, stage: 'tele', t: pat.telegraph, dx: Math.cos(toP), dy: Math.sin(toP) };
+          e.act = { pat, stage: 'tele', t: pat.telegraph, dx: Math.cos(toP), dy: Math.sin(toP) }; SFX.bossCharge();
         } else if (pat.type === 'summon') {
           const adds = enemies.filter(x => !x.isBoss && !x.dead).length;
+          if (adds < pat.max_adds) SFX.bossSummon();
           for (let i = 0; i < pat.count && adds + i < pat.max_adds; i++) {
             spawnEnemy(pat.enemy, { x: e.x + (i ? 24 : -24), y: e.y + 8 });
           }
@@ -3448,12 +3473,12 @@
           pounceHop(e, e.act);
         } else if (pat.type === 'bounce_ring') {
           fireRing(e.x, e.y, pat.count, pat.speed, Math.random() * Math.PI, { life: 6, bounces: pat.bounces });
-          SFX.enemyShot(); e.waitT = pat.wait;
+          SFX.bossBounce(); e.waitT = pat.wait;
         } else if (pat.type === 'stack' || pat.type === 'seek') {
           e.act = { pat, t: 0, n: 0, list: [], stage: 'stack' };
         } else if (pat.type === 'shock') { // 포효: 힘을 모았다가 소리 물결이 방 전체로 퍼진다. 큰 원 하나만 안전
           const a = Math.random() * Math.PI * 2, d = C.player.base_move_speed * pat.telegraph * (0.4 + Math.random() * 0.3); // 걸어서 갈 수 있는 거리에
-          e.act = { pat, stage: 'tele', t: pat.telegraph, safe: inFloor(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, pat.safe_radius), wave: 0 };
+          e.act = { pat, stage: 'tele', t: pat.telegraph, safe: inFloor(player.x + Math.cos(a) * d, player.y + Math.sin(a) * d, pat.safe_radius), wave: 0 }; SFX.bossGather();
         } else if (pat.type === 'rewind') {
           e.act = { pat, t: pat.telegraph };
         } else if (pat.type === 'leaf_shot') {
@@ -3475,7 +3500,7 @@
         A.t -= dt;
         if (A.t > 0) return;
         if (A.n < pat.count) {
-          enemyBullet(e.x, e.y, Math.atan2(player.y - e.y, player.x - e.x), pat.speed * bulletMult(), { leaf: true, r: pat.radius, range: pat.range }); SFX.enemyShot();
+          enemyBullet(e.x, e.y, Math.atan2(player.y - e.y, player.x - e.x), pat.speed * bulletMult(), { leaf: true, r: pat.radius, range: pat.range }); SFX.bossLeaf();
           A.stage = 'go'; A.n++; A.t = pat.gap;
         } else { e.act = null; e.waitT = pat.wait; }
         return;
@@ -3486,7 +3511,7 @@
           for (const b of bullets) if (b.active && !b.friendly) { b.vx = -b.vx; b.vy = -b.vy; b.life = Math.max(b.life, 1.5); }
           const old = (e.hpLog || []).find(h => wtime - h.t >= pat.back);
           if (old && old.hp > e.hp) e.hp = Math.min(e.maxHp, e.hp + Math.min(old.hp - e.hp, e.maxHp * pat.heal_max));
-          floatText(e.x, e.y - 40, '되감기', '#67e8f9'); SFX.bossPhase();
+          floatText(e.x, e.y - 40, '되감기', '#67e8f9'); SFX.bossRewind();
           e.act = null; e.waitT = pat.wait;
         }
         return;
@@ -3515,7 +3540,7 @@
             const a = Math.atan2(b.y - e.y, b.x - e.x);
             b.vx = Math.cos(a) * sp; b.vy = Math.sin(a) * sp; b.stay = false; b.life = 5;
           }
-          SFX.bossPhase();
+          SFX.bossBurst();
           e.act = null; e.waitT = pat.wait;
         }
       } else if (pat.type === 'ink_stream') { // 부풀었다가(예고) 한 줄로 뿜는다; repeat면 다시 겨눠 한 번 더
@@ -3539,7 +3564,7 @@
       } else if (pat.type === 'ink_cloud') { // 예고 뒤 연막을 깔고, 그 안에서 원형탄을 rings번
         A.t -= dt;
         if (A.stage === 'tele') {
-          if (A.t <= 0) { A.stage = 'go'; inkCloud = { t: 0, T: pat.time, clear: pat.clear }; A.t = 0.5; SFX.bossPhase(); SFX.splurt(); floatText(e.x, e.y - 50, '먹물 연막', '#cbd5e1'); }
+          if (A.t <= 0) { A.stage = 'go'; inkCloud = { t: 0, T: pat.time, clear: pat.clear }; A.t = 0.5; SFX.bossCloud(); SFX.splurt(); floatText(e.x, e.y - 50, '먹물 연막', '#cbd5e1'); }
         } else if (A.t <= 0) {
           if (A.n < pat.rings) {
             fireRing(e.x, e.y - 10, pat.ring_count, pat.ring_speed, A.n * Math.PI / pat.ring_count, { ink: true }); SFX.enemyShot();
@@ -3549,7 +3574,7 @@
       } else if (pat.type === 'ring') {
         A.t -= dt;
         if (A.t <= 0) {
-          fireRing(e.x, e.y, pat.count, pat.speed, A.n * Math.PI / pat.count, pat.ink ? { ink: true } : undefined); SFX.enemyShot();
+          fireRing(e.x, e.y, pat.count, pat.speed, A.n * Math.PI / pat.count, pat.ink ? { ink: true } : undefined); SFX.bossRing();
           A.n++; A.left--; A.t = pat.gap || 0.3;
           if (A.left <= 0) { e.act = null; e.waitT = pat.wait; }
         }
@@ -3572,14 +3597,14 @@
             const sx = e.x + A.dx * 10, sy = e.y + A.dy * 6;
             if (Math.hypot(player.x - sx, player.y - sy) < pat.radius + C.player.hit_radius) hurtPlayer(pat.damage, enemyName(e));
             splashes.push({ x: sx, y: sy, r: pat.radius * 0.6, t: 0.15, color: '#f97316' });
-            SFX.hurt();
+            SFX.bossClaw();
             A.n++; A.side = -A.side;
             if (A.n < pat.count) pounceHop(e, A); else { e.act = null; e.waitT = pat.wait; e.touchSafe = 0.6; }
           }
         }
       } else if (pat.type === 'charge') {
         A.t -= dt;
-        if (A.stage === 'tele') { if (A.t <= 0) { A.stage = 'go'; A.t = pat.time; SFX.swing(); } }
+        if (A.stage === 'tele') { if (A.t <= 0) { A.stage = 'go'; A.t = pat.time; SFX.bossRush(); } }
         else {
           e.x += A.dx * dashSpeed(pat.speed) * dt; e.y += A.dy * dashSpeed(pat.speed) * dt;
           if (A.t <= 0) { e.act = null; e.waitT = pat.wait; }
@@ -3589,7 +3614,7 @@
         if (A.t <= 0) {
           if (Math.hypot(player.x - A.x, player.y - A.y) < pat.radius + C.player.hit_radius) hurtPlayer(pat.damage, enemyName(e));
           splashes.push({ x: A.x, y: A.y, r: pat.radius * 0.6, t: 0.18, color: '#ef4444' });
-          SFX.hurt();
+          SFX.bossSlam();
           e.x = A.x; e.y = A.y;
           e.act = null; e.waitT = pat.wait;
         }
@@ -3761,10 +3786,15 @@
     }
   }
 
-  function damageEnemy(e, base, kx, ky, how) { // how = 'dash': 스페이스바 대시로 친 것
+  function hitSound(e, how) { // 지우개 · 슬라임 · 그 밖의 적. 보스는 목소리가 더해진다(data/bosses.js의 hurt)
+    const voice = e.isBoss && e.def.hurt, wet = voice ? voice.wet : e.def && /^slime_/.test(e.def.id);
+    if (how === 'eraser') SFX.rubber(); else if (wet) SFX.slimeHit(); else SFX.hit();
+    if (voice && voice.who) SFX.bossVoice(voice.who, voice.pitch);
+  }
+  function damageEnemy(e, base, kx, ky, how) { // how = 'dash': 스페이스바 대시로 친 것, 'eraser': 지우개 탄
     if (e.dead || e.hidden || e.asleep || (e.isBoss && e.invulnT > 0)) return;
     if (e.bot) { // 나이트봇은 지워지지 않는다. 꼬마 봇은 한 번에 사라진다
-      e.flash = C.enemy.hit_flash; e.kx += kx; e.ky += ky; SFX.hit(); tutMark('hit');
+      e.flash = C.enemy.hit_flash; e.kx += kx; e.ky += ky; hitSound(e, how); tutMark('hit');
       if (e.mini) { e.dead = true; splashes.push({ x: e.x, y: e.y - 8, r: 8, t: 0.18, color: '#3ea6ff' }); }
       return;
     }
@@ -3774,7 +3804,7 @@
     if (finale && finale.phase === 'ambush') e.hp = Math.max(e.hp, e.maxHp * FIN.ambush.floor); // 첫 판에서는 못 이긴다
     e.flash = C.enemy.hit_flash;
     if (e.def.speed > 0) { e.kx += kx; e.ky += ky; } // 속도 0(나체)은 밀려나지 않는 장애물
-    SFX.hit(); hitFx(e, kx, ky);
+    hitSound(e, how); hitFx(e, kx, ky);
     if (e.hp <= 0) { if (!e.isBoss) breakFx(e, kx, ky); killEnemy(e); return; }
     if (e.isBoss) {
       const next = e.def.phases[e.phase + 1];
@@ -3920,7 +3950,7 @@
           if (e.dead || e.spawnT > 0 || e.hidden || b.hits.includes(e)) continue;
           if (hitsEnemy(e, b.x, b.y - bulletLift(b), b.r)) {
             const sp = Math.hypot(b.vx, b.vy) || 1;
-            damageEnemy(e, b.dmg, b.vx / sp * C.enemy.knockback * b.kb, b.vy / sp * C.enemy.knockback * b.kb);
+            damageEnemy(e, b.dmg, b.vx / sp * C.enemy.knockback * b.kb, b.vy / sp * C.enemy.knockback * b.kb, b.tool);
             if (e.bot && b.tool === 'eraser') tutMark('push');
             b.hits.push(e);
             if (b.hits.length > b.pierce) { b.active = false; splash(b); break; }

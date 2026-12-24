@@ -264,7 +264,18 @@ GAME_DATA.config = {
     "buttons": { "move_skill": 0, "lob": 1, "melee": 2, "item_1": 3, "special": 5, "guard": 4, "map": 8, "quit": 9 }
   },
 
-  "sound": { "volume": 0.15 },
+  "sound": {
+    "volume": 0.15,
+    "levels": {
+      "shoot": 3.25, "brush": 3.34, "hit": 1.85, "pop": 1.19, "rub": 0.9, "peel": 0.32, "squish": 0.29, "wade": 0.89,
+      "uiMove": 1.43, "uiSelect": 1.68, "uiBack": 2.23, "uiError": 2.4, "clippy": 1.28, "item": 1.75, "good": 1.3, "door": 0.59,
+      "evolve": 1.34, "shout": 2.21, "homing": 1.83, "boing": 0.88, "flame": 0.9, "slide": 0.7, "swing": 0.66, "lob": 0.74,
+      "splurt": 0.81, "paintLand": 0.76, "lobLand": 2.7, "fuse": 2.4, "aim": 1.8, "heart": 1.1, "warning": 2.08, "hurt": 2.45, "ouch": 0.81,
+      "snipe": 0.71, "roar": 1.34, "bossPhase": 1.78, "bossGone": 1.65, "phaseShift": 0.67, "bossBoom": 0.59, "slimeHit": 0.6, "rubber": 0.85, "dono": 0.77, "tv": 1.17,
+      "bossVoice": 1.02, "bossFan": 0.59, "bossRing": 0.85, "bossBounce": 1.85, "bossCharge": 1.19, "bossRush": 0.91, "bossSlam": 0.77, "bossClaw": 0.92,
+      "bossSummon": 0.61, "bossCloud": 0.92, "bossBurst": 0.62, "bossGather": 1.78, "bossRewind": 1.04, "bossLeaf": 0.38
+    }
+  },
   "bgm": {
     "volume": 0.35, "voice_duck": 0.4, "fade_time": 0.6,
     "intro": "logon", "roulette": "casino", "over": "manja_cafe", "clear": "logoff", "boss": "managers",

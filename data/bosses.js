@@ -18,7 +18,7 @@
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.bosses = [
   {
-    "id": "blank_terror", "name": "비디피아", "world": 0, "role": "mid",
+    "id": "blank_terror", "hurt": {"who": "low", "pitch": 1.08}, "name": "비디피아", "world": 0, "role": "mid",
     "hp": 63.13, "size": 48, "speed": 26, "contact_damage": 1, "shot_range": 200, "capacity": 20,
     "code_family": "noise", "sprite": "assets/sprites/boss_bdpia.png", "color": "#f1f5f9",
     "phases": [
@@ -41,7 +41,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "tangle_lump", "name": "차세인", "world": 0, "role": "mid",
+    "id": "tangle_lump", "hurt": {"who": "girl", "pitch": 1}, "name": "차세인", "world": 0, "role": "mid",
     "hp": 55.05, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 220, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/boss_chasein.png", "color": "#6b7280",
     "phases": [
@@ -67,7 +67,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "shaky_hand", "name": "너굴", "world": 0, "role": "world", "reward": "clippy",
+    "id": "shaky_hand", "hurt": {"who": "girl", "pitch": 1.18}, "name": "너굴", "world": 0, "role": "world", "reward": "clippy",
     "hp": 48.61, "size": 48, "speed": 28, "contact_damage": 1, "shot_range": 220, "capacity": 60,
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "move": {"type": "scamper", "speed": 105, "dash": 0.35, "pause": 0.55, "near": 80, "far": 140, "phase_mult": 1.1},
@@ -95,7 +95,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "mokbird", "name": "목버드", "world": 0, "role": "mid",
+    "id": "mokbird", "hurt": {"who": "girl", "pitch": 1.32}, "name": "목버드", "world": 0, "role": "mid",
     "hp": 52.78, "size": 48, "speed": 32, "contact_damage": 1, "shot_range": 150, "capacity": 40,
     "code_family": "noise", "sprite": "assets/sprites/boss_mokbird.png", "color": "#e884cc",
     "move": {"type": "flap", "speed": 75, "height": 16, "bob": 2.5, "near": 60, "far": 130, "leg": 0.9, "phase_mult": 1.2},
@@ -121,7 +121,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "layer_knot", "name": "주황문어", "world": 0, "role": "mid",
+    "id": "layer_knot", "hurt": {"wet": true}, "name": "주황문어", "world": 0, "role": "mid",
     "hp": 51.01, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 200, "capacity": 44,
     "code_family": "noise", "sprite": "assets/sprites/boss_jumun.png", "color": "#f97316",
     "move": {"type": "keep_away", "near": 70, "far": 130},
@@ -150,7 +150,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "garyang", "name": "가량", "world": 0, "role": "mid",
+    "id": "garyang", "hurt": {"who": "girl", "pitch": 0.87}, "name": "가량", "world": 0, "role": "mid",
     "hp": 49.62, "size": 52, "speed": 30, "contact_damage": 1, "shot": "gear", "shot_range": 240, "capacity": 46,
     "code_family": "noise", "sprite": "assets/sprites/boss_garyang.png", "color": "#74848e",
     "move": {"type": "keep_away", "near": 60, "far": 120},
@@ -176,7 +176,7 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "mid",
+    "id": "deadline_demon", "hurt": {"who": "low", "pitch": 0.9}, "name": "이노랑", "world": 0, "role": "mid",
     "hp": 58.33, "size": 48, "speed": 24, "contact_damage": 1, "shot_range": 190, "capacity": 28,
     "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",
     "phases": [

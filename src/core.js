@@ -215,11 +215,11 @@
   }
 
   // ---------- 메타 저장 (작업실) ----------
-  // 저장 형태: { codes:{계열:n}, fragments, upgrades:{id:레벨}, dex:{enemies:{id:n}, forms:{id:true}}, runs, clears, clearsBy:{'월드:난이도':n}, options, sound:{sfx · bgm:{on, vol 0~10}}, last, checkpoint }
+  // 저장 형태: { codes:{계열:n}, fragments, gold(판이 끝나고 남은 골드를 모은 것), upgrades:{id:레벨}, dex:{enemies:{id:n}, forms:{id:true}}, runs, clears, clearsBy:{'월드:난이도':n}, options, sound:{sfx · voice · bgm:{on, vol 0~10}}, last, checkpoint }
   const Meta = {
     newSave() {
-      return { codes: {}, fragments: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0,
-        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, bgm: { on: true, vol: 10 } }, last: { partner: null, world: 0, difficulty: 'normal' } };
+      return { codes: {}, fragments: 0, gold: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0,
+        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 10 } }, last: { partner: null, world: 0, difficulty: 'normal' } };
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -227,7 +227,7 @@
       if (!raw || typeof raw !== 'object') return s;
       const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? v : 0);
       for (const [k, v] of Object.entries(raw.codes || {})) s.codes[k] = num(v);
-      s.fragments = num(raw.fragments);
+      s.fragments = num(raw.fragments); s.gold = Math.floor(num(raw.gold));
       for (const [k, v] of Object.entries(raw.upgrades || {})) s.upgrades[k] = num(v);
       if (s.upgrades.start_hp) s.fragments += s.upgrades.start_hp > 1 ? 35 : 10; // 없어진 강화(최대 체력): 쓴 조각을 돌려준다
       delete s.upgrades.start_hp;
@@ -238,8 +238,8 @@
       for (const [k, v] of Object.entries(raw.clearsBy || {})) s.clearsBy[k] = num(v);
       if (s.clears > 0 && !Object.keys(s.clearsBy).length) s.clearsBy['0:normal'] = s.clears; // 3단계 저장
       for (const [k, v] of Object.entries(raw.options || {})) s.options[k] = !!v;
-      for (const k of ['sfx', 'bgm']) {
-        const r = (raw.sound || {})[k];
+      for (const k of ['sfx', 'voice', 'bgm']) {
+        const o = raw.sound || {}, r = o[k] || (k === 'voice' ? o.sfx : null); // 예전 저장: 목소리는 효과음 값을 물려받는다
         if (r) s.sound[k] = { on: r.on !== false, vol: typeof r.vol === 'number' && isFinite(r.vol) ? Math.max(0, Math.min(10, Math.round(r.vol))) : 10 };
       }
       const last = raw.last || {};
@@ -247,6 +247,7 @@
       if (typeof last.world === 'number') s.last.world = last.world;
       if (typeof last.difficulty === 'string') s.last.difficulty = last.difficulty;
       s.last.floor = num(last.floor);
+      if (raw.special) s.special = true; // 스페셜 스테이지에 들어가 봤다(작업실에서 고를 수 있다)
       // 중간 저장(Ctrl+S): 그 층 처음부터 다시 시작할 수 있게 남겨 둔 런 상태
       const cp = raw.checkpoint;
       if (cp && typeof cp === 'object' && typeof cp.floorIndex === 'number' && typeof cp.world === 'number' && typeof cp.form === 'string') {
@@ -254,7 +255,7 @@
       }
       return s;
     },
-    // 런 결과: { floorsCleared, bossesKilled, clear, codes, kills:{적id:n}, forms:[id], fragmentsBonus }
+    // 런 결과: { floorsCleared, bossesKilled, clear, codes, kills:{적id:n}, forms:[id], fragmentsBonus, gold }
     // fragmentMult: 난이도 배율. 이벤트 보너스는 배율 밖.
     fragmentsFor(result, cfg) {
       const base = (result.floorsCleared || 0) * cfg.per_floor + (result.bossesKilled || 0) * cfg.per_boss +
@@ -268,7 +269,7 @@
       for (const [k, n] of Object.entries(result.kills || {})) s.dex.enemies[k] = (s.dex.enemies[k] || 0) + n;
       for (const f of result.forms || []) s.dex.forms[f] = true;
       const got = Meta.fragmentsFor(result, cfg);
-      s.fragments += got;
+      s.fragments += got; s.gold += result.gold || 0;
       s.runs += 1;
       if (result.clear) {
         s.clears += 1;
@@ -287,9 +288,16 @@
       s.upgrades[up.id] = Meta.level(s, up.id) + 1;
       return { ok: true, save: s };
     },
+    // 모아 둔 골드로 기록 조각 n개 사기(rate골드에 1개)
+    exchange(save, n, rate) {
+      if (!(n >= 1) || save.gold < n * rate) return { ok: false, save };
+      const s = Meta.normalize(JSON.parse(JSON.stringify(save)));
+      s.gold -= n * rate; s.fragments += n;
+      return { ok: true, save: s };
+    },
     // 런 시작에 붙는 영구 강화 효과
     bonuses(save, upgrades) {
-      const b = { shop_discount: 0, start_bits: 0 };
+      const b = { shop_discount: 0, start_bits: 0, steady: 0 };
       for (const up of upgrades) if (up.id in b) b[up.id] = Meta.level(save, up.id) * up.per_level;
       return b;
     },
@@ -297,13 +305,13 @@
     unpaid(earned, paid) {
       const p = paid || {}, left = k => Math.max(0, (earned[k] || 0) - (p[k] || 0)), codes = {};
       for (const [k, n] of Object.entries(earned.codes || {})) if (n > ((p.codes || {})[k] || 0)) codes[k] = n - ((p.codes || {})[k] || 0);
-      return { floorsCleared: left('floorsCleared'), bossesKilled: left('bossesKilled'), fragmentsBonus: left('fragmentsBonus'), codes };
+      return { floorsCleared: left('floorsCleared'), bossesKilled: left('bossesKilled'), fragmentsBonus: left('fragmentsBonus'), gold: left('gold'), codes };
     },
     // 지금까지 받은 것 중 가장 많은 값(중간 저장에 적어 둔다)
     paidMax(paid, earned) {
       const p = paid || {}, top = k => Math.max(p[k] || 0, earned[k] || 0), codes = Object.assign({}, p.codes);
       for (const [k, n] of Object.entries(earned.codes || {})) codes[k] = Math.max(codes[k] || 0, n);
-      return { floorsCleared: top('floorsCleared'), bossesKilled: top('bossesKilled'), fragmentsBonus: top('fragmentsBonus'), codes };
+      return { floorsCleared: top('floorsCleared'), bossesKilled: top('bossesKilled'), fragmentsBonus: top('fragmentsBonus'), gold: top('gold'), codes };
     },
     // 난이도 해금: { clear_on: 'normal' }은 어느 월드든 그 난이도로 깨면
     difficultyUnlocked(save, diff) {
@@ -356,7 +364,7 @@
       need(behaviors.includes(e.behavior), `${e.id}: 모르는 behavior ${e.behavior}`);
       need(e.hp > 0, `${e.id}: hp 없음`);
       need(typeof e.code_family === 'string', `${e.id}: code_family 없음`);
-      if (e.strike) need(['snipe', 'spin', 'swing'].includes(e.strike.type) && e.strike.range > 0 && e.strike.aim > 0 && (e.strike.type === 'snipe' ? e.strike.speed > 0 : e.strike.time > 0), `${e.id}: strike는 snipe(speed) · spin(time) · swing(time, arc_deg)`);
+      if (e.strike) need(['snipe', 'spin', 'swing', 'paint'].includes(e.strike.type) && e.strike.range > 0 && e.strike.aim > 0 && (e.strike.type === 'snipe' ? e.strike.speed > 0 : e.strike.time > 0), `${e.id}: strike는 snipe(speed) · spin(time) · swing(time, arc_deg) · paint(time)`);
       if (e.behavior === 'summoner') need((data.enemies || []).some(x => x.id === e.params.child), `${e.id}: 소환할 적 ${e.params.child} 없음`);
     });
 
@@ -387,7 +395,8 @@
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
-          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'bounce_ring', 'stack', 'seek', 'shock', 'rewind', 'pounce', 'ink_stream', 'ink_lob', 'ink_cloud'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'bounce_ring', 'stack', 'seek', 'shock', 'rewind', 'pounce', 'ink_stream', 'ink_lob', 'ink_cloud', 'leaf_shot'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          if (pt.type === 'leaf_shot') need(pt.count > 0 && pt.gap > 0 && pt.speed > 0 && pt.radius > 0, `${b.id}: leaf_shot에 count · gap · speed · radius 필요`);
           if (pt.type === 'pounce') need(pt.count > 0 && pt.hop > 0 && pt.time > 0 && pt.radius > 0, `${b.id}: pounce에 count · hop · time · radius 필요`);
           if (pt.type === 'ink_stream') need(pt.count > 0 && pt.speed > 0 && pt.gap > 0, `${b.id}: ink_stream에 count · speed · gap 필요`);
           if (pt.type === 'ink_lob') need(pt.count > 0 && pt.flight > 0 && pt.radius > 0 && pt.pool_time > 0 && pt.slow > 0 && pt.slow < 1, `${b.id}: ink_lob에 count · flight · radius · pool_time · slow(0~1) 필요`);
@@ -411,8 +420,9 @@
       });
     });
     if (data.hub) (data.hub.upgrades || []).forEach(up => {
-      need(['shop_discount', 'start_bits'].includes(up.id), `강화 ${up.id}: 모르는 id`);
+      need(['shop_discount', 'start_bits', 'steady'].includes(up.id), `강화 ${up.id}: 모르는 id`);
       need(Array.isArray(up.costs) && up.costs.length > 0, `강화 ${up.id}: costs 없음`);
+      need(Array.isArray(up.steps) && up.steps.length === (up.costs || []).length, `강화 ${up.id}: steps가 단계 수와 다름`);
     });
 
     return errors;

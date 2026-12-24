@@ -11,7 +11,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'assets', 'sprites', 'ttaekku.png')
-S = 80
+S = 84
 
 a = np.array(Image.open(SRC).convert('RGBA'))[:, :, 3] > 0
 out = []

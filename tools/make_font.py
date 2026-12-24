@@ -20,27 +20,32 @@ def chars():
     return ''.join(sorted(c for c in s if c >= ' ' and c not in '\u3000\ufeff'))
 
 
-def build():
-    cs = chars()
-    font = ImageFont.truetype(FONT, SIZE)
+def sheet(cs, size, cw, ch):
+    font = ImageFont.truetype(FONT, size)
     rows = (len(cs) + COLS - 1) // COLS
-    im = Image.new('1', (COLS * CW, rows * CH), 0)
+    im = Image.new('1', (COLS * cw, rows * ch), 0)
     d = ImageDraw.Draw(im)
     d.fontmode = '1'
     adv = []
     for i, c in enumerate(cs):
-        x, y = (i % COLS) * CW, (i // COLS) * CH
-        d.text((x, y + 1), c, font=font, fill=1)
-        adv.append(min(CW, max(1, round(font.getlength(c)))))
+        d.text(((i % COLS) * cw, (i // COLS) * ch + 1), c, font=font, fill=1)
+        adv.append(min(cw, max(1, round(font.getlength(c)))))
     rgba = Image.new('RGBA', im.size, (0, 0, 0, 0))
     rgba.paste((255, 255, 255, 255), mask=im)
-    rgba.save(os.path.join(ROOT, 'assets', 'ui', 'font12.png'))
-    meta = {'src': f'assets/ui/font12.png?v={len(cs)}',  # 글자 수가 바뀌면 브라우저 캐시를 새로
-            'cw': CW, 'ch': CH, 'cols': COLS, 'line': CH, 'chars': cs, 'adv': adv}
+    rgba.save(os.path.join(ROOT, 'assets', 'ui', f'font{size}.png'))
+    print(len(cs), 'chars', im.size)
+    return {'src': f'assets/ui/font{size}.png?v={len(cs)}',  # 글자 수가 바뀌면 브라우저 캐시를 새로
+            'cw': cw, 'ch': ch, 'cols': COLS, 'line': ch, 'adv': adv}
+
+
+def build():
+    cs = chars()
+    meta = sheet(cs, SIZE, CW, CH)
+    meta['chars'] = cs
+    meta['small'] = sheet(cs, 11, 12, 13)  # 마지막 캠 화면의 말풍선. 굴림은 11px보다 작으면 획이 뭉개진다
     with open(os.path.join(ROOT, 'data', 'font.js'), 'w', encoding='utf-8') as f:
         f.write('// tools/make_font.py가 만든 도트 글자판(굴림 12px). 손으로 고치지 않는다.\n')
         f.write('GAME_DATA.font = ' + json.dumps(meta, ensure_ascii=False) + ';\n')
-    print(len(cs), 'chars', im.size)
 
 
 if __name__ == '__main__':

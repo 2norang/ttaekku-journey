@@ -811,7 +811,7 @@ def build():
             sheet.paste(to_img(c, pal), (d * S, r * S))
     sheet = add_breath(sheet, len(POSES))
     out = os.path.join(ROOT, 'assets', 'sprites')
-    sheet.save(os.path.join(out, 'ttaekku.png'))
+    sheet.save(os.path.join(ROOT, 'assets', 'ref', 'ttaekku_80.png'))  # 게임 시트는 tools/shade_ttaekku.py가 명암을 입혀 만든다
     # 미리보기: 표정 3(서기) · 걷기 4 · 뛰기 4 · 앉기 · 숨쉬기 6, 2배
     P = len(POSES) + 2 * BREATH_N
     pick = [0, P, 2 * P] + list(range(1, P))
@@ -823,7 +823,7 @@ def build():
     pv.save(os.path.join(out, 'ttaekku_preview.png'))
     print('sheet', sheet.size)
     import make_ttaekku_slide
-    make_ttaekku_slide.main()  # 태클 줄을 넣고 머리띠 자리를 다시 잰다
+    make_ttaekku_slide.main()  # 태클 줄을 넣고 명암 · 크기 · 머리띠 자리까지 마친다
 
 
 if __name__ == '__main__':

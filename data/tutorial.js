@@ -1,6 +1,6 @@
 // guide: 콘티 첫 방에서 이야기 다음에 나오는 나이트봇의 조작 안내(처음 한 번). 채팅에 있던 나이트봇이 맵으로 날아와 말풍선으로 시키고, 직접 연습 상대가 된다
 //   intro · outro: 앞뒤 대사(Enter로 넘김) / cheer: 해냈을 때 올라오는 시청자 채팅
-//   n: 몇 번 해야 넘어가나(할 일마다). 짧은 안내 뒤에 해낸 횟수/전체가 붙는다. 같은 동작은 한 번만 센다(대시 · 돌진 · 그은 선 · 외침 · Shift 한 번)
+//   n: 몇 번 해야 넘어가나(할 일마다). 짧은 안내 뒤에 해낸 횟수/전체가 붙는다. sum: true면 할 일을 가리지 않고 합쳐서 n번. 같은 동작은 한 번만 센다(대시 · 돌진 · 그은 선 · 외침 · Shift 한 번)
 //   steps: text 처음 보이는 설명(say초, 기본 4) → tip 짧은 안내로 줄어듦 / when: 해낸 뒤 '이럴 때 써요'로 보여 주는 팁(Enter로 넘김) / act: 나이트봇이 하는 일(src/game.js AI.nightbot) / drag: 끌어서 그리는 시범(erase 오른쪽 버튼 · hold 퀵마스크)
 //     do(여럿이면 모두): move · hit 맞히기 · dodge 탄을 대시로 뚫기 · bump 대시로 들이받기 · pass Shift로 돌진 통과 · phase Shift로 탄 통과 · block 마스크로 탄 막기 · hold 묶기 · push 지우개로 밀기 · pierce 외침으로 둘 이상 꿰뚫기 · stun 페인트로 멈추기 · special · slow · 쓰기만 하면 되는 dash · guard · brush · mask · eraser · shout · lob
 //     read: 설명만(Enter를 누르거나 조금 기다리면 넘어간다)
@@ -31,8 +31,8 @@ GAME_DATA.tutorial = {
         "text": "<span class='red'><b>Space</b></span>는 대시! 지나간 길의 탄을 지워요. 제가 탄을 쏠 테니 그 사이를 <span class='red'><b>3번</b></span> 뚫고 나와 보세요!" },
       { "key": "Space", "do": "bump", "n": 3, "act": "drift", "tip": "저한테 대시로 쾅!", "when": "적이 바짝 붙었을 때나 길을 막을 때, 쾅 밀어내고 지나가요.",
         "text": "대시는 <span class='red'><b>공격</b></span>도 돼요! 부딪힌 적은 다치고 밀려나요. 저를 향해 달려와 <span class='red'><b>3번</b></span> 쾅 부딪혀 보세요!" },
-      { "key": "Shift", "do": ["pass", "phase"], "n": 3, "act": "rushfire", "say": 7, "tip": "닿기 직전에 Shift 짧게! (게이지 아껴요)", "when": "돌진하는 적, 도저히 못 피할 탄이 올 때! Shift 게이지(왼쪽 SH 칸)는 누르는 동안 닳고, 다 닳으면 잠깐 못 써요. 꼭 필요할 때만 짧게 써요.",
-        "text": "<span class='red'><b>Shift</b></span>를 누르는 동안 적도 탄도 나를 통과해요. 제가 탄을 쏘고, <span class='sky'><b>하늘색 길</b></span>을 보여 준 뒤 그 길로 돌진도 할게요. 둘 다 <span class='red'><b>3번씩</b></span> 통과해 보세요! Shift는 <span class='red'><b>게이지</b></span>가 있어서 오래 누르면 닳아요. 닿기 직전에 짧게!" },
+      { "key": "Shift", "do": ["pass", "phase"], "n": 3, "sum": true, "act": "rushfire", "say": 7, "tip": "닿기 직전에 Shift 짧게! (게이지 아껴요)", "when": "돌진하는 적, 도저히 못 피할 탄이 올 때! Shift 게이지(왼쪽 SH 칸)는 누르는 동안 닳고, 다 닳으면 잠깐 못 써요. 꼭 필요할 때만 짧게 써요.",
+        "text": "<span class='red'><b>Shift</b></span>를 누르는 동안 적도 탄도 나를 통과해요. 제가 탄을 쏘고, <span class='sky'><b>하늘색 길</b></span>을 보여 준 뒤 그 길로 돌진도 할게요. 어느 쪽이든 합쳐서 <span class='red'><b>3번</b></span>만 통과해 보세요! Shift는 <span class='red'><b>게이지</b></span>가 있어서 오래 누르면 닳아요. 닿기 직전에 짧게!" },
       { "key": "right", "do": "block", "n": 3, "act": "stream", "drag": "erase", "tip": "오른쪽 버튼을 누른 채 끌어 탄을 막아요", "when": "탄이 많이 날아올 때! 탄이 오는 쪽에 선을 그어 벽을 세우고 그 뒤에서 싸워요.",
         "text": "<span class='red'><b>마우스 오른쪽</b></span>을 누른 채 <span class='red'><b>쭉 끌면</b></span> 선이 그려져요. 그 선이 탄을 막아요. 저와 땍꾸님 사이에 그어 <span class='red'><b>3번</b></span> 막아 보세요!" },
       { "key": ["Q", "left"], "do": "hold", "n": 3, "say": 6, "act": "follow", "drag": "hold", "tip": "Q 누르고, 왼쪽 버튼을 누른 채 저한테 끌어요", "when": "적이 많아질 때! 몰려오는 적들 위로 길게 그으면 한꺼번에 묶어 두고 하나씩 지울 수 있어요.",
@@ -47,11 +47,12 @@ GAME_DATA.tutorial = {
         "say": 7,
         "text": "적을 지우면 가끔 <span class='red'><b>클리피</b></span>가 떨어져요. 주워서 <span class='red'><b>10개</b></span>를 모으면(오른쪽 클리피 칸이 10/10) 필살기 <span class='red'><b>R</b></span>! 10초 동안 나만 빼고 다 느려져요. 지금은 채워 드릴게요. 탄이 쏟아질 때 눌러 보세요!" },
       { "key": "Enter", "do": "read", "say": 9, "tip": "다 읽었으면 Enter",
-        "text": "하나 더! 오른쪽 레이어 칸의 <span class='red'><b>몰입</b></span> 게이지는 시간이 지나면 저절로 차고, 적을 지우면 더 차요. 안 맞고 방을 정리하면 크게 차요. 가득 차면 <span class='red'><b>12초</b></span> 동안 다음 형태로 강해져요(붉은 아우라). 끝나면 <span class='red'><b>3초</b></span> 동안 조금 느려지니 조심!" },
+        "text": "하나 더! 오른쪽 레이어 칸의 <span class='red'><b>몰입</b></span> 게이지는 시간이 지나면 저절로 차고, 적을 지우면 더 차요. 안 맞고 방을 정리하면 크게 차요. 가득 차면 <span class='red'><b>10초</b></span> 동안 다음 형태로 강해져요(붉은 아우라). 끝나면 <span class='red'><b>3초</b></span> 동안 조금 느려지니 조심!" },
       { "key": ["Space", "Shift", "right", "Q", "E", "C", "F"], "do": ["dash", "guard", "brush", "mask", "eraser", "shout", "lob"], "act": "trio", "say": 6, "tip": "R 말고 배운 기술을 한 번씩!",
         "text": "마지막 복습! 제가 <span class='red'><b>셋</b></span>으로 늘어날게요. <span class='red'><b>R</b></span> 말고 배운 기술을 <span class='red'><b>한 번씩</b></span> 다 써 보세요. 해낸 글쇠는 초록으로 바뀌어요!" }
     ],
     "outro": [
+      ["매니저 @nightbot", "하나만 더! 플레이 중에 <span class='red'><b>Ctrl+S</b></span>를 누르면 저장돼요. 층마다 한 번! 쓰러지거나 새로고침해도 로비의 <span class='sky'><b>이어하기</b></span>로 저장한 층부터 다시 할 수 있어요."],
       ["매니저 @nightbot", "삐빅! 조작 확인 완료. 저는 채팅창에서 도배를 막고 있을게요. 이제 아래 문으로 내려가면 돼요!"],
       ["땍꾸", "고마워요, 나이트봇! 그럼 다들 데리러 가 볼까요?", {"expr": "smile"}]
     ]

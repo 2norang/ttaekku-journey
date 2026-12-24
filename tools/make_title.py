@@ -62,6 +62,16 @@ def text_img(text, font, size, fill, shadow=None, pad=3):
     return Image.fromarray(out)
 
 
+def clear_photo(n=120):
+    # GAME OVER · 마감완료(끝까지 깼을 때): 땍꾸의 동그란 프로필 그림을 도트로 줄인다. 동그라미 바깥은 투명
+    ref = Image.open(os.path.join(ROOT, 'assets', 'ref', 'ttaekku_clear.png')).convert('RGB').resize((n, n), Image.LANCZOS)
+    im = ref.quantize(colors=40, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGBA')
+    y, x = np.mgrid[:n, :n] - (n - 1) / 2
+    a = np.array(im); a[..., 3] = np.where(x * x + y * y <= (n / 2) ** 2, 255, 0)
+    rim = (x * x + y * y <= (n / 2) ** 2) & (x * x + y * y > (n / 2 - 2) ** 2); a[rim, :3] = (56, 56, 56)
+    Image.fromarray(a).save(os.path.join(UI, 'clear_photo.png'))
+
+
 def build():
     clean_bg(os.path.join(UI, 'src', 'title_bg_raw.png'), os.path.join(UI, 'title_bg.png'))
     clean_bg(os.path.join(UI, 'src', 'hub_bg_raw.png'), os.path.join(UI, 'hub_bg.png'), colors=16, dark=0.62)  # 작업실: 메뉴 창이 앞에 서게 어둡게
@@ -72,15 +82,9 @@ def build():
     black = os.path.expanduser('~/AppData/Local/Microsoft/Windows/Fonts/NotoSansKR-Black.ttf')  # 게임오버(마감 실패): 게임에서 2배로 그린다
     text_img('마감 실패', black, 36, (255, 255, 255), shadow=(69, 10, 10)).save(os.path.join(UI, 'over_title.png'))
     text_img('펑크내서 죄송합니다.', black, 17, (255, 255, 255)).save(os.path.join(UI, 'over_sub.png'))
-    # 업로드 완료(끝까지 깼을 때): 기준 그림의 웃는 땍꾸를 교도소 사진과 같은 크기(120×112)로 줄이고 팻말을 붙인다
-    ref = Image.open(os.path.join(ROOT, 'assets', 'ref', 'ttaekku_ref.webp')).convert('RGB')
-    im = ref.crop((14, 14, 254, 238)).resize((120, 112), Image.BOX).quantize(colors=32, method=Image.MEDIANCUT, dither=Image.NONE).convert('RGB')
-    ImageDraw.Draw(im).rectangle((20, 88, 99, 109), fill=(245, 245, 244), outline=K)
-    sign = text_img('마감 완료', bold, 16, K)
-    im.paste(sign, (60 - sign.width // 2, 99 - sign.height // 2), sign)
-    im.save(os.path.join(UI, 'clear_photo.png'))
-    text_img('업로드 완료', black, 36, (255, 255, 255), shadow=(23, 37, 84)).save(os.path.join(UI, 'clear_title.png'))
-    text_img('이번 화도 봐 주셔서 감사합니다.', black, 17, (255, 255, 255)).save(os.path.join(UI, 'clear_sub.png'))
+    clear_photo()
+    text_img('GAME OVER', black, 36, (220, 38, 38), shadow=(127, 29, 29)).save(os.path.join(UI, 'clear_title.png'))  # 하얀 바탕에 놓는다
+    text_img('마감완료', black, 20, (255, 255, 255)).save(os.path.join(UI, 'clear_sub.png'))
     print('ok')
 
 

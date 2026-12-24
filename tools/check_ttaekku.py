@@ -63,7 +63,7 @@ def pants_top(cell):
 
 
 def main():
-    im = np.array(Image.open(os.path.join(ROOT, 'assets', 'sprites', 'ttaekku.png')).convert('RGBA'))
+    im = np.array(Image.open(os.path.join(ROOT, 'assets', 'ref', 'ttaekku_80.png')).convert('RGBA'))
     bad = []
     for e in range(EXPRS):
         for p in range(POSES):

@@ -255,7 +255,7 @@ GAME_DATA.config = {
     "restart":     ["KeyR"],
     "mute":        ["KeyM"],
     "debug_bond":  ["KeyB"],
-    "debug_hitbox":["KeyV"],
+    "debug_hitbox":[],
     "debug_clear": ["KeyK"]
   },
 

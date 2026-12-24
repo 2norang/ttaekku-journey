@@ -344,7 +344,7 @@ test('보스의 화난 눈 시트: 보스마다 있고 보스 그림과 크기�
   for (const b of D.bosses) eq(size(b.sprite.replace('.png', '_eyes.png')), size(b.sprite), b.name);
 });
 test('콘티 컷 나누기: 크기가 다른 네모칸, 모두 이어져 있고 문 · 방 가운데 · 다른 칸을 막지 않음', () => {
-  const O = D.config.obstacles.conti_wall, R = { x0: 10, y0: 20, x1: 10 + (D.config.room_tiles.w - 2) * 24, y1: 20 + (D.config.room_tiles.h - 2) * 24 };
+  const O = D.config.obstacles.conti_wall, T = D.config.tile, R = { x0: 10, y0: 20, x1: 10 + (D.config.room_tiles.w - 2) * T, y1: 20 + (D.config.room_tiles.h - 2) * T };
   const cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, sizes = new Set();
   for (let seed = 0; seed < 300; seed++) {
     const n = O.count[0] + seed % (O.count[1] - O.count[0] + 1), pg = Core.comicPage(Core.mulberry32(seed), R, O, n);

@@ -79,6 +79,7 @@ GAME_DATA.config = {
   "brush": { "max_len": 420, "width": 10, "hold": { "cooldown": 3.5, "life": 3 }, "erase": { "cooldown": 1.2, "life": 2.5 } },
   "eraser_reach": 8,
   "stage_art_alpha": 0.5,
+  "stage_light": { "shadow": ["#57534e", "#475569", "#1e293b", "#3b3a6b", "#4c1d95", "#3b0764", "#2e1065"], "light": ["#fffbeb", "#eff6ff", "#f8fafc", "#fef9c3", "#ffedd5", "#fef08a", "#ffe4e6"] },
 
   "enemy": {
     "hit_radius_ratio": 0.3,
@@ -205,7 +206,7 @@ GAME_DATA.config = {
   "layer":  { "bounces": 1, "tint": "rgba(167,139,250,0.10)" },
   "basecoat": { "period": 7, "warn": 1.2, "time": 5, "count": 2, "w": [56, 88], "h": [40, 60], "slow": 0.5, "colors": ["#fecaca", "#bfdbfe", "#fde68a", "#bbf7d0"], "msg": "밑색을 붓습니다" },
   "obstacles": {
-    "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 10, "gap": 48, "count": [4, 6], "min_w": 84, "min_h": 76, "clear": 32 },
+    "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 10, "gap": 48, "count": [4, 6], "min_w": 64, "min_h": 76, "clear": 32, "solid_share": 0.5, "rise": 12 },
     "scribble":      { "label": "작업 장비", "solid": "all", "push": 0.65, "hp": 10, "count": [4, 6], "sizes": [24, 32, 40, 48],
                        "icons": ["mech_keyboard", "mouse", "pen_tablet"],
                        "loot": { "chance": 0.5, "table": [{ "kind": "bits", "amount": 1, "w": 6 }, { "kind": "bits", "amount": 2, "w": 2 }, { "kind": "heart", "amount": 1, "w": 2 }] } },

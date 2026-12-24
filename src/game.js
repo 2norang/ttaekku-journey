@@ -122,7 +122,7 @@
   }
   // 화면 그림(땍꾸 채널아트 · 유튜브 커버를 도트로 바꾼 것, tools/pixelize.py)
   const UI_IMG = { title: 'assets/ui/title_bg.png?v=2', hub: 'assets/ui/hub_bg.png?v=2', mug: 'assets/ui/mugshot.png',
-    logo: 'assets/ui/title_logo.png?v=3', sub: 'assets/ui/title_sub.png?v=2', press: 'assets/ui/title_press.png',
+    logo: 'assets/ui/title_logo.png?v=3', sub: 'assets/ui/title_sub.png?v=2', press: 'assets/ui/title_press.png?v=2',
     overTitle: 'assets/ui/over_title.png', overSub: 'assets/ui/over_sub.png',
     clearPhoto: 'assets/ui/clear_photo.png', clearTitle: 'assets/ui/clear_title.png', clearSub: 'assets/ui/clear_sub.png' };
   setTimeout(() => Object.values(UI_IMG).forEach(p => sprite(p)), 0);
@@ -5856,12 +5856,11 @@
       drawBody(Math.round(W * 0.16), H - 8, 160, '#000', '', { sprite: PARTNER.avatar, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar, 'smile') });
       const logo = sprite(UI_IMG.logo), sub = sprite(UI_IMG.sub), press = sprite(UI_IMG.press);
       ctx.imageSmoothingEnabled = false;
-      const tx = Math.round(W * 0.6); // 왼쪽에 선 땍꾸를 가리지 않게 글자는 오른쪽으로 옮긴다
-      let ty = H - 8 - (logo ? logo.height * 2 : 0) - (sub ? sub.height + 6 : 0) - (press ? press.height : 0); // 아래에서부터 쌓는다
-      if (logo) { ctx.drawImage(logo, tx - logo.width, ty, logo.width * 2, logo.height * 2); ty += logo.height * 2; }
-      if (sub) { ctx.drawImage(sub, Math.round(tx - sub.width / 2), ty); ty += sub.height + 6; }
-      if (press && Math.floor(time * 2) % 2 === 0) ctx.drawImage(press, Math.round(tx - press.width / 2), ty);
-      if (bgmBlocked) { const s = '아무 키나 누르면 노래가 나와요'; pxText(s, Math.round((W - pxWidth(s)) / 2) + 1, 11, PX.ink); pxText(s, Math.round((W - pxWidth(s)) / 2), 10, PX.white); }
+      const mid = (im, y, z) => ctx.drawImage(im, Math.round((W - im.width * z) / 2), Math.round(y), im.width * z, im.height * z);
+      if (logo) mid(logo, H * 0.05, 2); // 제목 · 부제는 위쪽 가운데
+      if (sub) mid(sub, H * 0.05 + (logo ? logo.height * 2 : 0) + 2, 1);
+      if (press && Math.floor(time * 2) % 2 === 0) mid(press, H - 14 - press.height * 2, 2); // 시작 안내는 아래쪽 가운데에서 깜빡인다
+      if (bgmBlocked) { const s = '아무 키나 누르면 노래가 나와요'; outlineText(s, Math.round((W - pxWidth(s, true)) / 2), H - 70, PX.white); } // 시작 안내 바로 위
       if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
       helpEl.style.visibility = 'hidden'; // 게임 조작 안내는 원정 중에만

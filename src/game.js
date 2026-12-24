@@ -3955,12 +3955,12 @@
         c.globalCompositeOperation = op; c.globalAlpha = a / Math.abs(n); c.drawImage(cv, 0, 0);
       }
     };
-    rim(-(4 + Math.round(4 * k)), L.shadow[lv], 0.45 + 0.35 * k, 'multiply');
-    rim(3 + Math.round(2 * k), '#ffffff', 0.55 + 0.35 * k, 'overlay');
+    rim(-(4 + Math.round(4 * k)), L.shadow[lv], 0.225 + 0.175 * k, 'multiply');
+    rim(3 + Math.round(2 * k), '#ffffff', 0.275 + 0.175 * k, 'overlay');
     c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 1;
     for (let y = 0; y < img.height; y += cell) for (let x = 0; x < img.width; x += cell) { // 칸마다 왼쪽 위 빛 색 → 오른쪽 아래 그늘 색
       const g = c.createLinearGradient(flip ? x + cell * 0.8 : x + cell * 0.2, y + cell * 0.1, flip ? x + cell * 0.2 : x + cell * 0.8, y + cell);
-      g.addColorStop(0, rgba(L.light[lv], 0.16 + 0.1 * k)); g.addColorStop(0.45, rgba(L.light[lv], 0)); g.addColorStop(0.5, rgba(L.shadow[lv], 0)); g.addColorStop(1, rgba(L.shadow[lv], 0.2 + 0.18 * k));
+      g.addColorStop(0, rgba(L.light[lv], 0.08 + 0.05 * k)); g.addColorStop(0.45, rgba(L.light[lv], 0)); g.addColorStop(0.5, rgba(L.shadow[lv], 0)); g.addColorStop(1, rgba(L.shadow[lv], 0.1 + 0.09 * k));
       c.fillStyle = g; c.fillRect(x, y, cell, cell);
     }
     return m[key] = out;

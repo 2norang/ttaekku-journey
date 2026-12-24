@@ -4,7 +4,7 @@ python tools/make_sfx.py            assets/sfx/*.mp3 를 data/sfx.js 로 묶기�
 python tools/make_sfx.py <원본폴더>  RECIPES대로 원본에서 다시 다듬는다(원본폴더/<자료 이름>/... )
 
 data/sfx.js에 글자로 담는 까닭: 바탕화면 바로가기(file://)에서는 fetch로 소리 파일을 못 읽는다.
-우쉬(swing) · 슬라이딩(slide) · 고무(rubber) · 동전(jingle) · 보스 목소리(low · girl) · 문(door)만 여기서 계산해 만들고, 나머지 출처는 모두 OpenGameArt의 CC0 자료다(README의 '효과음 출처').
+우쉬(swing) · 슬라이딩(slide) · 고무(rubber) · 동전(jingle) · 보스 목소리(low · girl)만 여기서 계산해 만들고, 나머지 출처는 모두 OpenGameArt의 CC0 자료다(README의 '효과음 출처').
 """
 import base64
 import glob
@@ -31,11 +31,13 @@ RECIPES = {
     'splat_1': [(SQ + 'squishsplat_impact.mp3', 'anull', 0, 1)],
     'splat_2': [(SQ + 'squish_02.mp3', 'anull', 0, 1)],
     'splat_3': [(SQ + 'squish_03.mp3', 'anull', 0, 1)],
+    'melt_1': [(WET + 'slime_10.ogg', 'asetrate=26000,aresample=44100,lowpass=f=2600,bass=g=5:f=180', 0, 1), (SQ + 'squish_06.mp3', 'asetrate=24000,aresample=44100,lowpass=f=2600,bass=g=5:f=180', 0.03, 0.8)],  # 슬라임이 죽을 때: 0.6배쯤 낮춘 철퍼덕
+    'melt_2': [(WET + 'slime_15.ogg', 'asetrate=25000,aresample=44100,lowpass=f=2600,bass=g=5:f=180', 0, 1), (SQ + 'squish_04.mp3', 'asetrate=23000,aresample=44100,lowpass=f=2600,bass=g=5:f=180', 0.04, 0.8)],
     'rubber_1': lambda src: rubber(200, 21),
     'rubber_2': lambda src: rubber(225, 22),
     'rubber_3': lambda src: rubber(180, 23),
-    'door_1': lambda src: creak(0.62, 1, 51),
-    'door_2': lambda src: creak(0.55, 1.15, 52),
+    'door_1': [(HIT + 'metal_hit_01.ogg', 'anull', 0, 0.55), (HIT + 'metal_hit_06.ogg', 'anull', 0.07, 0.6), (HIT + 'wood_hit_03.ogg', 'anull', 0.085, 1)],  # 걸쇠가 철컥 풀리고 문이 턱
+    'door_2': [(HIT + 'metal_hit_06.ogg', 'anull', 0, 0.5), (HIT + 'metal_hit_01.ogg', 'anull', 0.06, 0.6), (HIT + 'wood_hit_02.ogg', 'anull', 0.075, 1)],
     'jingle_1': lambda src: coins(31),
     'jingle_2': lambda src: coins(32),
     'ink_1': [(WET + 'splash_06.ogg', 'anull', 0, 1)],
@@ -122,23 +124,6 @@ def rubber(f, seed):  # 고무가 부딪히는 소리: 말랑하고 둔한 통 +
         skin = np.convolve(rng.standard_normal(len(t)), np.hanning(28) / 14, 'same')
         out[int(at * SR):] += v * ((np.sin(ph) + 0.3 * np.sin(ph * 2.02) + 0.12 * np.sin(ph * 3.9)) * np.exp(-t / 0.032) + skin * 0.8 * np.exp(-t / 0.007))
     return out
-
-
-def creak(dur, k, seed):  # 끼이익: 경첩이 걸렸다 미끄러지기를 되풀이하는 떨림이 나무 문을 울린다. 빠르기가 오르내리며 음이 휜다
-    import numpy as np
-    rng, n = np.random.default_rng(seed), int(SR * dur)
-    u = np.arange(n) / n
-    f = k * np.interp(u, [0, 0.12, 0.45, 0.75, 1], [70, 190, 430, 360, 240])
-    at = np.arange(0, n + 900, 900)
-    ph = np.cumsum(f * (1 + np.interp(np.arange(n), at, rng.normal(0, 0.05, len(at))))) / SR
-    hit = np.diff(np.floor(ph), prepend=0) > 0
-    x = hit * rng.uniform(0.5, 1, n) + rng.standard_normal(n) * 0.012
-    y = np.zeros(n)
-    m = int(SR * 0.05)
-    tt = np.arange(m) / SR
-    for f0, v, d in ((520, 0.7, 0.007), (1180, 1, 0.006), (2050, 0.8, 0.005), (3300, 0.5, 0.003)):  # 나무와 쇠의 울림
-        y += v * np.convolve(x, np.sin(2 * np.pi * f0 * k * tt) * np.exp(-tt / d))[:n]
-    return y * np.interp(u, [0, 0.08, 0.4, 0.8, 1], [0.25, 0.6, 1, 0.7, 0])
 
 
 def coins(seed):  # 짤랑: 동전 몇 닢이 서로 부딪히며 울리다 잦아든다

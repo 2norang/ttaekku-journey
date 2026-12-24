@@ -393,6 +393,7 @@
     shoot: () => beep(880, 0.05, 'square', 0.25, 660),
     hit: () => { if (!spaced('hit', 0.03)) return; const p = 0.94 + Math.random() * 0.12; tick(0, 0.018, 2900 * p, 3, 2.5); tick(0, 0.03, 1100 * p, 1.6, 3); }, // 적이 맞으면 짧고 또렷한 소리
     slimeHit: () => { if (!spaced('slimeHit', 0.04)) return; beep(170, 0.08, 'sine', 1, 70); if (!clip('splat', 1.8)) hiss(0, 0.1, 'lowpass', 1.5, [[0, 1800], [1, 350]], 2.5, u => 1 - u); }, // 슬라임이 맞으면 철퍽(뛰는 소리와 다르게)
+    slimeDie: () => { if (!spaced('slimeDie', 0.04)) return; beep(120, 0.22, 'sine', 1.2, 42); if (!clip('melt', 1.9)) hiss(0, 0.3, 'lowpass', 2, [[0, 900], [1, 160]], 3, u => 1 - u); }, // 슬라임이 죽으면 낮게 철퍼덕
     rubber: () => { if (spaced('rubber', 0.05) && !clip('rubber', 2)) beep(330, 0.1, 'sine', 1.6, 170); }, // 지우개가 적에게 부딪히는 소리
     dono: () => { if (!clip('jingle', 2)) SFX.coin(); }, // 후원: 동전이 짤랑
     kill: () => { beep(300, 0.15, 'sawtooth', 0.45, 80); thud(1.1, true); },
@@ -415,6 +416,7 @@
     heart: () => { for (const [at, v] of [[0, 1], [0.17, 0.7]]) { hiss(at, 0.09, 'lowpass', 1, [[0, 260], [1, 90]], 3 * v, u => Math.pow(1 - u, 2)); later(() => beep(105, 0.13, 'sine', 2.2 * v, 48), at * 1000); } }, // 두근
     graze: () => { if (spaced('graze', 0.08)) hiss(0, 0.13, 'bandpass', 2.5, [[0, 3400], [1, 1100]], 1.6, swell); }, // 탄이 스칠 때
     fuse: odd => { tick(0, 0.022, odd ? 2100 : 3000, 3.2, 5); beep(odd ? 900 : 1300, 0.025, 'square', 0.3); }, // 터지기 직전 초침
+    wheel: () => { if (!spaced('wheel', 0.03)) return; const p = 0.95 + Math.random() * 0.1; tick(0, 0.014, 2300 * p, 2.6, 3); tick(0, 0.03, 760 * p, 2.2, 3); }, // 룰렛: 바늘이 못에 걸리는 소리 한 번
     door: () => clip('door', 1.6) || beep(260, 0.12, 'square', 0.4, 390),
     item: () => { beep(660, 0.1, 'square', 0.5); later(() => beep(990, 0.18, 'square', 0.5), 90); },
     roar: () => { beep(95, 0.75, 'sawtooth', 1, 48); beep(142, 0.6, 'square', 0.4, 60); breath(0.7, 900, 250, 1, false); },
@@ -1175,11 +1177,18 @@
   function resetDono() { dono = { next: C.donations.first_delay, video: null, wheel: null }; C.donations.pictures.forEach(sprite); } // 그림은 미리 불러 둔다
   function donoNick() { return pick(CHAT_NICKS); }
   function donoAmount() { const A = C.donations.amounts; return pick(A).toLocaleString(); }
+  // 룰렛이 돈 각도로 못 16개를 지날 때마다 소리를 낸다: 빠를 때는 타라라락, 멈출수록 느려진다(룰렛 방 · 룰렛 후원)
+  function spinTick(s, ang) { const n = Math.floor(ang / (Math.PI / 8)); if (n !== s.pin) { if (s.pin != null) SFX.wheel(); s.pin = n; } }
+  function donoAngle(wl) {
+    const k = Math.min(1, wl.t / C.donations.spin_time), ease = 1 - Math.pow(1 - k, 3);
+    return (-Math.PI / 2 - (wl.pick + 0.5) * (Math.PI * 2 / C.donations.roulette.length) + Math.PI * 2 * 5) * ease;
+  }
   function updateDono(dt) {
     const D2 = C.donations;
     if (dono.video && (dono.video.t -= dt) <= 0) dono.video = null;
     if (dono.wheel) {
       const w = dono.wheel; w.t += dt;
+      if (!w.done) spinTick(w, donoAngle(w));
       if (!w.done && w.t >= D2.spin_time) { w.done = true; applyRoulette(w.pick); }
       if (w.t >= D2.spin_time + D2.result_time) dono.wheel = null;
     }
@@ -1260,9 +1269,7 @@
     const wl = dono.wheel;
     if (wl) { // 룰렛: 가운데 위. 칸 6개가 돌다가 멈추고, 결과 글자
       const D2 = C.donations, n = D2.roulette.length, R = 38, cx = VP.x + Math.round(VP.w / 2), cy = VP.y + 52 + R;
-      const k = Math.min(1, wl.t / D2.spin_time), ease = 1 - Math.pow(1 - k, 3);
-      const target = -Math.PI / 2 - (wl.pick + 0.5) * (Math.PI * 2 / n) + Math.PI * 2 * 5;
-      const ang = target * ease;
+      const ang = donoAngle(wl);
       ctx.fillStyle = PX.line; ctx.beginPath(); ctx.arc(cx, cy, R + 3, 0, Math.PI * 2); ctx.fill();
       for (let i = 0; i < n; i++) {
         ctx.fillStyle = D2.roulette[i].good ? (i % 2 ? '#fde68a' : '#fef3c7') : (i % 2 ? '#fecaca' : '#e5e7eb');
@@ -2143,6 +2150,7 @@
     if (s.t > 0) {
       s.t -= dt;
       s.a = s.to - s.turn * Math.pow(Math.max(0, s.t) / R.spin_time, 3); // 빠르게 돌다 서서히 멈춘다
+      spinTick(s, s.a);
       if (s.t > 0) return;
       s.a = s.to % (Math.PI * 2);
       if (s.win === 'item') { const id = drawItem(); chatEvent(`룰렛 당첨! 소재 획득: ${ITEM[id].name}`, 'dono'); pickUpItem(id); }
@@ -3786,8 +3794,9 @@
     }
   }
 
+  const isSlime = e => !!e.def && /^slime_/.test(e.def.id);
   function hitSound(e, how) { // 지우개 · 슬라임 · 그 밖의 적. 보스는 목소리가 더해진다(data/bosses.js의 hurt)
-    const voice = e.isBoss && e.def.hurt, wet = voice ? voice.wet : e.def && /^slime_/.test(e.def.id);
+    const voice = e.isBoss && e.def.hurt, wet = voice ? voice.wet : isSlime(e);
     if (how === 'eraser') SFX.rubber(); else if (wet) SFX.slimeHit(); else SFX.hit();
     if (voice && voice.who) SFX.bossVoice(voice.who, voice.pitch);
   }
@@ -3845,7 +3854,7 @@
   function killEnemy(e) {
     e.dead = true;
     if (!e.isBoss) chatEvent(`${enemyName(e)} 지움 → 채팅으로 복귀`, 'kill'); // 보스는 흩어진 뒤에(updateBossOut)
-    SFX.kill();
+    if (isSlime(e)) SFX.slimeDie(); else SFX.kill();
     const P = e.def.params;
     if (e.def.behavior === 'splitter' && P && P.child) { // 분열: 작은 젤리로 나뉜다
       for (let i = 0; i < P.split_count; i++) {
@@ -5772,7 +5781,7 @@
   }
   function goHub() {
     mode = 'hub';
-    hub = { page: 'main', sel: 0, wipeArm: false, line: '' };
+    hub = { page: 'main', sel: 0, ask: null, line: '' };
     PARTNER = setupPick().partner;
     infoEl.innerHTML = ''; infoEl._last = null;
     panelEl.style.display = 'none'; evoEl.style.display = 'none';
@@ -6166,7 +6175,24 @@
     if (hot) { const [x, y, w, h] = hot.hit; ctx.strokeStyle = PX.selLine; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
     ctx.restore(); ctx.restore();
     pxDoc.hits = fade < 0.5 ? [] : lay.ops.filter(o => o.hit); // 반쯤 떠오르기 전에는 누를 수 없다
+    if (mode === 'hub' && hub.ask) pxDoc.hits = drawWipeAsk();
     canvas.style.cursor = ''; // 메뉴 커서는 index.html의 검은 화살표
+  }
+  // 초기화 확인 창: 뒤를 어둡게 하고 화면 한가운데에. 누를 수 있는 자리를 돌려준다(뒤의 메뉴는 못 누른다)
+  function drawWipeAsk() {
+    const line = PXF.line, ask = '정말 초기화하시겠습니까?', sub = '저장한 기록과 설정이 모두 지워집니다', bw = 76, bh = line + 10, gap = 14;
+    const w = Math.max(pxWidth(ask, true), pxWidth(sub)) + 48, h = 11 + 14 + line + 6 + line + 14 + bh + 14, x = Math.round((W - w) / 2), y = Math.round((H - h) / 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, 0, W, H);
+    pxWindow(x, y, w, h);
+    const mid = (s, ty, c, b) => pxText(s, Math.round((W - pxWidth(s, b)) / 2), ty, c, b);
+    mid(ask, y + 25, PX.red, true); mid(sub, y + 31 + line, PX.dim);
+    const by = y + h - 14 - bh, x0 = Math.round(W / 2 - gap / 2 - bw);
+    return [['예', 'yes', x0], ['아니오', 'no', x0 + bw + gap]].map(([s, d, bx]) => {
+      const hit = [bx, by, bw, bh], on = hub.ask.yes === (d === 'yes'), hot = overHit(hit);
+      for (const o of [...roundBox(bx, by, bw, bh, on || hot ? PX.selLine : PX.rim), ...roundBox(bx + 1, by + 1, bw - 2, bh - 2, on ? PX.sel : hot ? '#f8d9d6' : PX.white)]) drawOp(o);
+      pxText(s, bx + Math.round((bw - pxWidth(s, true)) / 2), by + 5, on ? PX.red : PX.ink, true);
+      return { hit, d };
+    });
   }
   // 커서 아래의 누를 수 있는 자리: i 줄 번호 · d 글자 버튼(-1 · 1 · back) · v 소리 칸(1~10)
   function hubHit() {
@@ -6424,7 +6450,7 @@
     let body = '';
     if (h.page === 'main') {
       body = hubMain().map((m, i) => `<div data-i="${i}" class="opt ${i === h.sel ? 'sel' : ''}">${m.label}
-        <span class="dim">${m.id === 'wipe' && h.wipeArm ? '한 번 더 누르면 지웁니다' : m.sub()}</span></div>`).join('');
+        <span class="dim">${m.sub()}</span></div>`).join('');
       body = `<div class="ptitle">땍꾸의 작업실</div>${body}
         <div class="dim foot">원정 ${save.runs}회 · 클리어 ${save.clears}회 · ↑↓ 고르기 · Enter · 클릭 결정</div>`;
     } else if (h.page === 'dex') {
@@ -6438,17 +6464,24 @@
     const n = h.page === 'main' ? hubMain().length : h.page === 'upgrade' ? HUB.upgrades.length + 2
       : h.page === 'setup' ? 5 : h.page === 'options' ? SETTING_IDS.length : h.page === 'dex' ? dexList().length : 1;
     const c = h.click; h.click = null;
+    if (h.ask) { // 초기화 확인 창이 떠 있으면 예 · 아니오만 받는다
+      if (k.left || k.right || k.up || k.down) h.ask.yes = !h.ask.yes;
+      const yes = c && c.d === 'yes' || k.ok && h.ask.yes, no = c && c.d === 'no' || k.back || k.ok && !h.ask.yes;
+      if (yes) { save = Core.Meta.newSave(); writeSave(); guideShown = false; beep(200, 0.3, 'sawtooth', 0.5, 60); h.sel = 0; } // 처음으로 돌리면 조작 안내도 다시
+      else if (no && c) SFX.uiBack();
+      if (yes || no) h.ask = null;
+      renderHub(); return;
+    }
     if (c && c.d === 'back') { k.back = true; SFX.uiBack(); }
     else if (c && /^tab/.test(c.d)) { if (c.d === 'tab1') k.right = true; else k.left = true; SFX.uiMove(); }
     else if (c && /^go/.test(c.d)) { h.sel = +c.d.slice(2); SFX.uiMove(); } // 설정 사이드바: 그 묶음의 첫 줄로
     else if (c && c.i != null && c.i < n) {
-      if (c.i !== h.sel) h.wipeArm = false;
       h.sel = c.i;
       if (c.v) setVolume(SETTING_IDS[c.i], c.v);
       else if (h.page === 'dex') SFX.uiMove();
       else if (h.page === 'setup' && c.f != null) { save.last.floor = c.f; writeSave(); SFX.uiMove(); } // 스테이지 그림을 누르면 그 스테이지
       else if (h.page === 'setup' && c.i < 4) { if (c.d !== '-1') k.right = true; else k.left = true; SFX.uiMove(); }
-      else if (!(c.dbl && h.wipeArm)) { k.ok = true; SFX.uiSelect(); } // 기록 지우기는 더블클릭으로 지워지지 않게
+      else { k.ok = true; SFX.uiSelect(); }
     }
     const vis = h.page === 'setup' ? setupRows() : null; // 마감 준비: 보이는 줄만 오간다
     if (vis && !vis.includes(h.sel)) h.sel = vis[vis.length - 1];
@@ -6458,8 +6491,8 @@
       const step = Math.trunc((h.wheel || 0) / 50); // 휠: 카드 한 줄씩
       if (step) { h.sel = Math.max(0, Math.min(n - 1, h.sel + step * (h.dexCols || 3))); h.wheel = 0; }
     }
-    if (k.up) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + vis.length - 1) % vis.length]; else h.sel = (h.sel + n - 1) % n; h.wipeArm = false; }
-    if (k.down) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + 1) % vis.length]; else h.sel = (h.sel + 1) % n; h.wipeArm = false; }
+    if (k.up) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + vis.length - 1) % vis.length]; else h.sel = (h.sel + n - 1) % n; }
+    if (k.down) { if (vis) h.sel = vis[(vis.indexOf(h.sel) + 1) % vis.length]; else h.sel = (h.sel + 1) % n; }
     if (h.page === 'setup' && h.sel < 4 && (k.left || k.right)) cycleSetup(h.sel, k.left ? -1 : 1);
     if (h.page === 'options' && (k.left || k.right)) nudgeVolume(SETTING_IDS[h.sel], k.left ? -1 : 1);
     if (k.back && h.page !== 'main') { h.page = 'main'; h.sel = 0; }
@@ -6470,10 +6503,7 @@
         if (id === 'continue') { resumeCheckpoint(); return; }
         if (id === 'tutorial') { newRun(randomSeed(), { tutorial: true }); return; }
         if (['options', 'upgrade', 'dex'].includes(id)) { h.page = id; h.sel = 0; h.tab = 0; h.wheel = 0; }
-        if (id === 'wipe') {
-          if (h.wipeArm) { save = Core.Meta.newSave(); writeSave(); h.wipeArm = false; guideShown = false; beep(200, 0.3, 'sawtooth', 0.5, 60); } // 처음으로 돌리면 조작 안내도 다시
-          else h.wipeArm = true;
-        }
+        if (id === 'wipe') h.ask = { yes: false }; // 가운데에 물어보는 창. 처음에는 '아니오'가 골라져 있다
       } else if (h.page === 'upgrade') {
         const x = h.sel - HUB.upgrades.length, rate = C.meta.gold_per_fragment; // 강화 줄 다음: 조각 1개 · 모두 바꾸기
         const out = x < 0 ? Core.Meta.buy(save, HUB.upgrades[h.sel]) : Core.Meta.exchange(save, x ? Math.floor(save.gold / rate) : 1, rate);

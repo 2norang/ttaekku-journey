@@ -206,7 +206,8 @@ GAME_DATA.config = {
   "layer":  { "bounces": 1, "tint": "rgba(167,139,250,0.10)" },
   "basecoat": { "period": 7, "warn": 1.2, "time": 5, "count": 2, "w": [56, 88], "h": [40, 60], "slow": 0.5, "colors": ["#fecaca", "#bfdbfe", "#fde68a", "#bbf7d0"], "msg": "밑색을 붓습니다" },
   "obstacles": {
-    "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 10, "gap": 48, "count": [4, 6], "min_w": 64, "min_h": 76, "clear": 32, "solid_share": 0.5, "rise": 12 },
+    "conti_wall":    { "label": "만화 컷 칸", "solid": "all", "thick": 6, "gap": 60, "min": 20, "solid_share": 0.55,
+                       "cuts": [[[29, 241, 454, 550]], [[30, 222, 450, 571]], [[30, 60, 453, 731]], [[30, 235, 450, 561]], [[32, 93, 450, 696]], [[29, 222, 453, 572]], [[33, 247, 449, 549]], [[34, 46, 345, 548], [190, 483, 447, 741]], [[29, 112, 447, 683]]] },
     "scribble":      { "label": "작업 장비", "solid": "all", "push": 0.65, "hp": 10, "count": [4, 6], "sizes": [24, 32, 40, 48],
                        "icons": ["mech_keyboard", "mouse", "pen_tablet"],
                        "loot": { "chance": 0.5, "table": [{ "kind": "bits", "amount": 1, "w": 6 }, { "kind": "bits", "amount": 2, "w": 2 }, { "kind": "heart", "amount": 1, "w": 2 }] } },

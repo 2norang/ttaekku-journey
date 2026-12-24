@@ -343,17 +343,19 @@ test('보스의 화난 눈 시트: 보스마다 있고 보스 그림과 크기�
   const size = p => { const b = fs.readFileSync(path.join(__dirname, '..', p)); return [b.readUInt32BE(16), b.readUInt32BE(20)].join('x'); };
   for (const b of D.bosses) eq(size(b.sprite.replace('.png', '_eyes.png')), size(b.sprite), b.name);
 });
-test('콘티 컷 나누기: 크기가 다른 네모칸, 모두 이어져 있고 문 · 방 가운데 · 다른 칸을 막지 않음', () => {
-  const O = D.config.obstacles.conti_wall, T = D.config.tile, R = { x0: 10, y0: 20, x1: 10 + (D.config.room_tiles.w - 2) * T, y1: 20 + (D.config.room_tiles.h - 2) * T };
-  const cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, sizes = new Set();
-  for (let seed = 0; seed < 300; seed++) {
-    const n = O.count[0] + seed % (O.count[1] - O.count[0] + 1), pg = Core.comicPage(Core.mulberry32(seed), R, O, n);
-    eq(pg.panels.length, n, 'seed ' + seed);
-    pg.panels.forEach((P, i) => { ok(P.x1 - P.x0 >= O.min_w && P.y1 - P.y0 >= O.min_h, '너무 작은 칸'); sizes.add(Math.round(P.x1 - P.x0) + 'x' + Math.round(P.y1 - P.y0)); if (i) ok(Core.comicStep(pg, 0, i), '끊긴 칸'); });
-    for (const [x, y] of [[cx, R.y0], [cx, R.y1], [R.x0, cy], [R.x1, cy], [cx, cy]]) for (const w of pg.walls) ok(Math.abs(x - w.x) > w.w / 2 + 14 || Math.abs(y - w.y) > w.h / 2 + 14, 'seed ' + seed + ' 문 · 가운데가 막힘');
-    for (const g of pg.gaps) for (const w of pg.walls) ok(Math.abs(g.x - w.x) >= (g.w + w.w) / 2 || Math.abs(g.y - w.y) >= (g.h + w.h) / 2, '틈이 벽에 막힘');
-  }
-  ok(sizes.size > 100, '칸 크기가 다양함');
+test('콘티 컷 벽: 그림의 컷 테두리 위에만 서고, 문 · 방 가운데를 막지 않고, 모두 막아도 길이 이어진다', () => {
+  const O = D.config.obstacles.conti_wall, T = D.config.tile, hw = (D.config.room_tiles.w - 2) * T / 2, hh = (D.config.room_tiles.h - 2) * T / 2;
+  eq(O.cuts.length, D.worlds[0].floors[0].layout.length, '줄마다 한 쪽');
+  O.cuts.forEach((cuts, i) => {
+    const W = Core.cutWalls(cuts, O, 480, 800), at = '쪽 ' + (i + 1); ok(W.length >= 6, at + ' 토막 ' + W.length);
+    for (const w of W) ok(cuts.some(([a, b, c, d]) => w.w > w.h ? [b, d].includes((w.y + 200) * 2) : [a, c].includes((w.x + 120) * 2)), at + ' 테두리 밖');
+    const free = (x, y) => Math.abs(x) <= hw - 5 && Math.abs(y) <= hh - 5 && !W.some(w => Math.abs(x - w.x) < w.w / 2 + 5 && Math.abs(y - w.y) < w.h / 2 + 5);
+    for (const [x, y] of [[0, -hh + 6], [0, hh - 6], [-hw + 6, 0], [hw - 6, 0], [0, 0]]) for (const [dx, dy] of [[0, 0], [12, 0], [-12, 0], [0, 12], [0, -12]]) if (Math.abs(x + dx) <= hw - 5 && Math.abs(y + dy) <= hh - 5) ok(free(x + dx, y + dy), at + ' 문 · 가운데가 막힘');
+    const seen = new Set(['0,0']), q = [[0, 0]]; let all = 0;
+    while (q.length) { const [x, y] = q.pop(); for (const [a, b] of [[x + 4, y], [x - 4, y], [x, y + 4], [x, y - 4]]) if (!seen.has(a + ',' + b) && free(a, b)) { seen.add(a + ',' + b); q.push([a, b]); } }
+    for (let x = -116; x <= 116; x += 4) for (let y = -196; y <= 196; y += 4) if (free(x, y)) { all++; ok(seen.has(x + ',' + y), at + ' 갇힌 곳 ' + x + ',' + y); }
+    ok(all > 1000);
+  });
 });
 test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지막은 매니저 너굴', () => {
   const f = D.worlds[0].floors, E0 = Object.fromEntries(D.enemies.map(e => [e.id, e]));

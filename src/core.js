@@ -425,75 +425,24 @@
     return { frame: Math.max(0, Math.min(4, oct)), flip: dx < 0 && oct > 0 && oct < 4 };
   }
 
-  // 만화 쪽 나누기: 네모(R)를 크기가 다른 컷 여러 개로 자른다. 컷 사이 흰 틈(gutter)이 벽(walls)이고, 맞닿은 컷끼리는 지나갈 틈(gaps)이 있다.
-  // 문(네 변 가운데)과 방 한가운데는 벽이 지나지 않는다.
-  function comicPage(rng, R, O, count) {
-    const g = O.thick, cx = (R.x0 + R.x1) / 2, cy = (R.y0 + R.y1) / 2, need = O.gap + 12;
-    for (let tries = 0; tries < 200; tries++) {
-      const panels = [{ x0: R.x0, y0: R.y0, x1: R.x1, y1: R.y1 }], splits = [];
-      for (let k = 0; k < 60 && panels.length < count; k++) {
-        panels.sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0));
-        const i = Math.min(panels.length - 1, Math.floor(rng() * 2)), P = panels[i], w = P.x1 - P.x0, h = P.y1 - P.y0;
-        const vert = rng() < (w > h ? 0.75 : 0.3), len = vert ? w : h, min = vert ? O.min_w : O.min_h;
-        if (len < min * 2 + g) continue;
-        const at = Math.round((vert ? P.x0 : P.y0) + min + g / 2 + rng() * (len - min * 2 - g));
-        if (Math.abs(at - (vert ? cx : cy)) < O.clear) continue;
-        splits.push(vert ? { vert, at, a: P.y0, b: P.y1 } : { vert, at, a: P.x0, b: P.x1 });
-        panels.splice(i, 1, ...(vert ? [{ ...P, x1: at - g / 2 }, { ...P, x0: at + g / 2 }] : [{ ...P, y1: at - g / 2 }, { ...P, y0: at + g / 2 }]));
+  // 원고 한 쪽의 컷 테두리(cuts: 그림 픽셀 [왼쪽, 위, 오른쪽, 아래], 그림은 방의 2배)를 벽 토막으로 나눈다. 좌표는 방 가운데가 0.
+  // 문에서 가운데로 가는 십자 길(gap)은 비우고, 뒤 컷에 가려진 테두리는 뺀다
+  function cutWalls(cuts, O, W, H) {
+    const out = [], g = O.thick / 2, R = cuts.map(([a, b, c, d]) => [a / 2 - W / 4, b / 2 - H / 4, c / 2 - W / 4, d / 2 - H / 4]);
+    R.forEach(([x0, y0, x1, y1], i) => {
+      for (const [vert, at, p, q] of [[false, y0, x0, x1], [false, y1, x0, x1], [true, x0, y0, y1], [true, x1, y0, y1]]) {
+        let parts = [[p - (vert ? 0 : g), q + (vert ? 0 : g)]];
+        const holes = [[-O.gap / 2, O.gap / 2]];
+        for (const r of R.slice(i + 1)) if (at > r[vert ? 0 : 1] && at < r[vert ? 2 : 3]) holes.push([r[vert ? 1 : 0], r[vert ? 3 : 2]]);
+        for (const [a, b] of holes) parts = parts.flatMap(([m, n]) => b <= m || a >= n ? [[m, n]] : [[m, a], [b, n]]);
+        for (const [m, n] of parts) if (n - m >= O.min) out.push(vert ? { x: at, y: (m + n) / 2, w: O.thick, h: n - m } : { x: (m + n) / 2, y: at, w: n - m, h: O.thick });
       }
-      if (panels.length < count) continue;
-      panels.sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0); // 읽는 순서
-      const gaps = [], walls = [];
-      for (const S of splits) {
-        const [lo, hi, p0, p1] = S.vert ? ['x1', 'x0', 'y0', 'y1'] : ['y1', 'y0', 'x0', 'x1'], cut = [];
-        panels.forEach((A, i) => panels.forEach((B, j) => {
-          if (A[lo] !== S.at - g / 2 || B[hi] !== S.at + g / 2) return;
-          const from = Math.max(A[p0], B[p0], S.a), to = Math.min(A[p1], B[p1], S.b);
-          if (to - from < need) return;
-          const m = Math.round(from + need / 2 + rng() * (to - from - need));
-          cut.push(m);
-          gaps.push({ a: i, b: j, vert: S.vert, x: S.vert ? S.at : m, y: S.vert ? m : S.at, w: S.vert ? g : O.gap, h: S.vert ? O.gap : g });
-        }));
-        let p = S.a;
-        for (const m of cut.sort((x, y) => x - y).concat(S.b + O.gap / 2)) {
-          const q = m - O.gap / 2;
-          if (q > p) walls.push(S.vert ? { x: S.at, y: (p + q) / 2, w: g, h: q - p } : { x: (p + q) / 2, y: S.at, w: q - p, h: g });
-          p = m + O.gap / 2;
-        }
-      }
-      const page = { panels, gaps, walls };
-      if (panels.every((_, i) => i === 0 || comicStep(page, 0, i))) return page;
-    }
-    return { panels: [{ ...R }], gaps: [], walls: [] };
-  }
-  // 컷 from에서 컷 to로 가려면 다음에 지날 틈: { gap, next }. 같은 컷이거나 길이 없으면 null
-  function comicStep(page, from, to) {
-    if (from === to) return null;
-    const seen = { [to]: null }, q = [to]; // 목적지에서 거꾸로 넓혀 온다
-    while (q.length) {
-      const c = q.shift();
-      for (const G of page.gaps) {
-        const o = G.a === c ? G.b : G.b === c ? G.a : -1;
-        if (o < 0 || o in seen) continue;
-        seen[o] = { gap: G, next: c };
-        if (o === from) return seen[o];
-        q.push(o);
-      }
-    }
-    return null;
-  }
-  // 점이 있는(틈이면 가장 가까운) 컷 번호
-  function comicPanelAt(page, x, y) {
-    let best = 0, bd = Infinity;
-    page.panels.forEach((P, i) => {
-      const d = Math.hypot(Math.max(P.x0 - x, 0, x - P.x1), Math.max(P.y0 - y, 0, y - P.y1));
-      if (d < bd) { bd = d; best = i; }
     });
-    return best;
+    return out;
   }
 
   const Core = {
-    comicPage, comicStep, comicPanelAt,
+    cutWalls,
     normalizeMove, snap8, snap4, approachVelocity, spreadPoints, Evolution,
     mulberry32, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
     pickWeighted, priceOf, canPay, Meta, validateData, spriteFrame

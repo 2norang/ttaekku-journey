@@ -148,7 +148,8 @@
     let s = spriteCache[path];
     if (!s) {
       s = spriteCache[path] = { img: new Image(), ok: false };
-      s.img.onload = () => { s.ok = true; };
+      const ok = () => { s.ok = true; };
+      s.img.onload = () => s.img.decode().then(ok, ok); // 그림을 미리 풀어 두고 쓴다(처음 그리는 순간 멈칫하지 않게)
       s.img.src = path;
     }
     return s.ok ? s.img : null;
@@ -290,15 +291,15 @@
   }
   // 퍽: 짧게 걸러 낸 잡음(때리는 소리) + 아래로 떨어지는 낮은 울림. big이면 더 크고 낮고 길다
   // 겹: 닿는 순간의 '탁' + 몸통 + 울림, 스테이지가 오를수록 으깨지는 소리와 방 울림이 더 붙는다. 칠 때마다 높낮이가 조금씩 다르다
-  let thudT = -1;
+  const thudT = {};
   function thud(vol, big) {
     const sv = soundVol('sfx');
     if (!sv) return;
     try {
       openAudio();
       const t = audio.currentTime, k = stageDepth(), pitch = 0.92 + Math.random() * 0.16, dur = (big ? 0.16 : 0.07) * (1 + 0.5 * k), v = vol * C.sound.volume * sv;
-      if (!big && t - thudT < 0.03) return; // 여러 발이 한꺼번에 맞아도 소리가 뭉개지지 않게
-      if (!big) thudT = t;
+      if (t - thudT[vol] < 0.03) return; // 여럿이 한꺼번에 맞거나 잡혀도 같은 소리는 한 번(뭉개지고 느려지지 않게)
+      thudT[vol] = t;
       const layer = (at, len, type, f0, f1, gain, q) => {
         const src = noiseSource(len, u => Math.pow(1 - u, 2)), f = audio.createBiquadFilter(), g = audio.createGain();
         f.type = type; f.Q.value = q; f.frequency.setValueAtTime(f0 * pitch, at); f.frequency.exponentialRampToValueAtTime(f1 * pitch, at + len);
@@ -1359,7 +1360,7 @@
     let top = y + 17;
     const lec = lectureText();
     if (lec && !floor.guide) { // 조작 안내 중에는 자리를 비워 준다. 고정 메시지: 땍꾸 강좌(새 강좌가 오면 깜빡)
-      const lay = layoutDoc(parseDoc(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`), ix + 2, top + 2, iw - 4);
+      const lay = layoutHtml(`<span class="blue"><b>고정</b></span> <span class="dim">매니저 · 오늘의 땍꾸 어록</span><br>${lec}`, ix + 2, top + 2, iw - 4);
       const bh = lay.y - top + 3;
       ctx.fillStyle = lectureT > 0 && Math.floor(lectureT * 4) % 2 ? '#57352f' : '#292524'; ctx.fillRect(ix, top, iw, bh);
       for (const o of lay.ops) drawOp(chatOp(o, 0, false));
@@ -1382,8 +1383,8 @@
       if (m.t0 > now) continue;
       const face = !m.sys && CHAT_FACE[m.who];
       const name = m.sys ? '' : m.who === BOT ? `<span class="bot">${m.who.slice(4)}</span><span class="check"></span><span class="shield bot"></span>` : isMgr(m.who) ? `<span class="blue">${m.who === '매니저' ? '매니저' : m.who.slice(4)}</span><span class="shield"></span>` : m.viewer ? `<span class="pc${nickColor(m.who)}">${m.who}</span>` : m.dono ? `<span class="gold"><b>${m.who}</b></span>` : `<b>${m.who}</b>`;
-      const lay = layoutDoc(parseDoc(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : m.who === BOT ? `<span class="botsay">${m.text}</span>` : face ? m.text : `${name} ${m.text}`), ix, face ? 28 : 0, iw);
-      if (face) lay.ops.push(...layoutDoc(parseDoc(name), ix + 32, 6, iw - 32).ops); // 얼굴 옆에 이름, 글은 그 아래
+      const lay = layoutHtml(m.sys ? (m.kind === 'hit' || m.kind === 'boss' || m.kind === 'dead' || m.kind === 'warn' || m.kind === 'dono' ? `<span class="red"><b>${m.text}</b></span>` : `<span class="dim">${m.text}</span>`) : m.who === BOT ? `<span class="botsay">${m.text}</span>` : face ? m.text : `${name} ${m.text}`, ix, face ? 28 : 0, iw);
+      const ops = face ? lay.ops.concat(layoutHtml(name, ix + 32, 6, iw - 32).ops) : lay.ops; // 얼굴 옆에 이름, 글은 그 아래
       const mh = lay.y + 9; // 줄 사이를 띄운다
       const slide = Math.round(mh * Math.max(0, 1 - (now - m.t0) / 0.18)); // 밑에서 올라오기(정수 픽셀)
       yy -= mh;
@@ -1404,7 +1405,7 @@
         ctx.fillStyle = m.who === BOT ? '#2c4a6e' : '#dbeafe'; ctx.fillRect(ix + 2, dy + 3, sw, sh); // 나이트봇은 프로필 바탕과 같은 남색
         if (img) ctx.drawImage(img, sx, sy, sw, sh, ix + 2, dy + 3, sw, sh);
       }
-      for (const o of lay.ops) drawOp(chatOp(o, dy + 2, lit));
+      for (const o of ops) drawOp(chatOp(o, dy + 2, lit));
       if (focus && !m.focus) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, dy - 1, w - 2, mh); } // 나머지는 어둡게
     }
     if (chatFocusOn() && yy > top) { ctx.fillStyle = CHAT_DIM; ctx.fillRect(x + 1, top, w - 2, yy - 1 - top); } // 빈 칸도
@@ -2562,6 +2563,7 @@
       if ((p.guardHp -= dt) <= 0) { p.guardHp = 0; p.guardBreak = true; p.guarding = false; SFX.uiError(); showMsg('마스크가 닳았어요! 고치는 중', 0.9); }
     } else if ((p.guardHp = Math.min(G.time, p.guardHp + G.time / G.repair_time * dt)) >= G.time) p.guardBreak = false;
     if (p.exhaustT > 0) speed *= C.bond.exhaust_speed_mult;
+    if (roomState.cleared && !enemies.length && !bossOut && !floor.tutorial) speed *= P.clear_speed_mult; // 다 잡아 문이 열린 방: 돌아다니기 편하게 빨리 걷는다
     if ((roomState.dust || []).some(d => Math.hypot(p.x - d.x, (p.y - d.y) * 1.6) < d.r)) speed *= C.eraser.slow;
 
     // 이동 기술: 돌진 / 날기
@@ -3689,10 +3691,23 @@
     return (shadeCache[key] = `rgb(${ch(n >> 16)},${ch((n >> 8) & 255)},${ch(n & 255)})`);
   }
   const rgba = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
-  function drawRoom() {
-    const th = floor.theme.tiles;
-    ctx.fillStyle = '#121218';
-    ctx.fillRect(0, 0, W, H);
+  // 방 바닥 · 벽은 그라데이션이 여러 겹이라 매 프레임 칠하면 느리다. 화면 배율 크기로 한 번 그려 두고, 방 · 그림 · 배율이 달라지면 다시 그린다
+  const roomPic = { cv: document.createElement('canvas'), key: '', th: null };
+  function drawRoomPic() {
+    const th = floor.theme.tiles, z = VIEW.z, x0 = RX - 2, y0 = RY - WALL_UP - 2, w = RW + 8, h = RH + WALL_UP + 8;
+    const rbg = ROOM_ICON[room.type] && sprite(`assets/ui/room_bg_${room.type}.png`); // 작은 방: 지도 아이콘과 같은 그림을 바닥에 꽉 차게
+    const art = !rbg && sprite(stageArt(floor.index + 1, room.y));
+    const key = [floor.index, room.type, room.y, !!rbg, !!art, x0, y0, w, h, z].join();
+    if (roomPic.key !== key || roomPic.th !== th) {
+      const main = ctx, cv = roomPic.cv;
+      cv.width = w * z; cv.height = h * z; // 크기를 정하면 지워진다
+      ctx = cv.getContext('2d'); ctx.imageSmoothingEnabled = false; ctx.scale(z, z); ctx.translate(-x0, -y0);
+      try { paintRoom(th, rbg, art); } finally { ctx = main; }
+      roomPic.key = key; roomPic.th = th;
+    }
+    ctx.drawImage(roomPic.cv, x0, y0, w, h);
+  }
+  function paintRoom(th, rbg, art) {
     // 방 둘레 그림자
     ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(RX + 3, RY - WALL_UP + 4, RW, RH + WALL_UP);
     // 벽 윗면(위에서 내려다본 두께): 위는 밝고 아래로 갈수록 어둡게
@@ -3703,13 +3718,11 @@
     const fw = FLOOR.x1 - FLOOR.x0, fh = FLOOR.y1 - FLOOR.y0;
     ctx.fillStyle = '#fafaf9'; ctx.fillRect(FLOOR.x0, FLOOR.y0, fw, fh); // 바닥은 흰 종이 한 장(바둑판 무늬 없음)
     // 원고 그림(tools/make_stage_art.py): 방마다 세 장 중 하나, 스테이지가 오를수록 뚜렷하다. 원본은 2배 크기, 작은 방은 가운데만 보인다
-    const rbg = ROOM_ICON[room.type] && sprite(`assets/ui/room_bg_${room.type}.png`); // 작은 방: 지도 아이콘과 같은 그림을 바닥에 꽉 차게
     if (rbg && rbg.complete && rbg.naturalWidth) {
       const k = Math.max(fw / rbg.naturalWidth, fh / rbg.naturalHeight), sw = fw / k, sh = fh / k;
       ctx.save(); ctx.globalAlpha = C.stage_art_alpha; ctx.imageSmoothingEnabled = true;
       ctx.drawImage(rbg, (rbg.naturalWidth - sw) / 2, (rbg.naturalHeight - sh) / 2, sw, sh, FLOOR.x0, FLOOR.y0, fw, fh); ctx.restore();
     }
-    const art = !rbg && sprite(stageArt(floor.index + 1, room.y));
     if (art) {
       ctx.globalAlpha = floor.index < 2 ? 1 : C.stage_art_alpha; // 콘티 · 스케치의 하늘색 밑그림만 그대로, 나머지는 옅게
       ctx.drawImage(art, (art.width - fw * 2) / 2, (art.height - fh * 2) / 2, fw * 2, fh * 2, FLOOR.x0, FLOOR.y0, fw, fh);
@@ -3757,6 +3770,11 @@
     ctx.fillStyle = 'rgba(0,0,0,0.25)'; ctx.fillRect(FLOOR.x0, FLOOR.y1 - 1, fw, 1);
     // 바깥 테두리
     ctx.strokeStyle = shade(th.wall, -0.5); ctx.lineWidth = 1; ctx.strokeRect(RX + 0.5, RY - WALL_UP + 0.5, RW - 1, RH + WALL_UP - 1);
+  }
+  function drawRoom() {
+    ctx.fillStyle = '#121218';
+    ctx.fillRect(0, 0, W, H);
+    drawRoomPic();
     if (stageObstacle() === 'conti_wall') for (const o of roomState.obs || []) { ctx.fillStyle = '#0c0a09'; ctx.fillRect(Math.round(o.x - o.w / 2), Math.round(o.y - o.h / 2), Math.round(o.w), Math.round(o.h)); } // 콘티 컷 벽: 바닥에 그은 두꺼운 검은 선(발밑에 깔린다)
     drawDoors();
     // 보물 받침대 / 다음 층 구멍
@@ -3940,38 +3958,37 @@
   // 입체 명암을 입힌 사본: 왼쪽 위에서 빛이 온다 — 오른쪽 아래 가장자리와 아래쪽은 그늘, 왼쪽 위 가장자리는 밝게. 스테이지가 오를수록 겹이 늘고 짙다
   // (파일로 열어도 되게 픽셀을 읽지 않고 겹치기만 쓴다. 뒤집어 그릴 그림은 빛도 뒤집어 둔다)
   const lits = new WeakMap();
-  function litSprite(img, cell, size, flip) {
-    const lv = floor.index, k = stageDepth(), u = Math.max(1, Math.round(cell / size)), key = u + (flip ? 'f' : '');
+  function litSprite(img, sx, sy, cell, h, size, flip) { // 그림판에서 그 칸만 잘라 입힌다(처음 나올 때 한 번)
+    const lv = floor.index, k = stageDepth(), u = Math.max(1, Math.round(cell / size)), key = [u, flip ? 1 : 0, sx, sy].join();
     let m = lits.get(img); if (!m || m.lv !== lv) lits.set(img, m = { lv }); // 지난 스테이지 것은 버린다
     if (m[key]) return m[key];
-    const make = () => { const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; return [cv, cv.getContext('2d')]; };
-    const [out, c] = make(), [cv, r] = make(), L = C.stage_light, s = flip ? -1 : 1;
-    c.drawImage(img, 0, 0);
+    const make = () => { const cv = document.createElement('canvas'); cv.width = cell; cv.height = h; return [cv, cv.getContext('2d')]; };
+    const [out, c] = make(), [cv, r] = make(), [src, sc] = make(), L = C.stage_light, s = flip ? -1 : 1;
+    sc.drawImage(img, -sx, -sy); c.drawImage(src, 0, 0);
     const rim = (n, color, a, op) => { // 가장자리에서 안쪽 n점까지 한 점씩 겹쳐 서서히 옅어진다(n < 0이면 오른쪽 아래)
       for (let d = 1; d <= Math.abs(n); d++) { // 그림을 d만큼 밀어 도려내고 남은 띠
         const q = d * u * Math.sign(n);
-        r.globalCompositeOperation = 'copy'; r.drawImage(img, 0, 0); r.globalCompositeOperation = 'source-in'; r.fillStyle = color; r.fillRect(0, 0, cv.width, cv.height);
-        r.globalCompositeOperation = 'destination-out'; r.drawImage(img, q * s, q);
+        r.globalCompositeOperation = 'copy'; r.drawImage(src, 0, 0); r.globalCompositeOperation = 'source-in'; r.fillStyle = color; r.fillRect(0, 0, cv.width, cv.height);
+        r.globalCompositeOperation = 'destination-out'; r.drawImage(src, q * s, q);
         c.globalCompositeOperation = op; c.globalAlpha = a / Math.abs(n); c.drawImage(cv, 0, 0);
       }
     };
     rim(-(4 + Math.round(4 * k)), L.shadow[lv], 0.225 + 0.175 * k, 'multiply');
     rim(3 + Math.round(2 * k), '#ffffff', 0.275 + 0.175 * k, 'overlay');
     c.globalCompositeOperation = 'source-atop'; c.globalAlpha = 1;
-    for (let y = 0; y < img.height; y += cell) for (let x = 0; x < img.width; x += cell) { // 칸마다 왼쪽 위 빛 색 → 오른쪽 아래 그늘 색
-      const g = c.createLinearGradient(flip ? x + cell * 0.8 : x + cell * 0.2, y + cell * 0.1, flip ? x + cell * 0.2 : x + cell * 0.8, y + cell);
-      g.addColorStop(0, rgba(L.light[lv], 0.08 + 0.05 * k)); g.addColorStop(0.45, rgba(L.light[lv], 0)); g.addColorStop(0.5, rgba(L.shadow[lv], 0)); g.addColorStop(1, rgba(L.shadow[lv], 0.1 + 0.09 * k));
-      c.fillStyle = g; c.fillRect(x, y, cell, cell);
-    }
+    // 왼쪽 위 빛 색 → 오른쪽 아래 그늘 색
+    const g = c.createLinearGradient(flip ? cell * 0.8 : cell * 0.2, cell * 0.1, flip ? cell * 0.2 : cell * 0.8, cell);
+    g.addColorStop(0, rgba(L.light[lv], 0.08 + 0.05 * k)); g.addColorStop(0.45, rgba(L.light[lv], 0)); g.addColorStop(0.5, rgba(L.shadow[lv], 0)); g.addColorStop(1, rgba(L.shadow[lv], 0.1 + 0.09 * k));
+    c.fillStyle = g; c.fillRect(0, 0, cell, h);
     return m[key] = out;
   }
   const bossEyes = path => path.replace('.png', '_eyes.png'); // 화난 눈만 있는 시트(tools/make_boss_eyes.py)
   function drawBody(x, footY, size, color, label, opts) {
     let img = sprite(opts.sprite);
-    const dress = (cell, flip) => { // 명암 · 색을 입힌다
-      let m = img;
-      if (opts.lit) m = litSprite(m, cell, size, flip);
-      return opts.tint ? tintSprite(m, opts.tint, opts.tintA) : m;
+    const dress = (sx, sy, cell, h, flip) => { // 명암 · 색을 입힌 칸을 그린다
+      let m = opts.lit ? litSprite(img, sx, sy, cell, h, size, flip) : img;
+      if (opts.tint) m = tintSprite(m, opts.tint, opts.tintA);
+      ctx.drawImage(m, opts.lit ? 0 : sx, opts.lit ? 0 : sy, cell, h, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
     };
     const cast = (sx, sy, cell, flip) => { // 바닥에 비스듬히 드리우는 그림자(빛은 왼쪽 위)
       if (!opts.lit) return;
@@ -3988,7 +4005,7 @@
       ctx.save();
       if (opts.facing < 0) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
       const put = m => ctx.drawImage(m, f * fw, 0, fw, fw, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
-      put(dress(fw, opts.facing < 0));
+      dress(f * fw, 0, fw, fw, opts.facing < 0);
       let eyes = opts.eyes && sprite(bossEyes(opts.sprite));
       if (eyes) {
         if (opts.tint) eyes = tintSprite(eyes, opts.tint, opts.tintA);
@@ -4009,7 +4026,7 @@
       cast(sf.frame * fw, fy, fw, sf.flip);
       ctx.save();
       if (sf.flip) { ctx.translate(x, 0); ctx.scale(-1, 1); ctx.translate(-x, 0); }
-      ctx.drawImage(dress(fw, sf.flip), sf.frame * fw, fy, fw, meta ? fw : img.height, Math.round(x - size / 2), Math.round(cy - size / 2), size, size);
+      dress(sf.frame * fw, fy, fw, meta ? fw : img.height, sf.flip);
       ctx.restore();
       return;
     }
@@ -5304,15 +5321,30 @@
     ctx.restore();
   }
   function pxWidth(str, bold) { let w = 0; for (const ch of str) w += pxAdv(ch); return w + (bold && str ? 1 : 0); }
+  // 글 한 덩어리를 작은 그림으로 만들어 두고 한 번에 찍는다. 글자판(색)마다 따로 모은다
+  const strips = new WeakMap();
+  function pxStrip(sh, str, bold) {
+    let m = strips.get(sh); if (!m) strips.set(sh, m = new Map());
+    const k = (bold ? '1' : '0') + str;
+    let cv = m.get(k);
+    if (!cv) {
+      if (m.size > 300) m.clear(); // 시계 · 점수처럼 계속 바뀌는 글이 쌓이지 않게
+      m.set(k, cv = document.createElement('canvas')); cv.width = pxWidth(str) + PXF.cw + 1; cv.height = PXF.ch;
+      const c = cv.getContext('2d');
+      let x = 0;
+      for (const ch of str) {
+        const i = PXF_AT[ch] != null ? PXF_AT[ch] : PXF_AT['?'], sx = (i % PXF.cols) * PXF.cw, sy = Math.floor(i / PXF.cols) * PXF.ch;
+        for (let b = 0; b <= (bold ? 1 : 0); b++) c.drawImage(sh, sx, sy, PXF.cw, PXF.ch, x + b, 0, PXF.cw, PXF.ch);
+        x += pxAdv(ch);
+      }
+    }
+    return cv;
+  }
   function pxText(str, x, y, color, bold, scale) {
     const sh = fontSheet(color), z = scale || 1;
-    if (!sh) return;
-    for (const ch of str) {
-      const i = PXF_AT[ch] != null ? PXF_AT[ch] : PXF_AT['?'];
-      const sx = (i % PXF.cols) * PXF.cw, sy = Math.floor(i / PXF.cols) * PXF.ch;
-      for (let b = 0; b <= (bold ? 1 : 0); b++) ctx.drawImage(sh, sx, sy, PXF.cw, PXF.ch, x + b * z, y, PXF.cw * z, PXF.ch * z);
-      x += pxAdv(ch) * z;
-    }
+    if (!sh || !str) return;
+    const cv = pxStrip(sh, String(str), bold);
+    ctx.drawImage(cv, x, y, cv.width * z, cv.height * z);
   }
   const PX = { ink: '#1c1917', dim: '#78716c', red: '#b91c1c', paper: '#fafaf9', bar: '#e7e5e4', line: '#0c0a09',
     shadow: '#2a2522', sel: '#fde0dc', selLine: '#dc2626', white: '#ffffff' };
@@ -5323,6 +5355,14 @@
       docCache[html] = new DOMParser().parseFromString(`<div>${html}</div>`, 'text/html').body.firstChild;
     }
     return docCache[html];
+  }
+  // 매 프레임 그리는 채팅용: 같은 글 · 같은 자리면 지난 배치를 다시 쓴다(돌려받은 목록은 고치지 않는다)
+  const layCache = new Map();
+  function layoutHtml(html, x, y, w) {
+    const k = [x, y, w, html].join('|');
+    let l = layCache.get(k);
+    if (!l) { if (layCache.size > 200) layCache.clear(); layCache.set(k, l = layoutDoc(parseDoc(html), x, y, w)); }
+    return l;
   }
   // HTML 조각 → 그리기 목록(글자 · 네모). 단어(띄어쓰기) 단위로 줄을 바꾸고, 너무 긴 단어는 글자 단위로 자른다.
   function layoutDoc(root, x0, y0, w) {

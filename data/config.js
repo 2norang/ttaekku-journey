@@ -10,7 +10,7 @@ GAME_DATA.config = {
   "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.13, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
 
   "player": {
-    "base_move_speed": 80,
+    "base_move_speed": 80, "clear_speed_mult": 1.3,
     "hit_radius": 3.5,
     "invuln_time": 1.0,
     "base_bullet_speed": 180,

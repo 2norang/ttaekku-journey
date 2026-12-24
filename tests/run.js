@@ -323,7 +323,7 @@ test('영구 강화: 사면 조각이 줄고 레벨이 오름, 최대에서 멈�
   eq(s.fragments, 1000 - up.costs.reduce((a, b) => a + b, 0));
   eq(Meta.buy(s, up).ok, false);
 });
-test('소리 설정: 예전 저장은 켜짐 100%, 깨진 값은 고친다', () => { eq(JSON.stringify(Meta.normalize({}).sound.bgm), '{"on":true,"vol":10}'); const s = Meta.normalize({ sound: { sfx: { on: false, vol: 99 }, bgm: { vol: 'x' } } }).sound; eq(s.sfx.on, false); eq(s.sfx.vol, 10); eq(s.bgm.vol, 10); eq(s.voice.on, false); eq(Meta.normalize({ sound: { sfx: { on: false }, voice: { on: true, vol: 3 } } }).sound.voice.vol, 3); });
+test('소리 설정: 배경 음악은 50%로 시작, 깨진 값은 고친다', () => { eq(JSON.stringify(Meta.normalize({}).sound.bgm), '{"on":true,"vol":5}'); eq(Meta.newSave().sound.sfx.vol, 10); eq(Meta.normalize({ sound: { bgm: { on: true, vol: 10 } } }).sound.bgm.vol, 10); const s = Meta.normalize({ sound: { sfx: { on: false, vol: 99 }, bgm: { vol: 'x' } } }).sound; eq(s.sfx.on, false); eq(s.sfx.vol, 10); eq(s.bgm.vol, 5); eq(s.voice.on, false); eq(Meta.normalize({ sound: { sfx: { on: false }, voice: { on: true, vol: 3 } } }).sound.voice.vol, 3); });
 test('예고 공격: 1초(리곰은 0.5초) 보여 준다, 저격 · 회전 · 휘두르기가 다 있다', () => { const S = D.enemies.filter(e => e.strike); S.forEach(e => eq(e.strike.aim, e.name === '리곰' ? 0.5 : 1, e.id)); eq([...new Set(S.map(e => e.strike.type))].sort().join(), 'paint,snipe,spin,swing'); eq(D.enemies.find(e => e.name === '다시마').strike.type, 'snipe'); });
 test('감자깡은 숨은 시간의 2배를 밖에 나와 있다', () => { const P = D.enemies.find(e => e.id === 'ink_blot').params; near(P.up_time, 2 * (P.hide_time + P.telegraph)); });
 test('영구 강화 효과가 런 보너스로', () => {

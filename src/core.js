@@ -219,7 +219,7 @@
   const Meta = {
     newSave() {
       return { codes: {}, fragments: 0, gold: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0,
-        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 10 } }, last: { partner: null, world: 0, difficulty: 'normal' } };
+        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 5 } }, last: { partner: null, world: 0, difficulty: 'normal' } };
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -240,7 +240,7 @@
       for (const [k, v] of Object.entries(raw.options || {})) s.options[k] = !!v;
       for (const k of ['sfx', 'voice', 'bgm']) {
         const o = raw.sound || {}, r = o[k] || (k === 'voice' ? o.sfx : null); // 예전 저장: 목소리는 효과음 값을 물려받는다
-        if (r) s.sound[k] = { on: r.on !== false, vol: typeof r.vol === 'number' && isFinite(r.vol) ? Math.max(0, Math.min(10, Math.round(r.vol))) : 10 };
+        if (r) s.sound[k] = { on: r.on !== false, vol: typeof r.vol === 'number' && isFinite(r.vol) ? Math.max(0, Math.min(10, Math.round(r.vol))) : s.sound[k].vol };
       }
       const last = raw.last || {};
       if (typeof last.partner === 'string') s.last.partner = last.partner;

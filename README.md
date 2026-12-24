@@ -101,7 +101,7 @@
 
 ## 효과음 출처
 
-녹음 효과음은 OpenGameArt에서 CC0로 공개된 자료를 다듬은 것입니다. 휘두르기 · 던지기 바람 소리, 슬라이딩 마찰음, 지우개 고무 소리, 후원 동전 소리, 보스 목소리, 문 소리만 `tools/make_sfx.py`가 계산해 만듭니다(출처 표시 의무 없음, 2026-12-24 확인).
+녹음 효과음은 OpenGameArt에서 CC0로 공개된 자료를 다듬은 것입니다. 휘두르기 · 던지기 바람 소리, 슬라이딩 마찰음, 지우개 고무 소리, 후원 동전 소리, 보스 목소리만 `tools/make_sfx.py`가 계산해 만듭니다(출처 표시 의무 없음, 2026-12-24 확인).
 
 | 소리 | 자료 |
 | --- | --- |
@@ -111,7 +111,7 @@
 | 여우불 | https://opengameart.org/content/catching-fire |
 | 고양이 | https://opengameart.org/content/meow |
 | 저격 | https://opengameart.org/content/gunshot-sound-effect |
-| 도장 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
+| 도장 · 문 | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx |
 
 ## 테스트
 

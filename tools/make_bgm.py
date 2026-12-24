@@ -6,6 +6,7 @@
 import os
 import subprocess
 import sys
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'assets', 'bgm')
@@ -29,15 +30,24 @@ SONGS = {
     'casino': '무한룰렛 땍구 카지노/무한룰렛 땍구 카지노.flac',
     'logoff': '로그오프/로그오프.wav',
     'manja_cafe': '망자카페/망자카페.flac',
+    'mak_hae': 'MC땍꾸 막 해 (Official MV) - 128.MP3',  # 지금은 안 쓴다. '땍꾸 커버곡' 폴더에 있다(실행할 때 그 폴더를 준다)
+    'noisy': 'AI 노래/시끄러운 녀석들 - 128.MP3',  # 스페셜 스테이지 보스판. 마찬가지로 '땍꾸 커버곡' 폴더
     'memory': '마감기억(땍꾸 헌정곡)/마감기억(땍꾸 헌정곡).mp3',
 }
 
 
+def read(path):  # 파일을 직접 읽어 넘긴다: 자모가 나뉜 한글 이름은 ffmpeg가 못 연다
+    folder, want = os.path.split(path)
+    name = next(n for n in os.listdir(folder) if unicodedata.normalize('NFC', n) == unicodedata.normalize('NFC', want))
+    with open(os.path.join(folder, name), 'rb') as f:
+        return f.read()
+
+
 def make(ffmpeg, src, name):
     out = os.path.join(OUT, name + '.mp3')
-    subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', os.path.join(src, SONGS[name]), '-vn', '-map_metadata', '-1',
+    subprocess.run([ffmpeg, '-v', 'error', '-y', '-i', '-', '-vn', '-map_metadata', '-1',
                     '-af', 'silenceremove=start_periods=1:start_threshold=-50dB,loudnorm=I=-16:TP=-1.5',
-                    '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '6', out], check=True)
+                    '-ar', '44100', '-c:a', 'libmp3lame', '-q:a', '6', out], check=True, input=read(os.path.join(src, SONGS[name])))
     return f'{name}: {os.path.getsize(out) / 1e6:.1f}MB'
 
 

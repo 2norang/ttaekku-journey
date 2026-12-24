@@ -1,0 +1,32 @@
+// 마지막 스테이지 뒤의 이야기: 방종 선언 → 큰 문 → 채팅 폭발 → 꽉 찬 화면의 택청자 전원 → 히든: 보스 7명이 한꺼번에(한 번은 반드시 지고, 택청자가 준 백업으로 풀피 부활) → 폭죽 → 울렁이며 캠 화면으로 → 마감 완료.
+// ring: 화면 위(12시)부터 시계방향으로 gap초마다 한 명씩 나타난다. drops: 택청자를 지울 때 하나를 뽑는다(w = 가중치).
+var GAME_DATA = GAME_DATA || {};
+GAME_DATA.finale = {
+  "bgm": { "door": "deadline_end", "crowd": "isekai", "hidden": "noisy" },
+  "arena": { "w": 32, "h": 22 },
+  "crowd": ["doodle_bug", "blank_ghost", "panel_box", "eraser_crumb", "messy_line", "fan_biber", "ink_blot", "smudge", "fan_rolurala", "bubble_mob", "fan_kimeunhui", "slime_sprout", "fan_quokka",
+            "paint_drop", "bucket_turret", "fan_neogulkim", "layer_ghost", "pencil_dart", "slime_horn", "fan_sergeant", "nib_bird", "slime_mask", "fan_sh", "notif_popup", "typo_bug"],
+  "crowd_gap": 0.12,
+  "drops": [{ "kind": "heart", "amount": 0.5, "w": 4 }, { "kind": "clippy", "amount": 1, "w": 4 }, { "kind": "gear", "amount": 1, "w": 2 }],
+  "bosses": ["blank_terror", "deadline_demon", "tangle_lump", "mokbird", "layer_knot", "garyang", "shaky_hand"],
+  "boss_gap": 0.35, "boss_hp": 100, "boss_drops": { "heart": 1, "clippy": 3 },
+  // 첫 판(ambush): time초를 버텨도 합동 공격으로 쓰러지고, 보스 체력은 floor 비율 밑으로 안 내려간다
+  "ambush": { "time": 12, "floor": 0.6 },
+  // 쓰러진 뒤 응원 채팅: [택청자, 한마디]. cheer_gap초마다 하나씩
+  "cheer_gap": 0.4,
+  "cheers": [["fan_quokka", "땍꾸님 일어나요!!"], ["fan_biber", "마감 할 수 있어요!"], ["fan_kimeunhui", "포기하지 마요 ㅠㅠ"], ["fan_rolurala", "우리가 있잖아요!"],
+             ["blank_ghost", "아직 안 끝났어요!"], ["fan_sergeant", "땍꾸 화이팅!!"], ["bubble_mob", "원고 거의 다 왔어요!"], ["slime_mask", "힘내라 땍꾸!"],
+             ["fan_neogulkim", "다시 가 봅시다!"], ["fan_sh", "믿고 있었다고요!"]],
+  "bye": ["택바!", "안녕", "ㅂㅂ"],
+  "flood": ["방종?!", "안 돼", "가지 마요", "벌써요??", "ㄴㄴㄴㄴ", "못 보내", "2부 ㄱㄱ", "땍꾸님!!", "문 잠가", "ㅠㅠㅠㅠ"],
+  "party_time": 6, "wobble_time": 2.4, "off_time": 2.6, "over_time": 9,
+  "talk": {
+    "cheer": [["땍꾸", "야호! 이제 끝! 다 그렸다, 마감 끝!!", { "expr": "smile" }], ["땍꾸", "이제 방종할게요??", { "expr": "smile" }]],
+    "stay": [["택청자들", "이대로 보낼 수 없어!!"], ["땍꾸", "저 진짜 피곤해서 쉬어야 해요...", { "expr": "normal" }], ["택청자들", "저희 상대하시면 곱게 보내 드리죠."]],
+    "rest": [["땍꾸", "알았어요, 조금만 쉬고 2부 켤게요..", { "expr": "normal" }]],
+    "hidden": [["???", "누가 그 말을 믿을까?"], ["매니저들", "끝난 줄 알았지?"]],
+    "scold": [["땍꾸", "아... 마감 해야 하는데... ㅜㅜ", { "expr": "normal" }], ["매니저들", "그러니까 방송을 제때제때 켜야죠! 맨날 피곤하다고 사라지니 ㅎㅎ"], ["매니저들", "다시는 우리들을 무시하지 마시죠."], ["땍꾸", "네... 죄송합니다.", { "expr": "normal" }]],
+    "end": [["땍꾸", "아... 이게 무슨 날벼락이야 ㅎㅎ"], ["땍꾸", "이제 진짜 자러 가야지."], ["땍꾸", "드디어 방종이다 ㅎㅎ 다음에 봐요!! 제발~~", { "voice": "end_bye" }]],
+    "backup": [["택청자들", "혹시 몰라 좀 전에 백업해 두었어요."], ["택청자들", "컨트롤 S 잊지 마세요!"], ["땍꾸", "정말 감사합니다!!", { "expr": "smile" }]]
+  }
+};

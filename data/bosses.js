@@ -42,7 +42,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "tangle_lump", "name": "차세인", "world": 0, "role": "mid",
-    "hp": 58.3, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 220, "capacity": 36,
+    "hp": 55.05, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 220, "capacity": 36,
     "code_family": "damaged", "sprite": "assets/sprites/boss_chasein.png", "color": "#6b7280",
     "phases": [
       {
@@ -55,10 +55,11 @@ GAME_DATA.bosses = [
         ]
       },
       {
-        "hp_from": 0.5, "name": "차세인 · 지우다 만 스케치", "size_mult": 1.15,
+        "hp_from": 0.5, "name": "차세인 · 지우다 만 스케치", "size_mult": 1.15, "sprite": "assets/sprites/boss_chasein2.png", "side_view": true,
         "patterns": [
           {"type": "stack", "count": 6, "radius": 40, "gap": 0.12, "hold": 0.6, "speed": 90, "wait": 1.1},
           {"type": "charge", "telegraph": 0.5, "speed": 200, "time": 0.5, "wait": 0.7},
+          {"type": "leaf_shot", "count": 3, "telegraph": 0.45, "gap": 0.45, "speed": 135, "radius": 7, "range": 340, "wait": 1.1},
           {"type": "seek", "count": 6, "radius": 44, "gap": 0.12, "hold": 0.5, "shot_gap": 0.45, "speed": 82, "turn": 1.4, "seek_time": 2, "zig": {"speed": 75, "time": 0.32}, "fast": {"speed": 150, "turn": 1.0, "seek_time": 1.2}, "wait": 1.2},
           {"type": "ring", "count": 12, "speed": 85, "repeat": 1, "gap": 0.3, "wait": 2.0}
         ]
@@ -66,8 +67,8 @@ GAME_DATA.bosses = [
     ]
   },
   {
-    "id": "shaky_hand", "name": "너굴", "world": 0, "role": "world",
-    "hp": 64, "size": 48, "speed": 28, "contact_damage": 1, "shot_range": 220, "capacity": 60,
+    "id": "shaky_hand", "name": "너굴", "world": 0, "role": "world", "reward": "clippy",
+    "hp": 48.61, "size": 48, "speed": 28, "contact_damage": 1, "shot_range": 220, "capacity": 60,
     "code_family": "damaged", "sprite": "assets/sprites/boss_neogul.png", "color": "#1f2937",
     "move": {"type": "scamper", "speed": 105, "dash": 0.35, "pause": 0.55, "near": 80, "far": 140, "phase_mult": 1.1},
     "video_loop": {"time": 3, "w": 0.36, "h": 0.34},
@@ -95,7 +96,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "mokbird", "name": "목버드", "world": 0, "role": "mid",
-    "hp": 55.5, "size": 48, "speed": 32, "contact_damage": 1, "shot_range": 150, "capacity": 40,
+    "hp": 52.78, "size": 48, "speed": 32, "contact_damage": 1, "shot_range": 150, "capacity": 40,
     "code_family": "noise", "sprite": "assets/sprites/boss_mokbird.png", "color": "#e884cc",
     "move": {"type": "flap", "speed": 75, "height": 16, "bob": 2.5, "near": 60, "far": 130, "leg": 0.9, "phase_mult": 1.2},
     "phases": [
@@ -121,7 +122,7 @@ GAME_DATA.bosses = [
   },
   {
     "id": "layer_knot", "name": "주황문어", "world": 0, "role": "mid",
-    "hp": 60, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 200, "capacity": 44,
+    "hp": 51.01, "size": 48, "speed": 30, "contact_damage": 1, "shot_range": 200, "capacity": 44,
     "code_family": "noise", "sprite": "assets/sprites/boss_jumun.png", "color": "#f97316",
     "move": {"type": "keep_away", "near": 70, "far": 130},
     "phases": [
@@ -150,33 +151,33 @@ GAME_DATA.bosses = [
   },
   {
     "id": "garyang", "name": "가량", "world": 0, "role": "mid",
-    "hp": 64, "size": 52, "speed": 30, "contact_damage": 1, "shot": "gear", "shot_range": 240, "capacity": 46,
+    "hp": 49.62, "size": 52, "speed": 30, "contact_damage": 1, "shot": "gear", "shot_range": 240, "capacity": 46,
     "code_family": "noise", "sprite": "assets/sprites/boss_garyang.png", "color": "#74848e",
     "move": {"type": "keep_away", "near": 60, "far": 120},
     "phases": [
       {
         "hp_from": 1.0, 
         "patterns": [
-          {"type": "aimed_spread", "count": 5, "spread_deg": 16, "speed": 105, "wait": 1.4},
-          {"type": "ring", "count": 12, "speed": 85, "repeat": 2, "gap": 0.3, "wait": 2.0},
-          {"type": "charge", "telegraph": 0.5, "speed": 190, "time": 0.45, "wait": 0.9},
-          {"type": "summon", "enemy": "pencil_dart", "count": 1, "max_adds": 2, "wait": 1.1}
+          {"type": "aimed_spread", "count": 5, "spread_deg": 16, "speed": 52.5, "wait": 2.8},
+          {"type": "ring", "count": 12, "speed": 42.5, "repeat": 2, "gap": 0.6, "wait": 4},
+          {"type": "charge", "telegraph": 1, "speed": 95, "time": 0.9, "wait": 1.8},
+          {"type": "summon", "enemy": "pencil_dart", "count": 1, "max_adds": 2, "wait": 2.2}
         ]
       },
       {
         "hp_from": 0.5, "name": "가량 · 집중선 폭주", "size_mult": 1.15,
         "patterns": [
-          {"type": "ring", "count": 14, "speed": 90, "repeat": 3, "gap": 0.25, "wait": 1.9},
-          {"type": "bounce_ring", "count": 10, "speed": 85, "bounces": 1, "wait": 1.7},
-          {"type": "aimed_spread", "count": 7, "spread_deg": 20, "speed": 115, "wait": 1.3},
-          {"type": "charge", "telegraph": 0.4, "speed": 220, "time": 0.45, "wait": 0.8}
+          {"type": "ring", "count": 14, "speed": 45, "repeat": 3, "gap": 0.5, "wait": 3.8},
+          {"type": "bounce_ring", "count": 10, "speed": 42.5, "bounces": 1, "wait": 3.4},
+          {"type": "aimed_spread", "count": 7, "spread_deg": 20, "speed": 57.5, "wait": 2.6},
+          {"type": "charge", "telegraph": 0.8, "speed": 110, "time": 0.9, "wait": 1.6}
         ]
       }
     ]
   },
   {
     "id": "deadline_demon", "name": "이노랑", "world": 0, "role": "mid",
-    "hp": 58.3, "size": 48, "speed": 24, "contact_damage": 1, "shot_range": 190, "capacity": 28,
+    "hp": 58.33, "size": 48, "speed": 24, "contact_damage": 1, "shot_range": 190, "capacity": 28,
     "code_family": "noise", "sprite": "assets/sprites/boss_inorang.png", "color": "#dc2626",
     "phases": [
       {

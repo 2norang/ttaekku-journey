@@ -7,7 +7,7 @@ const Core = require('../src/core.js');
 
 const ctx = {};
 vm.createContext(ctx);
-for (const f of ['config', 'monsters', 'partners', 'avatar_head', 'masks', 'enemies', 'items', 'bosses', 'worlds', 'tutorial', 'events', 'hub']) {
+for (const f of ['config', 'monsters', 'partners', 'avatar_head', 'masks', 'enemies', 'items', 'bosses', 'worlds', 'tutorial', 'events', 'hub', 'finale']) {
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'data', f + '.js'), 'utf8'), ctx);
 }
 const D = vm.runInContext('GAME_DATA', ctx);
@@ -78,6 +78,14 @@ test('배경 음악: 스테이지마다 한 곡씩 있고, 적힌 파일이 asse
   const B = D.config.bgm, n = D.worlds[0].floors.length;
   eq(B.stages.length, n);
   for (const f of [B.intro, B.roulette, B.over, B.clear, B.boss, ...B.stages]) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
+});
+test('마지막 이야기(data/finale.js): 택청자 · 보스 · 음악이 모두 있고, 소환을 빼도 페이즈마다 패턴이 남음', () => {
+  const F = D.finale, E = Object.fromEntries(D.enemies.map(e => [e.id, e])), B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
+  ok(F.crowd.every(id => E[id] && !/택사단|작은/.test(E[id].name)), '명단');
+  const all = new Set(D.enemies.filter(e => !/택사단|작은/.test(e.name)).map(e => e.id)); eq(F.crowd.length, all.size); ok(F.crowd.every(id => all.delete(id)), '겹침');
+  eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 100);
+  for (const id of F.bosses) ok(B[id].phases.every(p => p.patterns.some(q => q.type !== 'summon')), id);
+  for (const f of Object.values(F.bgm)) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
 });
 test('지도: 왼쪽은 아이템 방, 오른쪽은 룰렛(스테이지마다 하나) · 비밀 방, 상점은 보스 직전 방의 오른쪽', () => {
   for (const f of D.worlds[0].floors) {
@@ -291,7 +299,7 @@ test('코드는 런마다 더해짐', () => {
   eq(s.codes.damaged, 17);
 });
 test('이어하기: 먼저 끝난 판에서 받은 보상은 다시 주지 않는다', () => {
-  const first = { floorsCleared: 3, bossesKilled: 3, fragmentsBonus: 4, codes: { noise: 10 } }, paid = Meta.paidMax(null, first);
+  const first = { floorsCleared: 3, bossesKilled: 3, fragmentsBonus: 4, gold: 6, codes: { noise: 10 } }, paid = Meta.paidMax(null, first);
   eq(JSON.stringify(Meta.unpaid(first, null)), JSON.stringify(first), '처음에는 모두');
   const again = Meta.unpaid({ floorsCleared: 5, bossesKilled: 4, fragmentsBonus: 0, codes: { noise: 7, damaged: 2 } }, paid);
   eq(again.floorsCleared, 2); eq(again.bossesKilled, 1); eq(again.fragmentsBonus, 0); eq(JSON.stringify(again.codes), '{"damaged":2}');
@@ -315,13 +323,18 @@ test('영구 강화: 사면 조각이 줄고 레벨이 오름, 최대에서 멈�
   eq(s.fragments, 1000 - up.costs.reduce((a, b) => a + b, 0));
   eq(Meta.buy(s, up).ok, false);
 });
-test('소리 설정: 예전 저장은 켜짐 100%, 깨진 값은 고친다', () => { eq(JSON.stringify(Meta.normalize({}).sound.bgm), '{"on":true,"vol":10}'); const s = Meta.normalize({ sound: { sfx: { on: false, vol: 99 }, bgm: { vol: 'x' } } }).sound; eq(s.sfx.on, false); eq(s.sfx.vol, 10); eq(s.bgm.vol, 10); });
-test('예고 공격: 1초(리곰은 0.5초) 보여 준다, 저격 · 회전 · 휘두르기가 다 있다', () => { const S = D.enemies.filter(e => e.strike); S.forEach(e => eq(e.strike.aim, e.name === '리곰' ? 0.5 : 1, e.id)); eq([...new Set(S.map(e => e.strike.type))].sort().join(), 'snipe,spin,swing'); eq(D.enemies.find(e => e.name === '다시마').strike.type, 'snipe'); });
+test('소리 설정: 예전 저장은 켜짐 100%, 깨진 값은 고친다', () => { eq(JSON.stringify(Meta.normalize({}).sound.bgm), '{"on":true,"vol":10}'); const s = Meta.normalize({ sound: { sfx: { on: false, vol: 99 }, bgm: { vol: 'x' } } }).sound; eq(s.sfx.on, false); eq(s.sfx.vol, 10); eq(s.bgm.vol, 10); eq(s.voice.on, false); eq(Meta.normalize({ sound: { sfx: { on: false }, voice: { on: true, vol: 3 } } }).sound.voice.vol, 3); });
+test('예고 공격: 1초(리곰은 0.5초) 보여 준다, 저격 · 회전 · 휘두르기가 다 있다', () => { const S = D.enemies.filter(e => e.strike); S.forEach(e => eq(e.strike.aim, e.name === '리곰' ? 0.5 : 1, e.id)); eq([...new Set(S.map(e => e.strike.type))].sort().join(), 'paint,snipe,spin,swing'); eq(D.enemies.find(e => e.name === '다시마').strike.type, 'snipe'); });
 test('감자깡은 숨은 시간의 2배를 밖에 나와 있다', () => { const P = D.enemies.find(e => e.id === 'ink_blot').params; near(P.up_time, 2 * (P.hide_time + P.telegraph)); });
 test('영구 강화 효과가 런 보너스로', () => {
   const s = Meta.normalize({ fragments: 3, upgrades: { start_hp: 2, shop_discount: 2, start_bits: 1 } });
   const b = Meta.bonuses(s, D.hub.upgrades);
   eq(s.fragments, 38, '없어진 강화 환불'); eq(Meta.normalize(s).fragments, 38, '환불은 한 번'); near(b.shop_discount, 0.2); eq(b.start_bits, 5);
+});
+test('상점 강화: 셋 다 3단계, 할인은 최대 30%', () => { eq(D.hub.upgrades.length, 3); D.hub.upgrades.forEach(u => eq(u.costs.length, 3, u.id)); const b = Meta.bonuses(Meta.normalize({ upgrades: { shop_discount: 3, start_bits: 3, steady: 3 } }), D.hub.upgrades); near(b.shop_discount, 0.3); eq(b.start_bits, 15); ok(b.steady > 0); });
+test('남은 골드: 모이고, 기록 조각으로 바꾸고, 이어하기로 두 번 받지 않는다', () => {
+  let s = Meta.commitRun(Meta.normalize({ gold: 3 }), { gold: 14 }, MCFG).save; eq(s.gold, 17); const o = Meta.exchange(s, 3, 5); eq(o.ok, true); eq(o.save.gold, 2); eq(o.save.fragments, 3); eq(Meta.exchange(o.save, 1, 5).ok, false); eq(Meta.exchange(s, 0, 5).ok, false);
+  eq(Meta.unpaid({ gold: 20 }, Meta.paidMax(null, { gold: 14 })).gold, 6); eq(Meta.unpaid({ gold: 9 }, { gold: 14 }).gold, 0);
 });
 test('이벤트 · 거점 데이터 형식', () => eq(validateData(D).length, 0, validateData(D).join(', ')));
 test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => {
@@ -341,7 +354,7 @@ test('원고 1화: 정해진 지도 · 웨이브 · 강좌 · 이야기', () => 
 });
 test('보스의 화난 눈 시트: 보스마다 있고 보스 그림과 크기가 같음', () => {
   const size = p => { const b = fs.readFileSync(path.join(__dirname, '..', p)); return [b.readUInt32BE(16), b.readUInt32BE(20)].join('x'); };
-  for (const b of D.bosses) eq(size(b.sprite.replace('.png', '_eyes.png')), size(b.sprite), b.name);
+  for (const b of D.bosses) { eq(size(b.sprite.replace('.png', '_eyes.png')), size(b.sprite), b.name); for (const ph of b.phases) if (ph.sprite) { const [w, h] = size(ph.sprite).split('x').map(Number); eq(h, +size(b.sprite).split('x')[1], b.name + ' 변신'); eq(w, h * (ph.side_view ? 8 : 4), b.name + ' 변신 칸'); ok(D.masks[ph.sprite], b.name + ' 변신 마스크'); } }
 });
 test('콘티 컷 벽: 그림의 컷 테두리 위에만 서고, 문 · 방 가운데를 막지 않고, 모두 막아도 길이 이어진다', () => {
   const O = D.config.obstacles.conti_wall, T = D.config.tile, hw = (D.config.room_tiles.w - 2) * T / 2, hh = (D.config.room_tiles.h - 2) * T / 2;

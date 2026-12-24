@@ -1,6 +1,6 @@
 """땍꾸 시트에 태클(대시) 자세를 넣는다: 표정마다 마지막 줄(22번) 한 줄, 5방향.
 
-실행: python tools/make_ttaekku_slide.py  → assets/sprites/ttaekku.png (여러 번 돌려도 같다. make_ttaekku.py가 끝날 때도 부른다)
+실행: python tools/make_ttaekku_slide.py  → assets/ref/ttaekku_80.png (여러 번 돌려도 같다. make_ttaekku.py가 끝날 때도 부른다)
 - 머리는 서기 칸 그대로 옮기고(머리띠가 그대로 맞게 세워 둔다), 몸통은 서기 칸을 뒤로 눕힌다
 - 다리 · 짚은 팔은 시트의 바지 · 신발 색으로 새로 그린다: 한 다리는 가는 쪽으로 쭉, 한 다리는 접어서 깐다
 """
@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SRC = os.path.join(ROOT, 'assets', 'sprites', 'ttaekku.png')
+SRC = os.path.join(ROOT, 'assets', 'ref', 'ttaekku_80.png')
 S, BASE, EXPRS = 80, 22, 3
 K = (0, 0, 5)
 JEAN = [(47, 56, 74), (43, 52, 70), (22, 28, 42)]      # 밝음 · 보통 · 그늘
@@ -120,7 +120,7 @@ def main():
         rows += [block, np.concatenate([slide(block[:S, d * S:d * S + S], d) for d in range(5)], axis=1)]
     Image.fromarray(np.concatenate(rows)).save(SRC)
     import subprocess
-    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'make_avatar_head.py')], check=True)  # 머리띠 자리 다시 재기
+    subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'shade_ttaekku.py')], check=True)  # 명암 · 5% 키우기 → 게임 시트
 
 
 if __name__ == '__main__':

@@ -5,19 +5,19 @@
 <title>땍꾸 마감 탈출 대소동</title>
 <link rel="icon" href="assets/icon.png?v=2">
 <style>
-  html, body { margin: 0; height: 100%; background: #0b0b10; overflow: hidden; }
+  html, body { margin: 0; height: 100%; background: #0b0b10; overflow: hidden; cursor: url(assets/ui/cursor.png) 1 1, default; } /* 메뉴 커서: 검은 화살표 */
   body { display: flex; align-items: center; justify-content: center; font-family: "Malgun Gothic", sans-serif; }
   #wrap { position: relative; }
   #game { display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #000; }
   #info { position: absolute; left: 0; right: 0; top: 0; pointer-events: none; color: #e5e7eb;
           text-shadow: 0 1px 0 #000, 0 -1px 0 #000, 1px 0 0 #000, -1px 0 0 #000; }
-  #info .row { position: absolute; white-space: nowrap; line-height: 1.2; }
+  #info .row { position: absolute; white-space: nowrap; line-height: 1.2; color: #f2f2f2; text-shadow: none; } /* 회색 작업 화면 위의 글자 */
   #info .lcd { color: #1c1917; text-shadow: none; }
   #info .small { font-size: 0.8em; }
   #info .tiny { font-size: 0.62em; }
   #info .row.wrap { white-space: normal; line-height: 1.45; }
-  #info .menu { color: #c8c8c8; letter-spacing: 0.02em; }
-  #info .ttl { color: #a3a3a3; }
+  #info .menu { color: #e4e4e4; letter-spacing: 0.02em; }
+  #info .ttl { color: #c8c8c8; }
   #info .lec { color: #f5f5f4; }
   #info .tip { color: #1c1917; text-shadow: none; }
   #info .bubble { position: absolute; width: max-content; max-width: 17em; box-sizing: border-box; padding: 0.55em 0.8em; background: #fff; color: #1c1917; text-shadow: none;
@@ -39,23 +39,22 @@
   #talk.chat .who { background: #6366f1; }
   #talk .say { font-size: 1.1em; }
   #talk .next { text-align: right; font-size: 0.7em; color: #9ca3af; }
-  .sw { float: right; width: 2.3em; height: 1.15em; border-radius: 0.6em; background: #dc2626; position: relative; margin-top: 0.1em; }
+  .sw { float: right; width: 2.3em; height: 1.15em; border-radius: 0.6em; background: #aaa8a8; position: relative; margin-top: 0.1em; }
   .sw.on { background: #16a34a; }
   .sw i { position: absolute; top: 0.14em; left: 0.16em; width: 0.87em; height: 0.87em; border-radius: 50%; background: #fff; }
   .sw.on i { left: auto; right: 0.16em; }
   #msg { position: absolute; left: 0; right: 0; text-align: center; pointer-events: none; color: #ffffff;
          text-shadow: 0 0.12em 0 #b91c1c, 0.08em 0 0 #000, -0.08em 0 0 #000, 0 -0.08em 0 #000, 0 0.2em 0 #000; font-weight: 900; }
-  #help { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #9ca3af; pointer-events: none;
-          text-shadow: 0 1px 0 #000; }
-  /* 창 셋의 같은 겉모습: 어두운 테두리 · 신호등 제목 줄 · LCD 바탕 */
+  #help { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; color: #c8c8c8; pointer-events: none; }
+  /* 창 셋의 같은 겉모습: 맥 창(신호등 제목 줄 · 둥근 모서리 · 밝은 회색 바탕), 강조색은 붉은색 */
   #screen, #evo, #panel {
-    background: #fafaf9; color: #1c1917;
-    border: 0.25em solid #0c0a09; border-top: 1.3em solid #e7e5e4; box-shadow: 0 0 0 0.12em #0c0a09, 0.35em 0.35em 0 rgba(0,0,0,0.55);
-    background-image: radial-gradient(circle at 0.9em -0.65em, #ef4444 0.28em, transparent 0.3em), radial-gradient(circle at 1.7em -0.65em, #f59e0b 0.28em, transparent 0.3em), radial-gradient(circle at 2.5em -0.65em, #22c55e 0.28em, transparent 0.3em);
-    background-origin: border-box; background-clip: border-box;
+    color: #1c1917; border: 1px solid rgba(0,0,0,0.3); border-radius: 0.8em;
+    box-shadow: 0 1.2em 3em rgba(0,0,0,0.55), 0 0.3em 0.8em rgba(0,0,0,0.35);
+    background: radial-gradient(circle at 1.1em 0.95em, #ff5f57 0.36em, transparent 0.39em), radial-gradient(circle at 2.35em 0.95em, #febc2e 0.36em, transparent 0.39em), radial-gradient(circle at 3.6em 0.95em, #28c840 0.36em, transparent 0.39em), linear-gradient(#e2e0e0 0 1.9em, #bdbbbb 1.9em calc(1.9em + 1px), #ececec 0);
   }
+  #evo:has(.macwin) { box-shadow: 0 1.2em 3em rgba(0,0,0,0.55), 0 0.3em 0.8em rgba(0,0,0,0.35), 0 0 0 100vmax rgba(0,0,0,0.6); } /* ESC 창: 뒤는 어둡게 */
   /* 거점 · 타이틀 · 결과 화면 */
-  #screen { display: none; position: absolute; padding: 0.8em 1em; line-height: 1.55; }
+  #screen { display: none; position: absolute; padding: 2.6em 1em 0.8em; line-height: 1.55; }
   #screen.hub { left: 54%; right: 3%; top: 8%; max-height: 80%; overflow: hidden; }
   #screen.title { left: 0; right: 0; top: 66%; text-align: center; background: none; border: 0; box-shadow: none; color: #fff; }
   #screen.title .logo { font-size: 3em; font-weight: 900; letter-spacing: 0.06em; color: #fff;
@@ -81,11 +80,16 @@
   #screen .detail { flex: 1; font-size: 0.9em; }
   #screen .blink { animation: blink 1s steps(2) infinite; }
   @keyframes blink { 50% { opacity: 0.2; } }
-  #evo { display: none; position: absolute; left: 6%; right: 6%; top: 10%; padding: 1em; text-align: center; }
+  #evo { display: none; position: absolute; left: 6%; right: 6%; top: 10%; padding: 2.7em 1em 1em; text-align: center; }
   #evo .title { font-weight: bold; margin-bottom: 0.6em; letter-spacing: 0.05em; }
   #evo .cards { display: flex; gap: 0.8em; justify-content: center; }
-  #evo .card { flex: 1; max-width: 32%; border: 0.15em solid #a8a29e; padding: 0.6em; text-align: left; background: #fff; }
-  #evo .card.sel { border-color: #0c0a09; background: rgba(220,38,38,0.1); box-shadow: 0 0 0 0.15em #dc2626; }
+  #evo .card { flex: 1; max-width: 32%; border: 0.12em solid #cfcdcd; border-radius: 0.5em; padding: 0.6em; text-align: left; background: #fff; box-shadow: 0 0.08em 0.25em rgba(0,0,0,0.2); }
+  #evo .card.sel { border-color: #dc2626; background: #fdeceb; box-shadow: 0 0 0 0.13em #dc2626; }
+  /* 누를 수 있는 카드에 커서를 올리면 붉게 */
+  #evo .card[style*="pointer-events"] { transition: background 0.12s, border-color 0.12s, box-shadow 0.12s; }
+  #evo .card[style*="pointer-events"]:hover { border-color: #dc2626; background: #fbd5d1; }
+  #evo .card[style*="pointer-events"]:hover .name { color: #b91c1c; }
+  #evo .card[style*="pointer-events"]:active { background: #f5b5ae; }
   #evo .card.locked { opacity: 0.5; }
   #evo .awaken { font-size: 2.1em; line-height: 1.4; }
   #evo .awaken .locked { opacity: 0.75; }
@@ -97,27 +101,63 @@
   #evo .shopbox { font-size: 1.5em; }
   #evo .shopbox .top { display: flex; justify-content: space-between; align-items: center; margin: -0.3em -0.4em 0; padding: 0 0.4em 0.4em; border-bottom: 0.1em solid #d6d3d1; color: #57534e; letter-spacing: 0.06em; }
   #evo .shopbox .gold { color: #a16207; font-weight: bold; font-size: 1.2em; letter-spacing: 0; }
+  #evo .shopbox .cards { gap: 0.55em; }
   #evo .shopbox .slot { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  #evo .shopbox .rank { font-size: 1.1em; line-height: 1.7; color: #44403c; }
-  #evo .shopbox .card { border: 0.08em solid #d6d3d1; border-radius: 0.5em; box-shadow: 0 0.12em 0.35em rgba(0,0,0,0.22); }
+  #evo .shopbox .rank { font-size: 1.1em; line-height: 1.6; color: #44403c; }
+  #evo .shopbox .card { border: 0.08em solid #e7e5e4; border-radius: 0.5em; box-shadow: 0 0.12em 0.4em rgba(0,0,0,0.25); }
   #evo .shopbox .slot .card { flex: 1; max-width: none; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   #evo .shopbox .card.sel { border-color: #dc2626; background: #fff; box-shadow: 0 0 0 0.18em #dc2626; }
-  #evo .shopbox .pic { display: flex; justify-content: center; align-items: center; height: 5em; border-bottom: 0.08em solid #e7e5e4; }
-  #evo .shopbox .pic span { font-size: 2.6em; margin: 0 !important; }
-  #evo .shopbox .pic img { width: 3.6em; height: 3.6em; image-rendering: pixelated; }
-  #evo .shopbox .body { flex: 1; display: flex; flex-direction: column; padding: 0.4em 0.7em 0.5em; }
-  #evo .shopbox .kind { color: #2563a8; font-size: 0.8em; }
-  #evo .shopbox .name { font-size: 1.05em; }
-  #evo .shopbox .sub { word-break: keep-all; }
-  #evo .shopbox .price { margin-top: auto; padding-top: 0.3em; font-weight: bold; color: #4d7c0f; }
+  #evo .shopbox .card.sold .pic, #evo .shopbox .card.sold .sub { opacity: 0.45; }
+  #evo .shopbox .pic { display: flex; justify-content: center; align-items: center; aspect-ratio: 1; background-image: radial-gradient(circle at 35% 28%, rgba(255,255,255,0.85), rgba(255,255,255,0) 62%), radial-gradient(rgba(0,0,0,0.1) 22%, transparent 24%); background-size: auto, 0.6em 0.6em; }
+  #evo .shopbox .pic.pack { margin: 0 0.5em 0.5em 0; box-shadow: 0 0 0 0.07em #78716c, 0.2em 0.2em 0 0 #fff, 0.2em 0.2em 0 0.07em #78716c, 0.4em 0.4em 0 0 #fff, 0.4em 0.4em 0 0.07em #78716c; }
+  #evo .shopbox .pic span { font-size: 4em; margin: 0 !important; }
+  #evo .shopbox .pic img { width: 5.4em; height: 5.4em; image-rendering: pixelated; }
+  #evo .shopbox .body { flex: 1; position: relative; display: flex; flex-direction: column; padding: 0.4em 0.6em 0.5em; border-top: 0.08em solid #e7e5e4; }
+  #evo .shopbox .kind { color: #2f6f9f; font-size: 0.8em; }
+  #evo .shopbox .name { font-size: 1.05em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #evo .shopbox .sub { word-break: keep-all; margin-bottom: 0.5em; font-size: 0.78em; color: #57534e; }
+  #evo .shopbox .by { display: flex; align-items: center; gap: 0.35em; margin-top: auto; font-size: 0.85em; }
+  #evo .shopbox .by i { width: 1.6em; height: 1.6em; border-radius: 50%; background-color: #e7e5e4; background-size: auto 2.4em; background-repeat: no-repeat; image-rendering: pixelated; }
+  #evo .shopbox .got { display: flex; align-items: center; gap: 0.3em; margin-top: 0.35em; font-size: 0.8em; }
+  #evo .shopbox .got svg { width: 0.95em; height: 0.95em; fill: #1c1917; }
+  #evo .shopbox .price { font-weight: bold; color: #4d9a06; }
   #evo .shopbox .price.lack { color: #b91c1c; }
   #evo .shopbox .price.off { color: #78716c; }
+  #evo .shopbox .star { position: absolute; right: 0.4em; bottom: 0.4em; width: 1.9em; height: 1.9em; fill: none; stroke: #a8a29e; stroke-width: 1.8; }
+  #evo .shopbox .sold .star { fill: #facc15; stroke: #ca8a04; }
+  #evo .shopbox .card.out { max-width: none; margin-top: 0.7em; padding: 0.4em; text-align: center; background: #b91c1c; border-color: #7f1d1d; color: #fff; }
+  #evo .shopbox .card.out:hover { background: #ef4444; }
+  #evo .shopbox .card.out:hover .name { color: #fff; }
+  #evo .shopbox .card.out.sel { background: #dc2626; border-color: #fff; box-shadow: 0 0 0 0.18em #0c0a09; }
   #evo .shopbox .note { min-height: 1.4em; margin-top: 0.3em; font-weight: bold; color: #b91c1c; }
   #evo .shopbox .foot { margin-top: 0.1em; }
-  #evo .shopbox .card.out { max-width: none; margin-top: 0.6em; padding: 0.4em; text-align: center; background: #b91c1c; border-color: #7f1d1d; color: #fff; }
-  #evo .shopbox .card.out.sel { background: #dc2626; border-color: #fff; box-shadow: 0 0 0 0.18em #0c0a09; }
   #evo .foot { margin-top: 0.8em; color: #78716c; font-size: 0.8em; }
-  #panel { display: none; position: absolute; left: 3%; top: 10%; width: 38%; padding: 0.6em 0.8em; pointer-events: none; line-height: 1.5; }
+  /* ESC 창: 맥 시스템 설정처럼 왼쪽 사이드바 · 오른쪽 둥근 묶음 */
+  #evo:has(.macwin) { left: 11%; right: 11%; top: 6%; padding: 1.95em 0 0; text-align: left; word-break: keep-all; }
+  #evo .macwin { display: flex; font-size: 2em; }
+  #evo .macwin .side { flex: none; width: 8.5em; box-sizing: border-box; padding: 0.7em 0.5em; background: #dcdada; border-right: 1px solid #c4c2c2; border-radius: 0 0 0 0.4em; }
+  #evo .macwin .nav { display: flex; align-items: center; gap: 0.5em; padding: 0.3em 0.5em; border-radius: 0.4em; }
+  #evo .macwin .nav:hover { background: #cfcdcd; }
+  #evo .macwin .nav.on { background: #dc2626; color: #fff; font-weight: bold; }
+  #evo .macwin .nav svg { width: 1.35em; height: 1.35em; border-radius: 0.3em; fill: #fff; }
+  #evo .macwin .main { flex: 1; min-width: 0; padding: 0.6em 1.2em 0.6em; }
+  #evo .macwin .title { text-align: center; }
+  #evo .macwin .cards .card { max-width: none; padding: 0.45em 0.7em; }
+  #evo .macwin .gt { margin: 0.6em 0 0.25em 0.5em; font-size: 0.85em; font-weight: bold; color: #78716c; }
+  #evo .macwin .group { background: #fff; border: 1px solid #d6d3d1; border-radius: 0.5em; overflow: hidden; }
+  #evo .macwin .group .row { display: flex; align-items: center; max-width: none; padding: 0.32em 0.8em; border: 0; border-radius: 0; box-shadow: none; }
+  #evo .macwin .group .row + .row { border-top: 1px solid #e7e5e4; }
+  #evo .macwin .group .row.sel { background: #fdeceb; box-shadow: inset 0 0 0 0.12em #dc2626; }
+  #evo .macwin .lb { flex: 1; }
+  #evo .macwin .sw { float: none; flex: none; margin: 0; }
+  #evo .macwin .pc { width: 3.4em; margin-right: 0.8em; text-align: right; color: #78716c; }
+  #evo .macwin .slide { position: relative; display: flex; width: 9em; height: 1.2em; }
+  #evo .macwin .slide::before, #evo .macwin .slide u { content: ''; position: absolute; left: 0; top: 0.48em; width: 100%; height: 0.24em; border-radius: 0.12em; background: #d6d3d1; }
+  #evo .macwin .slide u { background: #dc2626; }
+  #evo .macwin .slide.off u { background: #a8a29e; }
+  #evo .macwin .slide b { position: absolute; top: 0.1em; width: 1em; height: 1em; margin-left: -0.5em; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px #a8a29e, 0 0.08em 0.2em rgba(0,0,0,0.3); }
+  #evo .macwin .slide i { position: relative; flex: 1; }
+  #panel { display: none; position: absolute; left: 3%; top: 10%; width: 38%; padding: 2.4em 0.8em 0.6em; pointer-events: none; line-height: 1.5; }
   #panel .ptitle { font-weight: bold; color: #b91c1c; border-bottom: 0.1em solid #1c1917; margin: 0.4em 0 0.2em; }
   #panel .ptitle:first-child { margin-top: 0; }
   #panel .dim { color: #78716c; font-size: 0.85em; }
@@ -132,22 +172,24 @@
   <div id="evo"></div>
   <div id="screen"></div>
   <div id="talk"></div>
-  <div id="help">이동 WASD · 펜 쏘기 마우스 왼쪽 · 마스크 마우스 오른쪽(끌어서 탄막기) · 펜 1 · 지우개 E(탄 지우기) · 퀵마스크 Q(적 묶기) · 클리핑 마스크 통과 Shift(꾹) · 대시 Space · 외침 C · 페인트통 F · 필살기 R(클리피 10개) · 나가기 ESC · 저장 Ctrl+S(층마다 한 번) · 지도 Tab · 일시정지 P · 소리 M</div>
+  <div id="help">이동 WASD · 펜 쏘기 마우스 왼쪽 · 마스크 마우스 오른쪽(끌어서 탄막기) · 펜 1 · 지우개 E(탄 지우기) · 퀵마스크 Q(적 묶기) · 클리핑 마스크 통과 Shift(꾹) · 대시 Space · 외침 C · 페인트통 F · 필살기 R(클리피 10개) · 나가기 ESC · 저장 Ctrl+S(층마다 한 번) · 지도 Tab · 소리 M</div>
 </div>
 <script src="data/config.js?v=20261224fast"></script>
 <script src="data/monsters.js?v=20261219bubble2"></script>
-<script src="data/partners.js?v=20261219bubble2"></script>
-<script src="data/avatar_head.js?v=20261219bubble2"></script>
-<script src="data/masks.js?v=20261220tutorial"></script>
-<script src="data/enemies.js?v=20261223fuse12"></script>
+<script src="data/partners.js?v=20261224hero"></script>
+<script src="data/avatar_head.js?v=20261224hero"></script>
+<script src="data/masks.js?v=20261224hero"></script>
+<script src="data/enemies.js?v=20261224imgdono"></script>
 <script src="data/items.js?v=20261222gain"></script>
-<script src="data/bosses.js?v=20261223every"></script>
-<script src="data/worlds.js?v=20261222walls"></script>
-<script src="data/tutorial.js?v=20261222bond"></script>
+<script src="data/bosses.js?v=20261224neogul"></script>
+<script src="data/worlds.js?v=20261224neogul"></script>
+<script src="data/finale.js?v=20261224off"></script>
+<script src="data/tutorial.js?v=20261224shift3"></script>
 <script src="data/events.js?v=20261219bubble2"></script>
-<script src="data/hub.js?v=20261219bubble2"></script>
-<script src="data/font.js?v=20261223every"></script>
-<script src="src/core.js?v=20261224cuts"></script>
-<script src="src/game.js?v=20261224title"></script>
+<script src="data/hub.js?v=20261224shop"></script>
+<script src="data/font.js?v=20261224shop"></script>
+<script src="data/sfx.js?v=20261224sfx"></script>
+<script src="src/core.js?v=20261224shop"></script>
+<script src="src/game.js?v=20261224sfx"></script>
 </body>
 </html>

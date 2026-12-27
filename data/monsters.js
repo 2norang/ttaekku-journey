@@ -7,14 +7,14 @@ GAME_DATA.monsters = [
     "attacks": { "shot": "펜촉 콕", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "stats": { "hp": 5, "speed": 100, "attack": 100, "fire_rate": 100, "range": 100 },
     "shot": "single",
-    "sprite": "assets/sprites/zik.png", "size": 32, "color": "#b4532a"
+    "sprite": "assets/sprites/ttaekku.png", "size": 32, "color": "#b4532a"
   },
   {
     "id": "flareback", "name": "연재 땍꾸", "stage": 2, 
     "attacks": { "shot": "펜촉 두 줄", "melee": "외침 말풍선", "lob": "페인트통 던지기" },
     "stats": { "hp": 5, "speed": 105, "attack": 140, "fire_rate": 110, "range": 110 },
     "shot": "double",
-    "sprite": "assets/sprites/flareback.png", "size": 32, "color": "#c2410c"
+    "sprite": "assets/sprites/ttaekku.png", "size": 32, "color": "#c2410c"
   },
   {
     "id": "volcano", "name": "깔끔 펜선", "stage": 3, 
@@ -22,7 +22,7 @@ GAME_DATA.monsters = [
     "style": "펜선이 적을 꿰뚫는다(관통 2)",
     "stats": { "hp": 5, "speed": 100, "attack": 180, "fire_rate": 105, "range": 120 },
     "shot": "pierce2",
-    "sprite": "assets/sprites/volcano.png", "size": 48, "color": "#9a3412"
+    "sprite": "assets/sprites/ttaekku.png", "size": 48, "color": "#9a3412"
   },
   {
     "id": "corona_drake", "name": "펜선 장인", "stage": 4, 
@@ -30,7 +30,7 @@ GAME_DATA.monsters = [
     "style": "세 갈래 펜선이 적을 꿰뚫는다(관통 · 3줄)",
     "stats": { "hp": 5, "speed": 110, "attack": 230, "fire_rate": 115, "range": 130 },
     "shot": "pierce_spread3",
-    "sprite": "assets/sprites/corona_drake.png", "size": 48, "color": "#ea580c"
+    "sprite": "assets/sprites/ttaekku.png", "size": 48, "color": "#ea580c"
   },
   {
     "id": "bluefuse", "name": "디지털 브러시", "stage": 3, 
@@ -38,7 +38,7 @@ GAME_DATA.monsters = [
     "style": "브러시 탄이 적을 따라간다(유도 2발)",
     "stats": { "hp": 5, "speed": 110, "attack": 170, "fire_rate": 100, "range": 140 },
     "shot": "homing_double",
-    "sprite": "assets/sprites/bluefuse.png", "size": 48, "color": "#1e3a8a"
+    "sprite": "assets/sprites/ttaekku.png", "size": 48, "color": "#1e3a8a"
   },
   {
     "id": "thermal_run", "name": "거친 붓 · 각성 작가", "stage": 3, 
@@ -46,6 +46,6 @@ GAME_DATA.monsters = [
     "style": "커피 각성! 붓질이 넓게 퍼진다(범위 5줄)",
     "stats": { "hp": 5, "speed": 105, "attack": 200, "fire_rate": 120, "range": 110 },
     "shot": "spread5",
-    "sprite": "assets/sprites/thermal_run.png", "size": 48, "color": "#3f1d1d"
+    "sprite": "assets/sprites/ttaekku.png", "size": 48, "color": "#3f1d1d"
   }
 ];

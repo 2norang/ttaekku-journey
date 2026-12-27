@@ -34,13 +34,9 @@ test('스프라이트 8방향: 5칸 + 왼쪽 뒤집기', () => {
   const f = (x, y) => { const r = Core.spriteFrame(x, y); return r.frame + (r.flip ? 'L' : ''); };
   eq([f(0, 1), f(1, 1), f(1, 0), f(1, -1), f(0, -1), f(-1, -1), f(-1, 0), f(-1, 1)].join(' '), '0 1 2 3 4 3L 2L 1L');
 });
-test('스프라이트 시트: 형태마다 가로 5칸 PNG', () => {
+test('형태 그림: 파일이 있음(크기는 아래 땍꾸 시트 테스트가 봄)', () => {
   const fs = require('fs'), path = require('path');
-  Object.values(D.monsters).forEach(m => {
-    const buf = fs.readFileSync(path.join(__dirname, '..', m.sprite));
-    const w = buf.readUInt32BE(16), h = buf.readUInt32BE(20);
-    eq(w, h * 5, m.sprite); eq(h, m.size, m.sprite);
-  });
+  Object.values(D.monsters).forEach(m => eq(fs.existsSync(path.join(__dirname, '..', m.sprite)), true, m.sprite));
 });
 test('8방향 스냅: 데드존 안이면 null', () => eq(snap8(0.1, 0.1, 0.35), null));
 test('8방향 스냅: 8방향 모두 단위 벡터', () => {

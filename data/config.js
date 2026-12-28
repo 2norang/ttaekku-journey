@@ -7,7 +7,7 @@ GAME_DATA.config = {
   "room_tiles": { "w": 17, "h": 27 },
   "small_rooms": { "treasure": { "w": 7, "h": 7 }, "shop": { "w": 7, "h": 9 }, "event": { "w": 7, "h": 7 }, "curse": { "w": 7, "h": 7 }, "secret": { "w": 7, "h": 7 }, "roulette": { "w": 7, "h": 7 } },
   "item_margin": 20,
-  "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.13, "jackpot_bits": 20, "heal": 0.5, "spin_time": 1.6 },
+  "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.06, "jackpot_bits": 13, "heal": 0.5, "spin_time": 1.6 },
 
   "player": {
     "base_move_speed": 88, "clear_speed_mult": 1.3,
@@ -49,7 +49,7 @@ GAME_DATA.config = {
   "guard": { "time": 2.5, "repair_time": 4, "speed_mult": 0.875 },
   "shout": { "windup": 0.12, "cooldown": 2, "speed": 230, "life": 4, "radius": 11, "damage_mult": 1.3, "knockback": 170 },
   "deadline_lines": { "fx_time": 1.8 },
-  "clippy": { "need": 10, "enemy_chance": 0.4, "boss": 3 },
+  "clippy": { "need": 10, "enemy_chance": 0.25, "sure_chance": 0.625, "boss": 2 },
   "vape": { "time": 10, "slow": 0.1 },
   "donations": {
     "every": [13, 21], "first_delay": 6,
@@ -57,6 +57,7 @@ GAME_DATA.config = {
     "pictures": ["assets/dono/pic1.png", "assets/dono/pic2.png", "assets/dono/pic3.png", "assets/dono/pic4.png"], "spin_time": 1.8, "result_time": 1.6,
     "amounts": [1000, 2000, 5000, 10000, 50000],
     "videos": ["ㅋㅋㅋ 고양이 영상", "마감송 30초", "땍꾸 레전드 모음", "응원 영상", "원고 하는 법(?)"],
+    "boss_heal_chance": 0.5,
     "roulette": [
       { "label": "연사 2배", "stat": "fire_rate", "mult": 2, "time": 10, "good": true },
       { "label": "공격력 1.5배", "stat": "attack", "mult": 1.5, "time": 10, "good": true },
@@ -125,16 +126,16 @@ GAME_DATA.config = {
   },
 
   "drops": {
-    "enemy_bit_chance": 0.4, "enemy_bits": 1, "boss_bits": 10, "boss_add_heart_chance": 0.2,
+    "enemy_bit_chance": 0.25, "enemy_bits": 1, "boss_bits": 6, "boss_add_heart_chance": 0.1,
     "boss_scatter": { "spots": 4, "gap": 80, "center": 48, "edge": 22, "spread": 14, "fly": 0.6, "arc": 46 },
-    "room_clear_chance": 0.35,
+    "room_heart": { "rooms": 2, "amount": 0.5 },
+    "room_clear_chance": 0.22,
     "small_scale": 2,
     "room_clear_spot": { "from_door": 48, "radius": 16 },
     "room_clear_table": [
       { "kind": "bits", "amount": 3, "w": 5 },
-      { "kind": "heart", "amount": 1, "w": 3 },
-      { "kind": "key", "amount": 1, "w": 2 },
-      { "kind": "item", "item": "iced_americano", "amount": 1, "w": 3 }
+      { "kind": "key", "amount": 1, "w": 3 },
+      { "kind": "item", "item": "iced_americano", "amount": 1, "w": 5 }
     ],
     "pickup_radius": 9,
     "magnet": { "radius": 30, "speed": 260 }
@@ -142,11 +143,11 @@ GAME_DATA.config = {
 
   "shop": {
     "item_price": 15, "heal_price": 6, "clippy_price": 1, "clippy_amount": 2, "heal_amount": 1,
-    "boost": { "price": 10, "stat": "attack", "mult": 1.25, "time": 60 },
-    "focus": { "price": 15, "stat": "bond", "mult": 1.43 },
-    "clock": { "price": 18, "stat": "cooldown", "mult": 0.7 },
+    "boost": { "price": 10, "stat": "attack", "mult": 1.125, "time": 60 },
+    "focus": { "price": 15, "stat": "bond", "mult": 1.176 },
+    "clock": { "price": 18, "stat": "cooldown", "mult": 0.85 },
     "curse_hp_cost": 1,
-    "secret_bits": 10
+    "secret_bits": 6
   },
 
   "virtue_labels": { "low_hp_attack_up": "체력 1칸 이하일 때 공격력 +30%" },
@@ -212,7 +213,7 @@ GAME_DATA.config = {
                        "cuts": [[[29, 241, 454, 550]], [[30, 222, 450, 571]], [[30, 60, 453, 731]], [[30, 235, 450, 561]], [[32, 93, 450, 696]], [[29, 222, 453, 572]], [[33, 247, 449, 549]], [[34, 46, 345, 548], [190, 483, 447, 741]], [[29, 112, 447, 683]]] },
     "scribble":      { "label": "작업 장비", "solid": "all", "push": 0.65, "hp": 10, "count": [4, 6], "sizes": [24, 32, 40, 48],
                        "icons": ["mech_keyboard", "mouse", "pen_tablet"],
-                       "loot": { "chance": 0.5, "table": [{ "kind": "bits", "amount": 1, "w": 6 }, { "kind": "bits", "amount": 2, "w": 2 }, { "kind": "heart", "amount": 1, "w": 2 }] } },
+                       "loot": { "chance": 0.25, "table": [{ "kind": "bits", "amount": 1, "w": 6 }, { "kind": "bits", "amount": 2, "w": 2 }] } },
     "ink_bottle":    { "label": "잉크병", "solid": "all", "push": 0.7, "hp": 8, "w": 24, "h": 22, "count": [3, 4],
                        "pool": { "r": 18, "time": 6, "damage": 0.5, "enemy_dmg": 1.5, "color": "#0b0a12" } },
     "paint_bucket":  { "label": "물감 양동이", "solid": "all", "push": 0.6, "hp": 8, "w": 28, "h": 22, "count": [3, 4],

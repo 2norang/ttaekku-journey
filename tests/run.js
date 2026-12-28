@@ -210,7 +210,7 @@ test('머리띠 기믹: 나중에 주운 머리띠가 이긴다', () => {
 test('속성 · 원소는 없앴다', () => ok(!/"(attribute|element|elements|attributes|main_attribute)":/.test(JSON.stringify(D))));
 test('아이템 효과: 배율은 곱한다 · 최대 하트는 안 늘어남 · 관통 · 몰입 · 외침 · 클리피', () => {
   const m = itemMods(['pen_tablet', 'reference_book', 'herman_miller', 'wrist_guard', 'ring_light', 'nc_headphones', 'stream_mic', 'left_hand_device', 'stream_deck'], IT);
-  near(m.attack, 1.2 * 1.1); ok(!Object.values(IT).some(it => it.effects.some(ef => ef.type === 'max_hp'))); D.monsters.forEach(f => eq(f.stats.hp, 5)); eq(m.pierce, 1); near(m.bond, 1.3); near(m.melee, 1.4); near(m.clippy_need, 0.75 * 0.85);
+  near(m.attack, 1.1 * 1.05); ok(!Object.values(IT).some(it => it.effects.some(ef => ef.type === 'max_hp'))); D.monsters.forEach(f => eq(f.stats.hp, 5)); eq(m.pierce, 1); near(m.bond, 1.15); near(m.melee, 1.2); near(m.clippy_need, 0.875 * 0.9);
 });
 test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘는 적은 제자리에서 닿는다', () => {
   for (const e of D.enemies) {
@@ -223,8 +223,8 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
 });
 test('난이도: 모든 적 체력 79.2% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.792); ok(D.config.enemy_bullet.reload_per_extra > 0); });
 test('도감: 보스 패턴마다 이름이 있다', () => { for (const b of D.bosses) for (const ph of b.phases) for (const p of ph.patterns) ok(D.config.pattern_labels[p.type], b.id + ' ' + p.type); ok(!D.config.options.auto_fire, '자동 사격은 뺐다'); });
-test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.item_chance, 0.25); eq(R.jackpot_chance, 0.12); eq(R.heal_chance, 0.13); eq(R.heal, 0.5); eq(R.jackpot_bits, 20); near(1 - R.item_chance - R.jackpot_chance - R.heal_chance, 0.5); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
-test('에너지 드링크: 이동 속도 2배', () => eq(itemMods(['energy_drink'], IT).speed, 2));
+test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.item_chance, 0.25); eq(R.jackpot_chance, 0.12); eq(R.heal_chance, 0.06); eq(R.heal, 0.5); eq(R.jackpot_bits, 13); near(1 - R.item_chance - R.jackpot_chance - R.heal_chance, 0.57); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
+test('에너지 드링크: 이동 속도 +50%', () => eq(itemMods(['energy_drink'], IT).speed, 1.5));
 test('아이템 태그 개수', () => { const t = itemTags(['pen_tablet', 'pen_display', 'energy_drink'], IT); eq(t.gear, 2); eq(t.caffeine, 1); });
 test('적이 태어나는 자리: 방 전체에 고르고, 땍꾸 곁은 피한다', () => {
   const R = { x0: 0, y0: 0, x1: 272, y1: 304 }, me = { x: 136, y: 290 }, quad = [0, 0, 0, 0];
@@ -389,7 +389,7 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   for (const x of f) for (const id of x.enemies) ok([].concat(...x.waves).includes(id), x.name + ': ' + id + ' 웨이브에 한 번은 나옴');
   // 7스테이지에는 오가가 나오지 않는다(너굴이 부르는 나체도 오가를 부르지 않는다), 1스테이지에는 비옹
   ok(E0.notif_popup.params.child !== 'typo_bug', '나체가 오가를 부름'); ok(f[0].enemies.includes('layer_ghost'), '콘티에 비옹');
-  const SC = D.config.obstacles.scribble; ok(SC.icons.every(id => D.item_icons.order.includes(id)) && SC.sizes.length >= 3 && SC.loot.table.some(x => x.kind === 'heart'), '소재 장애물');
+  const SC = D.config.obstacles.scribble; ok(SC.icons.every(id => D.item_icons.order.includes(id)) && SC.sizes.length >= 3 && SC.loot.table.every(x => x.kind === 'bits'), '소재 장애물');
   // 미는 장애물: 컷 칸 선만 빼고 모두 밀린다
   f.forEach(x => { if (x.obstacle !== 'conti_wall') ok(D.config.obstacles[x.obstacle].push > 0, x.obstacle + ' 밀기'); });
   // 보스로 나오는 캐릭터(이름이 같은 적)는 일반 방 · 웨이브에 다시 나오지 않는다

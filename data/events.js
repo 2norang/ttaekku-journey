@@ -10,7 +10,7 @@ GAME_DATA.events = [
       { "label": "열쇠로 열기", "cost": { "keys": 1 },
         "outcomes": [ { "w": 1, "text": "안에 물건이 들어 있습니다.", "give": { "item": true } } ] },
       { "label": "억지로 부수기 (체력 1)", "cost": { "hp": 1 },
-        "outcomes": [ { "w": 1, "text": "부서진 틈으로 골드가 쏟아집니다.", "give": { "bits": 8 } } ] },
+        "outcomes": [ { "w": 1, "text": "부서진 틈으로 골드가 쏟아집니다.", "give": { "bits": 5 } } ] },
       { "label": "그냥 간다", "cost": {}, "outcomes": [ { "w": 1, "text": "", "give": {} } ] }
     ]
   },
@@ -21,7 +21,7 @@ GAME_DATA.events = [
       { "label": "마신다", "cost": {},
         "outcomes": [ { "w": 1, "text": "몸이 가벼워졌습니다.", "give": { "heal": 99 } } ] },
       { "label": "병에 담아 판다", "cost": {},
-        "outcomes": [ { "w": 1, "text": "골드로 바꿨습니다.", "give": { "bits": 6 } } ] }
+        "outcomes": [ { "w": 1, "text": "골드로 바꿨습니다.", "give": { "bits": 4 } } ] }
     ]
   },
   {

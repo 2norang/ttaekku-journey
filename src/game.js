@@ -1179,9 +1179,12 @@
   function donoAmount() { const A = C.donations.amounts; return pick(A).toLocaleString(); }
   // 룰렛이 돈 각도로 못 16개를 지날 때마다 소리를 낸다: 빠를 때는 타라라락, 멈출수록 느려진다(룰렛 방 · 룰렛 후원)
   function spinTick(s, ang) { const n = Math.floor(ang / (Math.PI / 8)); if (n !== s.pin) { if (s.pin != null) SFX.wheel(); s.pin = n; } }
+  // 룰렛 후원의 칸: 체력 칸은 보스 방에서만, boss_heal_chance 확률로 들어간다. 도는 동안 바뀌지 않게 wheel.segs에 담아 둔다
+  function donoSegs() { const D2 = C.donations, heal = room.type === 'boss' && Math.random() > 1 - D2.boss_heal_chance; return D2.roulette.filter(r => !r.heal || heal); }
+  const wheelSegs = wl => wl.segs || C.donations.roulette;
   function donoAngle(wl) {
     const k = Math.min(1, wl.t / C.donations.spin_time), ease = 1 - Math.pow(1 - k, 3);
-    return (-Math.PI / 2 - (wl.pick + 0.5) * (Math.PI * 2 / C.donations.roulette.length) + Math.PI * 2 * 5) * ease;
+    return (-Math.PI / 2 - (wl.pick + 0.5) * (Math.PI * 2 / wheelSegs(wl).length) + Math.PI * 2 * 5) * ease;
   }
   function updateDono(dt) {
     const D2 = C.donations;
@@ -1189,7 +1192,7 @@
     if (dono.wheel) {
       const w = dono.wheel; w.t += dt;
       if (!w.done) spinTick(w, donoAngle(w));
-      if (!w.done && w.t >= D2.spin_time) { w.done = true; applyRoulette(w.pick); }
+      if (!w.done && w.t >= D2.spin_time) { w.done = true; applyRoulette(wheelSegs(w)[w.pick]); }
       if (w.t >= D2.spin_time + D2.result_time) dono.wheel = null;
     }
     const fight = room.type !== 'start' && roomState.spawned && !roomState.cleared && enemies.length > 0;
@@ -1212,18 +1215,18 @@
       dono.video = { t: D2.video_time, max: D2.video_time, who, amt, cx, cy, title: pick(D2.videos) };
       chatEvent(`${who}님 영상 후원 ${amt}원: ${dono.video.title}`, 'dono'); voice('dono');
     } else {
-      dono.wheel = { t: 0, pick: Math.floor(Math.random() * D2.roulette.length), who, amt, done: false };
+      const segs = donoSegs();
+      dono.wheel = { t: 0, segs, pick: Math.floor(Math.random() * segs.length), who, amt, done: false };
       chatEvent(`${who}님 룰렛 후원 ${amt}원! 돌립니다`, 'dono'); voice('dono'); voice('roulette_spin', true);
     }
   }
   // 대사 · 진화 · 선택 메뉴가 열리면 후원 창은 바로 끝낸다(돌던 룰렛은 결과만 적용). 창이 남아 게임이 멈춘 것처럼 보이지 않게
   function closeDono() {
-    if (dono.wheel && !dono.wheel.done) applyRoulette(dono.wheel.pick);
+    if (dono.wheel && !dono.wheel.done) applyRoulette(wheelSegs(dono.wheel)[dono.wheel.pick]);
     dono.video = null; dono.wheel = null;
     dono.next = Math.max(dono.next, C.donations.first_delay);
   }
-  function applyRoulette(i) {
-    const r = C.donations.roulette[i];
+  function applyRoulette(r) {
     if (r.stat) run.buffs.push({ id: 'roulette', name: `룰렛 ${r.label}`, stat: r.stat, mult: r.mult, t: r.time, max: r.time });
     if (r.heal) player.hp = Math.min(maxHp(), player.hp + r.heal);
     chatEvent(`룰렛 결과: ${r.label}${r.time ? ` (${r.time}초)` : ''}`, r.good ? 'clear' : 'warn');
@@ -1267,12 +1270,12 @@
       ctx.fillStyle = PX.selLine; ctx.fillRect(x, y + h - 8, Math.round(w * (1 - v.t / v.max)), 8);
     }
     const wl = dono.wheel;
-    if (wl) { // 룰렛: 가운데 위. 칸 6개가 돌다가 멈추고, 결과 글자
-      const D2 = C.donations, n = D2.roulette.length, R = 38, cx = VP.x + Math.round(VP.w / 2), cy = VP.y + 52 + R;
+    if (wl) { // 룰렛: 가운데 위. 칸들이 돌다가 멈추고, 결과 글자
+      const segs = wheelSegs(wl), n = segs.length, R = 38, cx = VP.x + Math.round(VP.w / 2), cy = VP.y + 52 + R;
       const ang = donoAngle(wl);
       ctx.fillStyle = PX.line; ctx.beginPath(); ctx.arc(cx, cy, R + 3, 0, Math.PI * 2); ctx.fill();
       for (let i = 0; i < n; i++) {
-        ctx.fillStyle = D2.roulette[i].good ? (i % 2 ? '#fde68a' : '#fef3c7') : (i % 2 ? '#fecaca' : '#e5e7eb');
+        ctx.fillStyle = segs[i].good ? (i % 2 ? '#fde68a' : '#fef3c7') : (i % 2 ? '#fecaca' : '#e5e7eb');
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.arc(cx, cy, R, ang + i * Math.PI * 2 / n, ang + (i + 1) * Math.PI * 2 / n); ctx.closePath(); ctx.fill();
         const mid = ang + (i + 0.5) * Math.PI * 2 / n;
         ctx.fillStyle = PX.ink; ctx.fillRect(Math.round(cx + Math.cos(mid) * R * 0.62) - 2, Math.round(cy + Math.sin(mid) * R * 0.62) - 2, 4, 4);
@@ -1283,7 +1286,7 @@
       ctx.fillStyle = PX.selLine; ctx.fillRect(cx - Math.round(hw / 2), cy - R - 26, hw, 15);
       pxText(head, cx - Math.round(hw / 2) + 5, cy - R - 25, PX.white, true);
       if (wl.done) {
-        const r = D2.roulette[wl.pick], s = `${r.label}${r.time ? ` ${r.time}초` : ''}!`, sw = pxWidth(s, true) * 2 + 12;
+        const r = segs[wl.pick], s = `${r.label}${r.time ? ` ${r.time}초` : ''}!`, sw = pxWidth(s, true) * 2 + 12;
         const rx = cx + R + 10; // 결과: 룰렛 오른쪽(아래의 땍꾸를 가리지 않게)
         ctx.fillStyle = PX.line; ctx.fillRect(rx - 1, cy - 15, sw + 2, 30);
         ctx.fillStyle = r.good ? '#fde68a' : '#fecaca'; ctx.fillRect(rx, cy - 14, sw, 28);
@@ -2009,6 +2012,11 @@
       const d = Core.pickWeighted(run.rng, C.drops.room_clear_table);
       roomState.pickups.push({ x: FCX, y: FLOOR.y1 - C.drops.room_clear_spot.from_door, kind: d.kind, amount: d.amount, item: d.item, big: true }); // 아래 입구 앞에
     }
+    if (room.type === 'normal' && !floor.tutorial) { // 하트: 일반 방 rooms개마다 한 번, 그중 아무 방에서나
+      const H = C.drops.room_heart, n = floor.heartN = floor.heartN == null ? 0 : floor.heartN + 1;
+      if (n % H.rooms === 0) floor.heartAt = Math.floor(run.rng() * H.rooms);
+      if (n % H.rooms === floor.heartAt) roomState.pickups.push({ x: FCX - 28, y: FLOOR.y1 - C.drops.room_clear_spot.from_door, kind: 'heart', amount: H.amount, big: true });
+    }
   }
 
   // ---------- 골드 · 열쇠 · 체력 · 클리피 줍기 ----------
@@ -2087,7 +2095,7 @@
     return { ok: true, text: `${slotInfo(sl)[0]} 구매!` };
   }
   const slotInfo = sl => sl.kind === 'item' ? [ITEM[sl.item].name, ITEM[sl.item].desc] : sl.kind === 'heal' ? ['체력 회복', `하트 ${C.shop.heal_amount}칸을 채움`]
-    : sl.kind === 'boost' ? ['한정판 펜촉', `${C.shop.boost.time}초 동안 공격력 +${Math.round((C.shop.boost.mult - 1) * 100)}%. 사는 순간부터 닳으니 바로 보스에게`]
+    : sl.kind === 'boost' ? ['한정판 펜촉', `${C.shop.boost.time}초 동안 공격력 +${+((C.shop.boost.mult - 1) * 100).toFixed(1)}%. 사는 순간부터 닳으니 바로 보스에게`]
     : sl.kind === 'focus' ? ['노이즈캔슬 헤드셋', `몰입 게이지가 차는 시간 -${Math.round((1 - 1 / C.shop.focus.mult) * 100)}% (영구)`]
     : sl.kind === 'clock' ? ['타이머', `모든 스킬 쿨타임 -${Math.round((1 - C.shop.clock.mult) * 100)}% (영구)`]
     : ['클리피로 바꾸기', `골드 ${C.shop.clippy_price}개를 클리피 ${C.shop.clippy_amount}개로. ${clippyNeed()}개를 모으면 필살기 R`];
@@ -3838,7 +3846,7 @@
     splashes.push({ x: e.x, y: e.y, r: F.radius * 0.8, t: 0.25, color: '#facc15' }, { x: e.x, y: e.y, r: F.radius * 0.45, t: 0.18, color: '#ef4444' });
     SFX.hurt(); thud(1.6, true);
     e.dead = true; clearEnemyBullets(e);
-    if (e.def.half_clippy && e.hp <= e.maxHp / 2) dropAt(e.x, e.y, 'clippy', 1);
+    if (e.def.half_clippy && e.hp <= e.maxHp / 2 && run.rng() < C.clippy.sure_chance) dropAt(e.x, e.y, 'clippy', 1);
   }
   function drawFuses() { // 터지기 warn초 전부터: 붉은 반경 위에 진한 원이 차오른다
     for (const e of enemies) {
@@ -3869,11 +3877,11 @@
       startBossOut(e); // 보상은 흩어진 뒤에(scatterRewards)
     } else {
       if (e.cast) dropFinale(e);
-      else if (room.type === 'boss') { // 보스 방의 부하: 클리피는 반드시, 하트 한 개는 가끔
-        dropAt(e.x + 10, e.y + 3, 'clippy', 1);
+      else if (room.type === 'boss') { // 보스 방의 부하: 클리피는 절반쯤, 하트 한 개는 가끔
+        if (run.rng() < C.clippy.sure_chance) dropAt(e.x + 10, e.y + 3, 'clippy', 1);
         if (run.rng() < C.drops.boss_add_heart_chance) dropAt(e.x - 8, e.y, 'heart', 1);
       }
-      else if (e.def.half_clippy) dropAt(e.x, e.y, 'clippy', 1); // 나체는 반드시 클리피, 골드는 없음
+      else if (e.def.half_clippy) { if (run.rng() < C.clippy.sure_chance) dropAt(e.x, e.y, 'clippy', 1); } // 나체는 클리피만, 골드는 없음
       else {
         if (run.rng() < C.drops.enemy_bit_chance) dropAt(e.x, e.y, 'bits', C.drops.enemy_bits);
         if (run.rng() < C.clippy.enemy_chance) dropAt(e.x + 10, e.y + 3, 'clippy', 1);
@@ -6295,7 +6303,7 @@
   // 아이템 탭: 소재(D.items) 다음에 소재장터 소모품과 바닥에서 줍는 것. [그림 id, 이름, 분류, 설명, 얻는 곳]
   const DEX_GOODS = [
     ...['boost', 'focus', 'clock'].map(k => [k, ...slotInfo({ kind: k }), '소재장터']).map(([k, name, desc, at]) => [k, name, C.shop[k].time ? '소모품 · 사면 바로 씀' : '장비 · 이번 판 내내', desc, at]),
-    ['heart', '하트', '회복', '닳은 하트를 채움', '방을 다 지웠을 때 · 작업 장비를 부쉈을 때 · 룰렛 방 · 소재장터'],
+    ['heart', '하트', '회복', '닳은 하트를 채움', '방을 다 지웠을 때(방 2개에 반 개) · 룰렛 방 · 소재장터 · 보스 방'],
     ['coin', '골드', '재화', '소재장터와 룰렛 방에서 씀. 판이 끝나면 남은 만큼 모여서 작업실 상점에서 기록 조각을 삼', '적 · 보스 · 작업 장비를 부쉈을 때 · 룰렛 방'],
     ['clippy', '클리피', '재화', `${C.clippy.need}개를 모으면 필살기 R`, '적 · 보스 · 소재장터에서 골드로 바꾸기'],
     ['key', '열쇠', '재화', '이벤트 방에서 열쇠로 여는 선택지에 씀', '방을 다 지웠을 때 · 이벤트 방']
@@ -6757,7 +6765,8 @@
     }
     ctx.globalAlpha = 1;
   }
-  function dropFinale(e) { // 택청자: 하트 반 개 · 클리피 · 장비 중 하나
+  function dropFinale(e) { // 택청자: drop_chance로 하트 반 개 · 클리피 · 장비 중 하나
+    if (run.rng() >= FIN.drop_chance) return;
     const list = DIFF.no_items ? FIN.drops.filter(d => d.kind !== 'gear') : FIN.drops, d = Core.pickWeighted(run.rng, list);
     roomState.pickups.push({ ...inFloor(e.x, e.y, 8), kind: d.kind, amount: d.amount, item: d.kind === 'gear' ? drawItem() : undefined });
   }

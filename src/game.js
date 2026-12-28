@@ -6547,8 +6547,6 @@
     drawBody(Math.round(focusX), H - 34, 168, '#000', '', { sprite: PARTNER.avatar || MON[PARTNER.start_monster].sprite, facing: 1, dir: { x: 1, y: 1 }, row: idleRow(PARTNER.avatar) }); // 시트 2배(정수배)
   }
 
-  // 아직 한 판도 안 했고 모드도 안 바꾼 사람: 오프닝에서 작업실을 거치지 않고 스토리 모드 콘티로 바로 간다
-  const firstPlay = () => !save.runs && !save.checkpoint && !!C.difficulty[save.last.difficulty].story;
   function frameScreens(dt) {
     time += dt;
     if (mode === 'result') canvas.style.cursor = ''; // 게임 중에 숨긴 커서를 돌려놓는다
@@ -6568,7 +6566,7 @@
       if (sub) mid(sub, H * 0.05 + (logo ? logo.height * 2 : 0) + 2, 1);
       if (press && Math.floor(time * 2) % 2 === 0) mid(press, H - 14 - press.height * 2, 2); // 시작 안내는 아래쪽 가운데에서 깜빡인다
       if (bgmBlocked) { const s = '아무 키나 누르면 노래가 나와요'; outlineText(s, Math.round((W - pxWidth(s, true)) / 2), H - 70, PX.white); } // 시작 안내 바로 위
-      if (menuKeys().ok) { if (firstPlay()) newRun(randomSeed()); else goHub(); }
+      if (menuKeys().ok) goHub();
     } else if (mode === 'hub') {
       helpEl.style.visibility = 'hidden'; // 게임 조작 안내는 원정 중에만
       if (hub.page !== hub.shown) { hub.shown = hub.page; hub.pageT = 0; } // 쪽이 바뀌면 다시 떠오른다

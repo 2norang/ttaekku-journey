@@ -9,7 +9,7 @@ GAME_DATA.finale = {
   "crowd_gap": 0.12,
   "drop_chance": 0.65, "drops": [{ "kind": "heart", "amount": 0.5, "w": 4 }, { "kind": "clippy", "amount": 1, "w": 5 }, { "kind": "gear", "amount": 1, "w": 4 }],
   "bosses": ["blank_terror", "deadline_demon", "tangle_lump", "mokbird", "layer_knot", "garyang", "shaky_hand"],
-  "boss_gap": 0.35, "boss_hp": 100, "boss_drops": { "heart": 1, "clippy": 2 },
+  "boss_gap": 0.35, "boss_hp": 120, "boss_drops": { "heart": 1, "clippy": 2 },
   // 첫 판(ambush): time초를 버텨도 합동 공격으로 쓰러지고, 보스 체력은 floor 비율 밑으로 안 내려간다
   "ambush": { "time": 12, "floor": 0.6 },
   // 쓰러진 뒤 응원 채팅: [택청자, 한마디]. cheer_gap초마다 하나씩

@@ -79,7 +79,7 @@ test('마지막 이야기(data/finale.js): 택청자 · 보스 · 음악이 모�
   const F = D.finale, E = Object.fromEntries(D.enemies.map(e => [e.id, e])), B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
   ok(F.crowd.every(id => E[id] && !/택사단|작은/.test(E[id].name)), '명단');
   const all = new Set(D.enemies.filter(e => !/택사단|작은/.test(e.name)).map(e => e.id)); eq(F.crowd.length, all.size); ok(F.crowd.every(id => all.delete(id)), '겹침');
-  eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 100);
+  eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 120);
   for (const id of F.bosses) ok(B[id].phases.every(p => p.patterns.some(q => q.type !== 'summon')), id);
   for (const f of Object.values(F.bgm)) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
 });
@@ -221,7 +221,7 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
   }
   for (const b of D.bosses) ok(b.shot_range > 0, b.id + ' 사거리');
 });
-test('난이도: 모든 적 체력 79.2% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.792); ok(D.config.enemy_bullet.reload_per_extra > 0); });
+test('난이도: 모든 적 체력 95.04% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.9504); ok(D.config.enemy_bullet.reload_per_extra > 0); });
 test('도감: 보스 패턴마다 이름이 있다', () => { for (const b of D.bosses) for (const ph of b.phases) for (const p of ph.patterns) ok(D.config.pattern_labels[p.type], b.id + ' ' + p.type); ok(!D.config.options.auto_fire, '자동 사격은 뺐다'); });
 test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.item_chance, 0.25); eq(R.jackpot_chance, 0.12); eq(R.heal_chance, 0.06); eq(R.heal, 0.5); eq(R.jackpot_bits, 13); near(1 - R.item_chance - R.jackpot_chance - R.heal_chance, 0.57); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
 test('에너지 드링크: 이동 속도 +50%', () => eq(itemMods(['energy_drink'], IT).speed, 1.5));

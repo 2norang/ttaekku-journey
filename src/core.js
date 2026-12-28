@@ -219,7 +219,7 @@
   const Meta = {
     newSave() {
       return { codes: {}, fragments: 0, gold: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0,
-        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 5 } }, last: { partner: null, world: 0, difficulty: 'normal' } };
+        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 5 } }, last: { partner: null, world: 0, difficulty: 'story' } }; // 처음에는 스토리 모드
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {

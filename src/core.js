@@ -41,6 +41,8 @@
   }
 
   const Evolution = {
+    // 짝 형태(partner.twins)는 앞의 형태와 같은 자리로 친다
+    mainForm(partner, id) { const t = Object.entries(partner.twins || {}).find(([, twin]) => twin === id); return t ? t[0] : id; },
     // 루트의 형태 순서: 시작 형태 + route.forms
     chain(partner, routeName) {
       const route = partner.routes[routeName];
@@ -50,7 +52,7 @@
     // 지금 형태보다 한 단계 위 형태. 없으면 null.
     nextForm(partner, routeName, currentId) {
       const chain = Evolution.chain(partner, routeName);
-      const i = chain.indexOf(currentId);
+      const i = chain.indexOf(Evolution.mainForm(partner, currentId));
       if (i < 0 || i + 1 >= chain.length) return null;
       return chain[i + 1];
     }
@@ -76,6 +78,14 @@
   }
 
   // R(x0~x1, y0~y1) 안에 점 n개를 고르게: 칸으로 나눠 칸마다 하나씩, 칸 안에서는 무작위. avoid에서 minD 안쪽 칸은 건너뛴다
+  // 종류마다 mult배가 되게 더할 적: 종류마다 (mult - 1)배씩, 반 마리 남은 종류는 무작위로 골라 전체 수를 맞춘다
+  function extraByType(rng, ids, mult) {
+    const count = {}, out = []; for (const id of ids) count[id] = (count[id] || 0) + 1;
+    const rest = [];
+    for (const id in count) { const v = count[id] * (mult - 1), n = Math.floor(v + 1e-9); for (let i = 0; i < n; i++) out.push(id); if (v - n > 1e-9) rest.push(id); }
+    const total = Math.round(ids.length * (mult - 1));
+    return out.concat(shuffle(rng, rest).slice(0, Math.max(0, total - out.length)));
+  }
   function spreadPoints(rng, R, n, margin, avoid, minD) {
     const x0 = R.x0 + margin, y0 = R.y0 + margin, w = R.x1 - margin - x0, h = R.y1 - margin - y0;
     for (let k = n; ; k++) {
@@ -93,12 +103,16 @@
   const OPPOSITE = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
   const DungeonGenerator = {
-    // 작은 방(보물 · 이벤트 · 저주 · 룰렛 · 비밀)을 무작위 차례로 고르게 흩는다: 빈 줄 사이마다 작은 방 줄이 거의 같은 수로 들어간다.
+    // 작은 방(보물 · 이벤트 · 저주 · 룰렛 · 비밀)을 고르게 흩는다(보물은 앞쪽, 이벤트는 뒤쪽, 나머지는 무작위 차례): 빈 줄 사이마다 작은 방 줄이 거의 같은 수로 들어간다.
     // 시작 · 보스 줄에는 없고, 상점은 늘 보스 직전 줄. 왼쪽 · 오른쪽은 원래 자리대로
     spreadSides(rows, rng) {
       const body = rows.slice(1, -1), sides = [];
       for (const r of body) for (const x of [0, 2]) if (r[x] !== '.' && r[x] !== '$') sides.push([r[x], x]);
-      shuffle(rng, sides).push(['$', 2]);
+      shuffle(rng, sides);
+      const t = sides.findIndex(s => s[0] === 'T'), e = () => sides.findIndex(s => s[0] === 'E');
+      if (t > 1) { const k = Math.floor(rng() * 2); [sides[t], sides[k]] = [sides[k], sides[t]]; } // 보물은 앞쪽 두 자리 안에
+      if (e() >= 0) sides.push(...sides.splice(e(), 1)); // 이벤트는 상점 바로 앞(후반부)
+      sides.push(['$', 2]);
       const groups = body.length - sides.length + 1, n = sides.length;
       const sizes = shuffle(rng, Array.from({ length: groups }, (_, i) => Math.floor(n / groups) + (i < n % groups ? 1 : 0)));
       const order = sizes.flatMap((k, i) => [...(i ? [null] : []), ...sides.splice(0, k)]);
@@ -148,7 +162,7 @@
       const byForm = new Map();
       for (const [routeName, route] of Object.entries(partner.routes)) {
         const chain = [partner.start_monster].concat(route.forms);
-        const i = chain.indexOf(currentId);
+        const i = chain.indexOf(Evolution.mainForm(partner, currentId));
         if (i < 0 || i + 1 >= chain.length) continue;
         const formId = chain[i + 1];
         const always = routeName === 'normal';
@@ -162,8 +176,13 @@
         c.reasons.push(entry);
         if (ok && !c.available) { c.available = true; c.route = routeName; }
       }
-      const list = [...byForm.values()];
+      const twins = partner.twins || {};
+      const list = [...byForm.values()].flatMap(c => twins[c.formId] ? [c, { ...c, formId: twins[c.formId] }] : [c]);
       for (const c of list) if (!c.route) c.route = c.reasons[0].route;
+      // 고를 수 있는 것이 늘 2개는 되게: 모자라면 조건에 가장 가까운 것을 연다
+      const lack = c => Math.min(...c.reasons.map(r => r.missingTags.reduce((s, t) => s + t.need - t.have, 0)));
+      const shut = list.filter(c => !c.available).sort((a, b) => lack(a) - lack(b));
+      for (let n = list.length - shut.length; n < 2 && shut.length; n++) { const c = shut.shift(); c.available = c.free = true; }
       return list;
     }
   };
@@ -172,17 +191,20 @@
   function itemMods(itemIds, itemDefs) {
     const mods = { attack: 1, fire_rate: 1, speed: 1, range: 1, invuln_add: 0,
       pierce: 0, bond: 1, melee: 1, move_cd: 1, clippy_need: 1, headband: null };
+    // 같은 효과가 겹치면 가장 큰 것은 그대로, 다음부터는 절반 · 4분의 1 …만 더한다. 나쁜 효과는 그대로 곱한다
+    const good = {}, mul = (k, v) => { if (k === 'move_cd' || k === 'clippy_need' ? v < 1 : v > 1) (good[k] = good[k] || []).push(v - 1); else mods[k] *= v; };
     for (const id of itemIds) {
       const def = itemDefs[id];
       if (!def) continue;
       for (const ef of def.effects) {
-        if (ef.type === 'stat') mods[ef.stat] *= ef.mult;
+        if (ef.type === 'stat') mul(ef.stat, ef.mult);
         else if (ef.type === 'invuln') mods.invuln_add += ef.add;
         else if (ef.type === 'pierce') mods.pierce += ef.add;
         else if (ef.type === 'headband') mods.headband = ef.gimmick; // 머리띠: 대시 기믹(나중 것이 이긴다)
-        else if (ef.type in mods && ef.mult) mods[ef.type] *= ef.mult;
+        else if (ef.type in mods && ef.mult) mul(ef.type, ef.mult);
       }
     }
+    for (const k in good) mods[k] *= 1 + good[k].sort((a, b) => Math.abs(b) - Math.abs(a)).reduce((s, v, i) => s + v / 2 ** i, 0);
     return mods;
   }
   function itemTags(itemIds, itemDefs) {
@@ -346,6 +368,7 @@
     });
 
     (data.partners || []).forEach(p => {
+      Object.entries(p.twins || {}).forEach(([a, b]) => { const f = id => data.monsters.find(m => m.id === id); need(f(a) && f(b) && f(a).stage === f(b).stage, `${p.id}: 짝 형태 ${a} · ${b}의 단계가 다름`); });
       need(monsterIds.has(p.start_monster), `${p.id}: start_monster ${p.start_monster} 없음`);
       Object.entries(p.routes || {}).forEach(([name, r]) => {
         let prevStage = (data.monsters.find(m => m.id === p.start_monster) || {}).stage;
@@ -390,13 +413,21 @@
       if (b.move) need((b.move.type === 'scamper' && b.move.speed > 0 && b.move.dash > 0) || (b.move.type === 'keep_away' && b.move.near > 0 && b.move.far > b.move.near)
         || (b.move.type === 'flap' && b.move.speed > 0 && b.move.height > 0 && b.move.leg > 0 && b.move.near > 0 && b.move.far > b.move.near),
         `${b.id}: move는 scamper(speed · dash) · keep_away(near < far) · flap(speed · height · leg, near < far)`);
+      if (b.aura) need(b.aura.time > 0 && b.aura.warn >= 0 && b.aura.every > b.aura.time + b.aura.warn && b.aura.toward > 0 && b.aura.away > 0, `${b.id}: aura에 every(warn + time보다 길게) · time · toward · away 필요`);
+      if (b.wind) need(b.wind.time > 0 && b.wind.warn >= 0 && b.wind.every > b.wind.time + b.wind.warn && b.wind.push > 0, `${b.id}: wind에 every(warn + time보다 길게) · time · push 필요`);
+      if (b.door) need(b.door.say && b.door.time > 0, `${b.id}: door에 say · time 필요`);
       if (b.spawn_every) need(enemyIds.has(b.spawn_every.enemy) && b.spawn_every.every > 0, `${b.id}: spawn_every에 있는 적 enemy · 0보다 큰 every 필요`);
       (b.phases || []).forEach((ph, i) => {
         need(ph.patterns && ph.patterns.length > 0, `${b.id} 페이즈 ${i}: patterns 없음`);
         if (i > 0) need(ph.hp_from < b.phases[i - 1].hp_from, `${b.id} 페이즈 ${i}: hp_from이 줄어들지 않음`);
         (ph.patterns || []).forEach(pt => {
-          need(['aimed_spread', 'ring', 'charge', 'summon', 'slam', 'bounce_ring', 'stack', 'seek', 'shock', 'rewind', 'pounce', 'ink_stream', 'ink_lob', 'ink_cloud', 'leaf_shot'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          need(['aimed_spread', 'ring', 'charge', 'rush', 'summon', 'slam', 'bounce_ring', 'stack', 'seek', 'shock', 'rewind', 'pounce', 'ink_stream', 'ink_lob', 'ink_cloud', 'leaf_shot', 'snipe', 'log', 'gust'].includes(pt.type), `${b.id}: 모르는 패턴 ${pt.type}`);
+          if (pt.type === 'log') need(pt.count > 0 && pt.lock > 0 && pt.telegraph > pt.lock && pt.speed > 0 && pt.half > 0 && pt.radius > 0 && pt.damage > 0, `${b.id}: log에 count · telegraph(lock보다 길게) · lock · speed · half · radius · damage 필요`);
+          if (pt.type === 'gust') need(pt.telegraph > 0 && pt.time > 0 && pt.push > 0, `${b.id}: gust에 telegraph · time · push 필요`);
+          if (pt.beat) need(['aimed_spread', 'ring'].includes(pt.type) && pt.beat.length > 1 && pt.beat.every(t => t >= 0), `${b.id}: beat는 aimed_spread · ring에만, 0 이상인 초 두 개 이상`);
+          if (pt.type === 'snipe') need(pt.lock > 0 && pt.telegraph > pt.lock && pt.speed > 0, `${b.id}: snipe에 telegraph(lock보다 길게) · lock · speed 필요`);
           if (pt.type === 'leaf_shot') need(pt.count > 0 && pt.gap > 0 && pt.speed > 0 && pt.radius > 0, `${b.id}: leaf_shot에 count · gap · speed · radius 필요`);
+          if (pt.type === 'rush') need(pt.every > 0 && pt.telegraph > 0 && pt.speed > 0 && pt.ramp > 0 && pt.top > pt.speed, `${b.id}: rush에 every · telegraph · speed · ramp · top(speed보다 크게) 필요`);
           if (pt.type === 'pounce') need(pt.count > 0 && pt.hop > 0 && pt.time > 0 && pt.radius > 0, `${b.id}: pounce에 count · hop · time · radius 필요`);
           if (pt.type === 'ink_stream') need(pt.count > 0 && pt.speed > 0 && pt.gap > 0, `${b.id}: ink_stream에 count · speed · gap 필요`);
           if (pt.type === 'ink_lob') need(pt.count > 0 && pt.flight > 0 && pt.radius > 0 && pt.pool_time > 0 && pt.slow > 0 && pt.slow < 1, `${b.id}: ink_lob에 count · flight · radius · pool_time · slow(0~1) 필요`);
@@ -453,7 +484,7 @@
 
   const Core = {
     cutWalls,
-    normalizeMove, snap8, snap4, approachVelocity, spreadPoints, Evolution,
+    normalizeMove, snap8, snap4, approachVelocity, extraByType, spreadPoints, Evolution,
     mulberry32, shuffle, DIRS, OPPOSITE, DungeonGenerator, EvolutionResolver, itemMods, itemTags, dataCapacity,
     pickWeighted, priceOf, canPay, Meta, validateData, spriteFrame
   };

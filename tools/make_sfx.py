@@ -1,10 +1,11 @@
 """효과음 녹음을 게임용으로 다듬어 assets/sfx/*.mp3 로 만들고, data/sfx.js 하나로 묶는다. ffmpeg가 필요하다.
 
 python tools/make_sfx.py            assets/sfx/*.mp3 를 data/sfx.js 로 묶기만 한다(mp3를 바꾼 뒤)
+python tools/make_sfx.py - 이름 …    적은 소리만 다시 만든다(원본이 필요 없는, 계산해 만드는 소리)
 python tools/make_sfx.py <원본폴더>  RECIPES대로 원본에서 다시 다듬는다(원본폴더/<자료 이름>/... )
 
 data/sfx.js에 글자로 담는 까닭: 바탕화면 바로가기(file://)에서는 fetch로 소리 파일을 못 읽는다.
-우쉬(swing) · 슬라이딩(slide) · 고무(rubber) · 동전(jingle) · 보스 목소리(low · girl)만 여기서 계산해 만들고, 나머지 출처는 모두 OpenGameArt의 CC0 자료다(README의 '효과음 출처').
+우쉬(swing) · 슬라이딩(slide) · 고무(rubber) · 동전(jingle) · 보스 목소리(low · girl) · 보스 공격(spanner부터 dash까지)만 여기서 계산해 만들고, 나머지 출처는 모두 OpenGameArt의 CC0 자료다(README의 '효과음 출처').
 """
 import base64
 import glob
@@ -58,6 +59,22 @@ RECIPES = {
     'meow_1': [('meow/Meow.ogg', 'anull', 0, 1)],
     'snipe_1': [('gunshot-sound-effect/gunshot.mp3', 'asetrate=27300,aresample=44100,highpass=f=50,bass=g=7:f=160,lowpass=f=3200,afade=t=out:st=0.12:d=0.5:curve=qsin,atrim=end=0.62', 0, 1)],  # 0.62배로 낮추고, 뒤에 깔린 잡음은 줄이며 없앤다
     'stamp_1': [(HIT + 'wood_hit_03.ogg', 'anull', 0, 1), (HIT + 'hit_02.ogg', 'highpass=f=50', 0, 0.9)],
+    # 보스 공격
+    'spanner_1': lambda src: spanner(1, 1), 'spanner_2': lambda src: spanner(1.12, 2), 'spanner_3': lambda src: spanner(0.9, 3),  # 스패너: 빙글빙글 휙휙 + 쨍
+    'gearshot_1': lambda src: gearshot(1, 4), 'gearshot_2': lambda src: gearshot(0.9, 5),  # 톱니 탄: 드르륵 풀려나감
+    'tooth_1': lambda src: metal(0.1, 900, 0.022, 6), 'tooth_2': lambda src: metal(0.1, 1010, 0.02, 7), 'tooth_3': lambda src: metal(0.1, 820, 0.024, 8),  # 톱니바퀴가 구르며 이가 바닥에 걸리는 소리 한 번
+    'gearrush_1': lambda src: gearrush(9),  # 톱니바퀴 돌진: 쇠가 갈리며 튀어 나감
+    'logthrow_1': lambda src: logthrow(10),  # 통나무를 던짐
+    'logroll_1': lambda src: logroll(1, 11), 'logroll_2': lambda src: logroll(0.92, 12), 'logroll_3': lambda src: logroll(1.08, 13),  # 나무통이 데구루루
+    'letter_1': lambda src: letters(1, 14), 'letter_2': lambda src: letters(1.12, 15),  # 비디피아의 글자 탄
+    'maple_1': lambda src: rustle(1, 16), 'maple_2': lambda src: rustle(0.88, 17),  # 차세인의 단풍잎
+    'twig_1': lambda src: twigs(1, 18), 'twig_2': lambda src: twigs(1.15, 19),  # 목버드의 나뭇가지
+    'gold_1': lambda src: gold(1, 20), 'gold_2': lambda src: gold(1.122, 21),  # 이노랑의 노란 탄
+    'dash_1': lambda src: dash(1, 22), 'dash_2': lambda src: dash(0.9, 23),  # 보스 돌진: 땅을 박차고 무겁게 바람을 가른다
+    'robot_1': lambda src: robot((('i', 1.0), ('eo', 1.5), ('a', 0.84), ('i', 1.26)), 24), 'robot_2': lambda src: robot((('a', 1.26), ('i', 1.0), ('eo', 0.84), ('a', 1.5)), 25),  # 너굴이 나체를 부를 때: 로봇이 말하는 기계음
+    'croc_1': lambda src: croc(1, 26), 'croc_2': lambda src: croc(0.92, 27),  # 오가(악어)가 불려 나올 때: 입을 쩍 벌렸다가 텁 다문다
+    'blast_1': lambda src: blast(1, 28), 'blast_2': lambda src: blast(0.9, 29),  # 나체가 터짐: 펑
+    'doorbell_1': lambda src: doorbell(1, 30), 'doorbell_2': lambda src: doorbell(1.06, 31),  # 너굴의 하트 문: 문에 달린 종이 딸랑딸랑
     # 보스가 맞을 때의 목소리 7가지(윽 · 악 · 으악 · 억 · 아야 · 끄응 · 헉): low 낮은 목소리, girl 여자 목소리. 보스마다 높낮이는 data/bosses.js의 hurt
     **{f'{who}_{n + 1}': (lambda src, who=who, n=n: grunt(n, who)) for who in ('low', 'girl') for n in range(7)},
 }
@@ -137,6 +154,105 @@ def coins(seed):  # 짤랑: 동전 몇 닢이 서로 부딪히며 울리다 잦�
     return out
 
 
+def layers(dur, *parts):  # (늦게 시작 초, 크기, 소리)를 겹친다
+    import numpy as np
+    out = np.zeros(int(SR * dur))
+    for at, v, a in parts:
+        i = int(at * SR)
+        a = a[:len(out) - i]
+        out[i:i + len(a)] += v * a
+    return out
+
+
+def puff(dur, lo, hi, decay, seed):  # lo~hi 높이의 잡음이 확 났다가 잦아든다. 크기는 1쯤
+    import numpy as np
+    n = int(SR * dur)
+    f = np.fft.rfft(np.random.default_rng(seed).standard_normal(n))
+    fr = np.fft.rfftfreq(n, 1 / SR)
+    x = np.fft.irfft(f * np.exp(-0.5 * (np.log2(np.maximum(fr, 1) / (lo * hi) ** 0.5) / (np.log2(hi / lo) / 2)) ** 2), n)
+    return x / abs(x).max() * np.exp(-np.arange(n) / SR / decay)
+
+
+def ring(dur, f, modes, seed):  # 두드린 물체의 울림. modes: (높이 배수, 크기, 잦아드는 초)
+    import numpy as np
+    rng, t = np.random.default_rng(seed), np.arange(int(SR * dur)) / SR
+    return sum(v * np.sin(2 * np.pi * f * m * rng.uniform(0.99, 1.01) * t) * np.exp(-t / d) for m, v, d in modes)
+
+
+def metal(dur, f, d, seed):  # 쇠붙이: 배음이 딱 떨어지지 않는다
+    return ring(dur, f, ((1, 0.7, d), (2.32, 1, d * 0.8), (3.85, 0.6, d * 0.6), (5.7, 0.35, d * 0.4)), seed) + puff(dur, 2500, 7000, 0.004, seed) * 1.2
+
+
+def wood(dur, f, seed):  # 속 빈 나무통: 둔하고 빨리 잦아든다
+    return ring(dur, f, ((1, 1, 0.05), (2.1, 0.7, 0.03), (3.4, 0.4, 0.018), (5.2, 0.2, 0.01)), seed) + puff(dur, 700, 2500, 0.006, seed) * 0.6
+
+
+def spanner(k, seed):
+    import numpy as np
+    w = wind(0.4, 0.4, 1.1 * k, seed)
+    t = np.arange(len(w)) / SR
+    w *= 0.3 + 0.7 * np.abs(np.sin(2 * np.pi * (7 * t + 6 * t * t)))  # 도는 동안 휙휙 끊긴다
+    return layers(0.42, (0, 1.1 / abs(w).max(), w), (0, 0.42, metal(0.4, 1250 * k, 0.09, seed)))
+
+
+def gearshot(k, seed):
+    parts = [(0.034 * i, 0.5 + 0.12 * i, metal(0.09, (760 + 90 * i) * k, 0.016, seed + i)) for i in range(5)]
+    return layers(0.42, *parts, (0.17, 0.8, metal(0.25, 620 * k, 0.07, seed)), (0.15, 0.7, puff(0.26, 500, 2600, 0.07, seed)))
+
+
+def gearrush(seed):
+    import numpy as np
+    n = int(SR * 0.6)
+    u = np.arange(n) / n
+    saw = puff(0.6, 900, 4200, 9, seed) * (0.45 + 0.55 * np.abs(np.sin(2 * np.pi * np.cumsum(14 + 34 * u) / SR))) * np.sin(np.pi * u ** 0.6)  # 이가 갈리는 소리가 점점 빨라진다
+    w = wind(0.6, 0.45, 0.6, seed)
+    return layers(0.6, (0, 0.8, saw), (0, 1 / abs(w).max(), w), (0, 0.6, metal(0.3, 420, 0.08, seed)))
+
+
+def logthrow(seed):
+    w = wind(0.45, 0.35, 0.5, seed)
+    return layers(0.48, (0, 1.2 / abs(w).max(), w), (0, 0.6, wood(0.2, 150, seed)), (0.3, 0.9, wood(0.17, 130, seed + 1)))
+
+
+def logroll(k, seed):  # 바닥에 한 번 튀고(통) 이어서 구른다(우르르 + 잔 두드림). 게임이 튈 때마다 이어 틀어 계속 구르는 소리가 된다
+    import numpy as np
+    n = int(SR * 0.44)
+    u, rng = np.arange(n) / n, np.random.default_rng(seed)
+    low = puff(0.44, 110, 520, 9, seed) * (0.55 + 0.45 * np.sin(2 * np.pi * 11 * u * 0.44)) * np.sin(np.pi * np.minimum(u * 1.6 + 0.2, 1)) ** 0.7
+    knocks = [(0.09 + 0.075 * i + rng.uniform(0, 0.015), rng.uniform(0.25, 0.45), wood(0.12, 190 * k * rng.uniform(0.9, 1.2), seed + i)) for i in range(4)]
+    return layers(0.44, (0, 0.9, wood(0.2, 150 * k, seed)), (0, 0.8, low), *knocks)
+
+
+def letters(k, seed):  # 글자가 타다닥 찍혀 나간다
+    return layers(0.34, *[(0.045 * i, 1 - 0.1 * i, puff(0.05, 1800 * k, 5200 * k, 0.007, seed + i) + ring(0.05, (900 + 210 * i) * k, ((1, 0.45, 0.014),), seed)) for i in range(4)],
+                  (0.12, 0.45, puff(0.2, 1200 * k, 3800 * k, 0.05, seed)))
+
+
+def rustle(k, seed):  # 잎이 스치며 흩어진다: 바스락
+    import numpy as np
+    n, rng = int(SR * 0.4), np.random.default_rng(seed)
+    at = np.arange(0, n + 420, 420)
+    grain = np.interp(np.arange(n), at, rng.uniform(0, 1, len(at)) ** 2.2)
+    u = np.arange(n) / n
+    w = wind(0.4, 0.35, 0.9 * k, seed)
+    return layers(0.4, (0, 1.3, puff(0.4, 2200 * k, 7000 * k, 9, seed) * grain * np.sin(np.pi * u ** 0.55)), (0, 0.5 / abs(w).max(), w))
+
+
+def twigs(k, seed):  # 마른 가지가 딱 부러지며 날아간다
+    w = wind(0.3, 0.4, 1.2 * k, seed)
+    return layers(0.32, *[(at, v, puff(0.06, 1200 * k, 4200 * k, 0.006, seed + i) + wood(0.06, 520 * k * (1 + 0.2 * i), seed + i) * 0.6) for i, (at, v) in enumerate(((0, 1), (0.035, 0.55), (0.06, 0.75)))], (0, 0.7 / abs(w).max(), w))
+
+
+def gold(k, seed):  # 반짝이는 쇳소리 + 바람
+    w = wind(0.32, 0.3, 1.1, seed)
+    return layers(0.4, (0, 0.6, ring(0.38, 1568 * k, ((1, 0.8, 0.08), (2.01, 0.6, 0.06), (3.02, 0.3, 0.04)), seed)), (0.04, 0.5, ring(0.34, 2093 * k, ((1, 0.8, 0.09), (2.01, 0.4, 0.05)), seed)), (0, 0.8 / abs(w).max(), w))
+
+
+def dash(k, seed):
+    w = wind(0.48, 0.32, 0.6 * k, seed)
+    return layers(0.5, (0, 0.8, ring(0.14, 95 * k, ((1, 1, 0.035), (1.9, 0.5, 0.02)), seed)), (0, 0.7, puff(0.14, 250, 1300, 0.03, seed)), (0.02, 1.4 / abs(w).max(), w))
+
+
 VOWEL = {'a': (780, 1250, 2550, 3500), 'eu': (360, 1400, 2400, 3450), 'eo': (620, 1020, 2550, 3500), 'i': (320, 2150, 2850, 3600), 'ng': (290, 1050, 2250, 3300)}
 # (길이, [(때 0~1, 모음)], [(때, 높이 배수)], 앞의 숨소리 초, 끝을 뚝 끊는지)
 GRUNTS = [(0.17, [(0, 'eu')], [(0, 1.25), (1, 0.9)], 0, True), (0.22, [(0, 'a')], [(0, 1.35), (0.25, 1.6), (1, 1.15)], 0, True),
@@ -176,6 +292,50 @@ def grunt(n, who):  # 성대 떨림 + 숨소리를 입안 울림(모음)에 통�
     return np.concatenate([y * env * np.clip((1 - u) * dur / 0.008, 0, 1), np.zeros(int(SR * 0.03))])
 
 
+def robot(words, seed):  # 높이가 딱딱 끊기는 톱니파를 입안 울림(모음)에 통과시키고, 떨림을 곱하고 거칠게 깎아 기계 목소리로
+    import numpy as np
+    n, gap, out = int(SR * 0.15), int(SR * 0.025), []
+    for v, k in words:
+        t = np.arange(n) / SR
+        f0 = 150 * k
+        y = np.zeros(n)
+        for h in range(1, int(6000 / f0)):  # 배음마다 모음의 울림만큼 키운다
+            y += np.sin(2 * np.pi * f0 * h * t) / h ** 0.5 * sum(g / (1 + ((f0 * h - F) / 110) ** 2) for F, g in zip(VOWEL[v], (1, 0.8, 0.5, 0.3)))
+        y = y / abs(y).max() * (0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 55 * t)))
+        y = np.round(np.repeat(y[::5], 5)[:n] * 12) / 12  # 낡은 스피커처럼 계단지게
+        out += [y * np.clip(np.minimum(t, t[::-1]) / 0.006, 0, 1), np.zeros(gap)]
+    return np.concatenate(out)
+
+
+def croc(k, seed):  # 끼기긱 벌어지다가 텁: 턱이 닫히며 이빨이 부딪히고, 한 번 더 작게
+    import numpy as np
+    n, rng = int(SR * 0.36), np.random.default_rng(seed)
+    creak, at = np.zeros(n), 0.0
+    while at < 0.33:  # 점점 촘촘해지는 마디 소리
+        u, i = at / 0.36, int(at * SR)
+        c = ring(0.03, (260 + 420 * u) * k, ((1, 1, 0.008), (2.3, 0.6, 0.005), (4.1, 0.3, 0.003)), seed)[:n - i]
+        creak[i:i + len(c)] += c * (0.35 + 0.65 * u) * rng.uniform(0.7, 1)
+        at += (0.034 - 0.02 * u) * rng.uniform(0.85, 1.15)
+    snap = lambda s: ring(0.16, 115 * k, ((1, 1, 0.035), (2.2, 0.6, 0.02)), s) + wood(0.16, 480 * k, s) * 0.8 + puff(0.16, 1500, 5500, 0.007, s)
+    return layers(0.75, (0, 0.75, creak), (0.42, 1, snap(seed)), (0.58, 0.45, snap(seed + 1)))
+
+
+def blast(k, seed):  # 폭발: 찢어지는 첫 소리 + 뚝 떨어지는 저음 + 우르릉 잦아드는 잡음 + 떨어지는 파편
+    import numpy as np
+    n, rng = int(SR * 1.0), np.random.default_rng(seed)
+    t = np.arange(n) / SR
+    boom = np.sin(2 * np.pi * np.cumsum((45 + 130 * np.exp(-t / 0.05)) * k) / SR) * np.exp(-t / 0.2)
+    bits = [(rng.uniform(0.2, 0.7), rng.uniform(0.06, 0.16), puff(0.05, 1200, 4500, 0.008, seed + i)) for i in range(9)]
+    return np.tanh(1.8 * layers(1.0, (0, 1, boom), (0, 1.1, puff(0.2, 900, 6000, 0.03, seed)), (0, 1, puff(1.0, 120 * k, 1500 * k, 0.2, seed + 40)), *bits))
+
+
+def doorbell(k, seed):  # 문이 열리며 매달린 작은 종이 흔들린다
+    import numpy as np
+    rng = np.random.default_rng(seed)
+    hits = [(at + rng.uniform(0, 0.01), v, ring(0.6, (2350 if i % 2 else 2090) * k, ((1, 1, 0.16), (2.0, 0.35, 0.1), (2.76, 0.5, 0.08), (5.4, 0.2, 0.03)), seed + i)) for i, (at, v) in enumerate(((0, 1), (0.11, 0.7), (0.24, 0.85), (0.37, 0.5), (0.52, 0.35)))]
+    return layers(1.0, *hits)
+
+
 def charge(src):  # 기 모으기: 테슬라 발생기 녹음을 되풀이하며 점점 빠르고 높고 크게, 끝에서 불꽃이 한 번 튄다
     import numpy as np
     rng, n = np.random.default_rng(7), int(SR * 0.6)
@@ -192,10 +352,12 @@ def charge(src):  # 기 모으기: 테슬라 발생기 녹음을 되풀이하며
     return out
 
 
-def make(src):
+def make(src, only=()):
     import numpy as np
     os.makedirs(OUT, exist_ok=True)
     for name, parts in RECIPES.items():
+        if only and name not in only:
+            continue
         if callable(parts):
             save(name, parts(src))
             continue
@@ -227,5 +389,5 @@ def pack():
 
 if __name__ == '__main__':
     if len(sys.argv) > 1:
-        make(sys.argv[1])
+        make(sys.argv[1], sys.argv[2:])
     pack()

@@ -1,6 +1,6 @@
 // 이벤트 방. 방 가운데 물건에 닿으면 선택지 창이 열린다.
 // cost: 고를 때 내는 것 (bits / keys / hp). 모자라면 고를 수 없다.
-// outcomes: w(가중치)로 하나를 뽑는다. give: bits(골드) / heal / keys / item(true) / fragments(기록 조각, 원정이 끝나면 저장)
+// outcomes: w(가중치)로 하나를 뽑는다. give: bits(골드) / heal("half"면 최대 체력의 절반) / keys / item(true) / fragments(기록 조각, 원정이 끝나면 저장)
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.events = [
   {
@@ -15,12 +15,12 @@ GAME_DATA.events = [
     ]
   },
   {
-    "id": "data_spring", "name": "데이터 샘", "color": "#38bdf8",
-    "text": "맑은 데이터가 솟는 작은 샘입니다.",
+    "id": "data_spring", "name": "택모님의 사식", "color": "#38bdf8",
+    "text": "택모님이 넣어 주신 따끈한 사식입니다.",
     "options": [
-      { "label": "마신다", "cost": {},
-        "outcomes": [ { "w": 1, "text": "몸이 가벼워졌습니다.", "give": { "heal": 99 } } ] },
-      { "label": "병에 담아 판다", "cost": {},
+      { "label": "먹는다", "cost": {},
+        "outcomes": [ { "w": 1, "text": "든든하게 먹고 기운이 났습니다.", "give": { "heal": "half" } } ] },
+      { "label": "싸 가서 판다", "cost": {},
         "outcomes": [ { "w": 1, "text": "골드로 바꿨습니다.", "give": { "bits": 4 } } ] }
     ]
   },

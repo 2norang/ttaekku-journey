@@ -63,17 +63,21 @@ test('곁방 흩기: 원정마다 자리가 다르고, 세 줄 넘게 몰리지 
       const l = Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(s)), has = l.map(r => r[0] !== '.' || r[2] !== '.');
       seen.add(l.join()); eq(kinds(l), kinds(f.layout), f.name); eq(l.map(r => r[1]).join(''), f.layout.map(r => r[1]).join(''), f.name);
       ok(l.every(r => '.TEC'.includes(r[0]) && '.R?$'.includes(r[2]) && (r[0] === '.' || r[2] === '.')), f.name + ' ' + l);
-      eq(l[l.length - 2][2], '$', f.name + ' 상점'); ok(!has[0] && !has[l.length - 1], f.name + ' 시작 · 보스');
+      eq(l[l.length - 2][2], '$', f.name + ' 상점'); const mid = (l.length - 1) / 2; ok(l.findIndex(r => r[0] === 'T') < mid && l.findIndex(r => r[0] === 'E') > mid, f.name + ' 보물은 앞쪽 · 이벤트는 뒤쪽 ' + l); ok(!has[0] && !has[l.length - 1], f.name + ' 시작 · 보스');
       ok(!/111|00/.test(has.slice(1, -1).map(Number).join('')), f.name + ' 간격 ' + l);
     }
-    ok(seen.size > 30, f.name + ' 가짓수 ' + seen.size);
+    ok(seen.size >= 12, f.name + ' 가짓수 ' + seen.size);
     eq(Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(5)).join(), Core.DungeonGenerator.spreadSides(f.layout, Core.mulberry32(5)).join());
   }
+});
+test('배경 음악 음량: 모든 곡에 평균에 맞추는 배수가 있음', () => {
+  const g = D.config.bgm.gain, files = fs.readdirSync(path.join(__dirname, '..', 'assets', 'bgm')).filter(f => f.endsWith('.mp3')).map(f => f.slice(0, -4));
+  for (const f of files) ok(g[f] > 0.7 && g[f] < 1.4, f + ' ' + g[f]);
 });
 test('배경 음악: 스테이지마다 한 곡씩 있고, 적힌 파일이 assets/bgm에 모두 있음', () => {
   const B = D.config.bgm, n = D.worlds[0].floors.length;
   eq(B.stages.length, n);
-  for (const f of [B.intro, B.roulette, B.over, B.clear, B.boss, ...B.stages]) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
+  for (const f of [B.intro, B.lesson, B.practice, B.roulette, B.over, B.clear, B.boss, ...B.stages]) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
 });
 test('마지막 이야기(data/finale.js): 택청자 · 보스 · 음악이 모두 있고, 소환을 빼도 페이즈마다 패턴이 남음', () => {
   const F = D.finale, E = Object.fromEntries(D.enemies.map(e => [e.id, e])), B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
@@ -138,9 +142,9 @@ test('월드는 원고 1화 하나, 층마다 보스가 있음', () => {
 });
 test('분열 적의 child가 있는 적', () => D.enemies.filter(e => e.behavior === 'splitter' && e.params.child)
   .forEach(e => { if (!D.enemies.find(x => x.id === e.params.child)) throw new Error(e.id); }));
-test('키 배치: Q 마스크 · E 지우개 · R 필살기 · C 외침 · Shift 퀵마스크 · Space 대시', () => {
+test('키 배치: Q 마스크 · E 외침 · R 필살기 · Shift 퀵마스크 · Space 대시', () => {
   const I = D.config.input;
-  eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'KeyC'); eq(I.tool_brush[0], 'KeyQ'); eq(I.tool_eraser[0], 'KeyE'); eq(I.guard[0], 'ShiftLeft');
+  eq(I.move_skill[0], 'Space'); eq(I.melee[0], 'KeyE'); eq(I.tool_brush[0], 'KeyQ'); ok(!I.tool_eraser, '지우개는 마우스 길게 누르기'); eq(I.guard[0], 'ShiftLeft');
   eq(I.special[0], 'KeyR'); ok(!I.shoot_up, '방향키 쏘기는 없앴다');
   eq(I.item_1[0], 'Digit1'); eq(I.item_2[0], 'Digit2'); eq(I.item_3[0], 'Digit3'); ok(!I.use_item);
   const cup = D.items.find(i => i.id === 'iced_americano');
@@ -159,17 +163,18 @@ const { DungeonGenerator, EvolutionResolver, itemMods, itemTags } = Core;
 
 console.log('런 진화 판정');
 const partner = D.partners[0];
-test('지크, 태그 없음: 정규 루트로 플레어백이 열림', () => {
+test('지크, 태그 없음: 플레어백과 짝 형태 2개가 열림', () => {
   const c = EvolutionResolver.resolve(partner, 'zik', {}, {});
-  eq(c.length, 1); eq(c[0].formId, 'flareback'); eq(c[0].available, true); eq(c[0].route, 'normal');
+  eq(c.map(x => x.formId).join(), 'flareback,bold_line'); eq(c[1].available, true); eq(c[1].route, 'normal'); eq(c[0].formId, 'flareback'); eq(c[0].available, true); eq(c[0].route, 'normal');
 });
 test('플레어백: 후보 3개 (볼카노 · 블루퓨즈 · 써멀런)', () => {
   const c = EvolutionResolver.resolve(partner, 'flareback', {}, {});
   eq(c.map(x => x.formId).sort().join(','), 'bluefuse,thermal_run,volcano');
 });
-test('연재 땍꾸: 태그가 모자라면 디지털 브러시 · 각성 작가는 잠김', () => {
+test('연재 땍꾸: 태그가 모자라면 조건에 가까운 하나만 더 열림', () => {
+  const near1 = EvolutionResolver.resolve(partner, 'bold_line', { caffeine: 1 }, {}); eq(near1.find(x => x.formId === 'thermal_run').free, true); eq(near1.find(x => x.formId === 'bluefuse').available, false);
   const c = EvolutionResolver.resolve(partner, 'flareback', { machine: 3, damaged: 3 }, {});
-  eq(c.find(x => x.formId === 'bluefuse').available, false);
+  eq(c.find(x => x.formId === 'bluefuse').free, true);
   eq(c.find(x => x.formId === 'thermal_run').available, false);
   eq(c.find(x => x.formId === 'volcano').available, true);
 });
@@ -182,8 +187,9 @@ test('연재 땍꾸: 장비 태그 2면 디지털 브러시, 카페인 2면 각�
 });
 test('정규 루트는 어떤 태그·코드에서도 늘 열림', () => {
   for (const tags of [{}, { machine: 5 }, { damaged: 9, wild: 2 }]) {
-    for (const cur of ['zik', 'flareback', 'volcano']) {
+    for (const cur of ['zik', 'flareback', 'bold_line', 'volcano']) {
       const c = EvolutionResolver.resolve(partner, cur, tags, { machine: 99, damaged: 99 });
+      ok(c.filter(x => x.available).length >= 2, cur + ' 선택지');
       const n = c.find(x => x.reasons.some(r => r.route === 'normal'));
       eq(n.available, true, cur);
     }
@@ -197,7 +203,7 @@ test('아이템 21종', () => eq(D.items.length, 21));
 test('원고 1화 아이템은 모두 도트 아이콘이 있고, 아이콘 목록에 없는 id는 없다', () => {
   const order = D.item_icons.order;
   for (const it of D.items) ok(order.includes(it.id), it.id + ' 아이콘');
-  for (const id of order) ok(['coin', 'clippy', 'mouse'].includes(id) || D.items.some(i => i.id === id), id + ' 아이템 없음');
+  for (const id of order) ok(['coin', 'clippy', 'mouse', 'dinner'].includes(id) || D.items.some(i => i.id === id), id + ' 아이템 없음');
   eq(new Set(order).size, order.length);
 });
 test('머리띠 기믹: 나중에 주운 머리띠가 이긴다', () => {
@@ -208,9 +214,9 @@ test('머리띠 기믹: 나중에 주운 머리띠가 이긴다', () => {
   eq(Core.itemMods([], I).headband, null);
 });
 test('속성 · 원소는 없앴다', () => ok(!/"(attribute|element|elements|attributes|main_attribute)":/.test(JSON.stringify(D))));
-test('아이템 효과: 배율은 곱한다 · 최대 하트는 안 늘어남 · 관통 · 몰입 · 외침 · 클리피', () => {
+test('아이템 효과: 겹치면 절반씩 · 최대 하트는 안 늘어남 · 관통 · 몰입 · 외침 · 클리피', () => {
   const m = itemMods(['pen_tablet', 'reference_book', 'herman_miller', 'wrist_guard', 'ring_light', 'nc_headphones', 'stream_mic', 'left_hand_device', 'stream_deck'], IT);
-  near(m.attack, 1.1 * 1.05); ok(!Object.values(IT).some(it => it.effects.some(ef => ef.type === 'max_hp'))); D.monsters.forEach(f => eq(f.stats.hp, 5)); eq(m.pierce, 1); near(m.bond, 1.15); near(m.melee, 1.2); near(m.clippy_need, 0.875 * 0.9);
+  near(m.attack, 1 + 0.1 + 0.05 / 2); ok(!Object.values(IT).some(it => it.effects.some(ef => ef.type === 'max_hp'))); D.monsters.forEach(f => eq(f.stats.hp, 5)); eq(m.pierce, 1); near(m.bond, 1.15); near(m.melee, 1.2); near(m.clippy_need, 1 - 0.125 - 0.1 / 2); const all = itemMods(Object.keys(IT), IT); near(all.attack, 1 + 0.1 + 0.075 / 2 + 0.05 / 4); near(all.speed, (1 + 0.5 + 0.05 / 2) * 0.9);
 });
 test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘는 적은 제자리에서 닿는다', () => {
   for (const e of D.enemies) {
@@ -223,7 +229,14 @@ test('적 탄 사거리와 돌진 거리: 쏘는 적 · 보스마다 있고, 쏘
 });
 test('난이도: 모든 적 체력 95.04% · 여러 발 쏘면 재장전이 길다', () => { eq(D.config.enemy.hp_mult, 0.9504); ok(D.config.enemy_bullet.reload_per_extra > 0); });
 test('도감: 보스 패턴마다 이름이 있다', () => { for (const b of D.bosses) for (const ph of b.phases) for (const p of ph.patterns) ok(D.config.pattern_labels[p.type], b.id + ' ' + p.type); ok(!D.config.options.auto_fire, '자동 사격은 뺐다'); });
-test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.item_chance, 0.25); eq(R.jackpot_chance, 0.12); eq(R.heal_chance, 0.06); eq(R.heal, 0.5); eq(R.jackpot_bits, 13); near(1 - R.item_chance - R.jackpot_chance - R.heal_chance, 0.57); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
+test('적 늘리기: 종류마다 1.5배, 전체도 1.5배', () => {
+  for (let seed = 0; seed < 60; seed++) for (const ids of [['a', 'b'], ['a', 'a', 'b', 'b'], ['a', 'b', 'b', 'b', 'c', 'a'], ['a', 'a', 'a', 'b', 'c', 'c', 'd', 'b']]) {
+    const m = Core.extraByType(Core.mulberry32(seed), ids, 1.5); eq(m.length, ids.length / 2, ids.join());
+    for (const id of new Set(ids)) { const n = ids.filter(x => x === id).length, k = m.filter(x => x === id).length; ok(Math.abs(k - n / 2) <= 0.5, id + ' ' + k); }
+  }
+});
+test('룰렛 후원에는 하트가 없다', () => { ok(!D.config.donations.roulette.some(r => r.heal || /체력|하트/.test(r.label))); });
+test('룰렛 확률의 합이 1을 넘지 않고, 업로드 완료 그림이 있다', () => { const R = D.config.roulette_room; eq(R.item_chance, 0.15); eq(R.jackpot_chance, 0.12); eq(R.heal_chance, 0.06); eq(R.heal, 0.5); eq(R.jackpot_bits, 13); near(1 - R.item_chance - R.jackpot_chance - R.heal_chance, 0.67); for (const k of ['photo', 'title', 'sub']) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'ui', `clear_${k}.png`)), k); });
 test('에너지 드링크: 이동 속도 +50%', () => eq(itemMods(['energy_drink'], IT).speed, 1.5));
 test('아이템 태그 개수', () => { const t = itemTags(['pen_tablet', 'pen_display', 'energy_drink'], IT); eq(t.gear, 2); eq(t.caffeine, 1); });
 test('적이 태어나는 자리: 방 전체에 고르고, 땍꾸 곁은 피한다', () => {
@@ -376,6 +389,8 @@ test('원고 1화: 스테이지 7개, 층마다 다른 보스 · 장치, 마지�
   eq(f.map(x => x.boss).join(','), 'blank_terror,deadline_demon,tangle_lump,mokbird,layer_knot,garyang,shaky_hand');
   const B = Object.fromEntries(D.bosses.map(b => [b.id, b])), adds = id => B[id].phases.flatMap(p => p.patterns).filter(p => p.type === 'summon').map(p => p.enemy);
   ok(adds('layer_knot').includes('typo_bug'), '주황문어 판에 오가'); ok(B.shaky_hand.spawn_every && B.shaky_hand.spawn_every.enemy === 'notif_popup' && B.shaky_hand.spawn_every.every === 10, '너굴이 10초마다 나체');
+  // 소환은 주황문어 · 너굴만 한다. 부르는 적은 스테이지 목록에 없어서 한 적이 두 곳에 나오지 않는다
+  for (const b of D.bosses) { const L = adds(b.id).concat(b.spawn_every ? b.spawn_every.enemy : []); eq(L.length > 0, ['layer_knot', 'shaky_hand'].includes(b.id), b.id + ' 소환'); for (const id of L) ok(!f.some(x => x.enemies.includes(id)), id + ' 스테이지에도 나옴'); }
   ok(D.worlds[0].deadline, '마감 시계');
   // 택사단 1~10 슬라임: 돌진 없이 걷기만(trigger_range 0), 단계가 오를수록 빨라진다. 모두 어느 스테이지엔가 나온다
   const tiers = ['slime_blue', 'slime_water', 'slime_fire', 'slime_leaf', 'slime_spark', 'slime_star', 'slime_pirate', 'slime_spike', 'slime_halo', 'slime_crown'];

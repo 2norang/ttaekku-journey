@@ -316,18 +316,18 @@ ART = {
         "m............m",
     ],
     'bolt_ear_headband': [
-        "..........yy..",
-        ".........yyy..",
-        ".........yoy..",
-        "........yyoy..",
-        "........yoyy..",
-        "........yooy..",
-        "........yyoy..",
-        "........yoyy..",
-        ".nnnnnnnyyyyn.",
-        "nn..........nn",
-        "n............n",
-        "n............n",
+        "..........kk..",
+        ".........kkk..",
+        ".........kkk..",
+        "........yyky..",
+        "........yyyy..",
+        "........yyyy..",
+        "........yyyy..",
+        "........yyyy..",
+        ".yyyyyyyyyyyy.",
+        "yy..........yy",
+        "y............y",
+        "y............y",
     ],
 }
 ORDER = list(ART) + ['coin', 'clippy', 'mouse']
@@ -349,6 +349,22 @@ ART['mouse'] = [  # 아이템이 아니라 2스테이지 장애물에만 쓴다
 ]
 
 # 골드 · 클리피: 비스듬히 누운 둥근 칩이라 글자로 찍지 않고 32칸에 바로 계산해 찍는다
+ORDER.append('dinner')
+ART['dinner'] = [  # 택모님의 저녁밥상: 밥 · 국 · 반찬이 놓인 작은 상
+    "...ww....l....",
+    "..wwww..l.....",
+    ".wwwwww..l....",
+    ".cccccc.gggggg",
+    ".CCCCCC.groory",
+    "..cccc..gggggg",
+    "....GG...gggg.",
+    "...LGGL.yooy..",
+    "tttttttttttttt",
+    "bbbbbbbbbbbbbb",
+    ".BB........BB.",
+    ".BB........BB.",
+    ".b..........b.",
+]
 CHIP_COL = {'coin': dict(side='#a8740f', rim='#f6cf45', dot='#c98a14', ring='#c98a14', face='#f9dc6b', ink='#a8740f', hi='#fff1a8'),
             'clippy': dict(side='#0c4a6e', rim='#1597a8', dot='#fde047', ring='#0e5f7a', face='#38c6d8', ink='#f8fafc', hi='#a5f3fc')}
 CHIP_LETTER = {'coin': ['.####', '#....', '#....', '#.###', '#...#', '#...#', '.####'], 'clippy': ['.####', '#....', '#....', '#....', '#....', '#....', '.####']}

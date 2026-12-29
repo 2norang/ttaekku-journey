@@ -10,8 +10,10 @@ GAME_DATA.finale = {
   "drop_chance": 0.65, "drops": [{ "kind": "heart", "amount": 0.5, "w": 4 }, { "kind": "clippy", "amount": 1, "w": 5 }, { "kind": "gear", "amount": 1, "w": 4 }],
   "bosses": ["blank_terror", "deadline_demon", "tangle_lump", "mokbird", "layer_knot", "garyang", "shaky_hand"],
   "boss_gap": 0.35, "boss_hp": 120, "boss_drops": { "heart": 1, "clippy": 2 },
-  // 첫 판(ambush): time초를 버텨도 합동 공격으로 쓰러지고, 보스 체력은 floor 비율 밑으로 안 내려간다
-  "ambush": { "time": 12, "floor": 0.6 },
+  // 첫 판(ambush): rage초 뒤부터 막을 수도 피할 수도 없는 합동 공격이 이어져 체력이 닳아 쓰러진다. gap은 공격 간격(처음 → 가장 빠를 때), dmg는 한 발의 피해. 보스 체력은 floor 비율 밑으로 안 내려간다
+  "ambush": { "rage": 3, "gap": [0.8, 0.3], "dmg": 0.5, "floor": 0.6 },
+  // 부활 연출 길이(초)
+  "revive_time": 2.6,
   // 쓰러진 뒤 응원 채팅: [택청자, 한마디]. cheer_gap초마다 하나씩
   "cheer_gap": 0.4,
   "cheers": [["fan_quokka", "땍꾸님 일어나요!!"], ["fan_biber", "마감 할 수 있어요!"], ["fan_kimeunhui", "포기하지 마요 ㅠㅠ"], ["fan_rolurala", "우리가 있잖아요!"],

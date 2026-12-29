@@ -7,7 +7,7 @@ GAME_DATA.config = {
   "room_tiles": { "w": 17, "h": 27 },
   "small_rooms": { "treasure": { "w": 7, "h": 7 }, "shop": { "w": 7, "h": 9 }, "event": { "w": 7, "h": 7 }, "curse": { "w": 7, "h": 7 }, "secret": { "w": 7, "h": 7 }, "roulette": { "w": 7, "h": 7 } },
   "item_margin": 20,
-  "roulette_room": { "price": 5, "item_chance": 0.25, "jackpot_chance": 0.12, "heal_chance": 0.06, "jackpot_bits": 13, "heal": 0.5, "spin_time": 1.6 },
+  "roulette_room": { "price": 5, "item_chance": 0.15, "jackpot_chance": 0.12, "heal_chance": 0.06, "jackpot_bits": 13, "heal": 0.5, "spin_time": 1.6 },
 
   "player": {
     "base_move_speed": 88, "clear_speed_mult": 1.3,
@@ -33,7 +33,7 @@ GAME_DATA.config = {
     "per_second": 1.67,
     "per_kill": 7,
     "room_clear_no_hit": 17.5,
-    "temp_duration": 10,
+    "temp_duration": 10, "shots": 2, "shot_gap": 0.07,
     "exhaust_duration": 3,
     "exhaust_speed_mult": 0.8
   },
@@ -57,11 +57,9 @@ GAME_DATA.config = {
     "pictures": ["assets/dono/pic1.png", "assets/dono/pic2.png", "assets/dono/pic3.png", "assets/dono/pic4.png"], "spin_time": 1.8, "result_time": 1.6,
     "amounts": [1000, 2000, 5000, 10000, 50000],
     "videos": ["ㅋㅋㅋ 고양이 영상", "마감송 30초", "땍꾸 레전드 모음", "응원 영상", "원고 하는 법(?)"],
-    "boss_heal_chance": 0.5,
     "roulette": [
-      { "label": "연사 2배", "stat": "fire_rate", "mult": 2, "time": 10, "good": true },
+      { "label": "클릭당 두 발", "stat": "fire_rate", "mult": 2, "time": 10, "good": true },
       { "label": "공격력 1.5배", "stat": "attack", "mult": 1.5, "time": 10, "good": true },
-      { "label": "체력 +1", "heal": 1, "good": true },
       { "label": "이동 빨라짐", "stat": "speed", "mult": 1.4, "time": 8, "good": true },
       { "label": "이동 느려짐", "stat": "speed", "mult": 0.6, "time": 6, "good": false },
       { "label": "꽝", "good": false }
@@ -71,7 +69,7 @@ GAME_DATA.config = {
   },
   "tools": [
     { "id": "pen", "label": "펜", "desc": "기본 펜촉 연사", "rate": 1, "dmg": 1, "speed": 1.2, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 },
-    { "id": "eraser", "label": "지우개", "desc": "짧게 나가 날아오는 탄을 지우고, 맞은 적을 밀쳐 낸다(약한 피해)", "rate": 0.5, "dmg": 0.3, "speed": 1, "range": 0.35, "radius": 1.5, "count": 3, "spread": 22, "pierce": 1, "kb": 2.5 },
+    { "id": "eraser", "label": "지우개", "desc": "커서 쪽 120도를 몽둥이처럼 갔다 오게 휘둘러 적을 크게 밀쳐 내고, 날아오는 탄을 지운다. 왼쪽 버튼을 길게 눌렀다 떼면 한 번, 오래 누를수록 멀리 닿고 멀리 밀친다", "rate": 1.1, "dmg": 1.8, "kb": 7.35, "reach": 57.6, "arc": 120, "time": 0.26, "width": 6 },
     { "id": "brush", "label": "퀵마스크", "desc": "끌어서 퀵마스크를 칠한다. 칠한 자리는 3초 남고, 닿은 적은 못 움직인다, 피해는 없다", "rate": 1, "dmg": 1, "speed": 1, "range": 1, "radius": 1, "count": 0, "spread": 0, "pierce": 0, "kb": 1 }
   ],
   "boss_warning": { "time": 1.8, "at": 0.333, "fill": 1.1 },
@@ -79,8 +77,8 @@ GAME_DATA.config = {
   "chat_focus_time": 4,
   "item_tip_radius": 12,
   "hurt_flash": { "time": 0.3, "alpha": 0.45 },
+  "press": { "hold": 0.25, "full": 0.79, "reach_min": 0.2, "kb_full": 2, "hit_stop": 0.1, "drag_px": 16, "drag_time": 0.2, "drag_keep": 28 },
   "brush": { "max_len": 420, "width": 10, "hold": { "cooldown": 3.5, "life": 3 }, "erase": { "cooldown": 1.2, "life": 2.5 } },
-  "eraser_reach": 8,
   "stage_art_alpha": 0.5,
   "stage_light": { "shadow": ["#57534e", "#475569", "#1e293b", "#3b3a6b", "#4c1d95", "#3b0764", "#2e1065"], "light": ["#fffbeb", "#eff6ff", "#f8fafc", "#fef9c3", "#ffedd5", "#fef08a", "#ffe4e6"] },
 
@@ -94,6 +92,7 @@ GAME_DATA.config = {
     "lose_time": 0.6,
     "wander_radius": 26,
     "wander_speed": 0.45,
+    "rush_mult": 1.3,
     "hit_flash": 0.14,
     "dash_speed_mult": 0.7,
     "hp_mult": 0.9504,
@@ -102,15 +101,17 @@ GAME_DATA.config = {
   },
 
   "enemy_bullet": { "speed": 90, "radius": 2.5, "damage": 0.5, "fade_time": 0.35, "reload_per_extra": 0.7, "big": { "size": 2, "speed": 0.5 }, "tri": { "start": 0.35, "top": 2.2, "time": 1.5, "radius": 3 },
-    "gear": { "start": 0.2, "hold": 0.65, "top": 2.8, "time": 0.45, "radius": 3.5 } },
+    "gear": { "start": 0.2, "hold": 0.65, "top": 2.8, "time": 0.45, "radius": 3.5 },
+    "maple": [{ "radius": 3, "sway": 14, "time": 1.1 }, { "radius": 4.5, "sway": 20, "time": 1.4 }, { "radius": 7, "sway": 26, "time": 1.8 }] },
 
   "dungeon": {
     "enemy_mult": 2,
+    "enemy_extra": { "mult": 1.5, "top_free": 0.3333 },
     "boss_hp_per_floor": 0.25,
     "door_width": 24
   },
 
-  "boss": { "bar_levels": [0.6, 0.3], "hp_mult": 2.6, "phase_invuln": 1.5, "max_bullets_on_screen": 60 },
+  "boss": { "phase_speed": 1.5, "eraser_kb": 0.7, "bar_levels": [0.6, 0.3], "hp_mult": 2.6, "phase_invuln": 1.5, "max_bullets_on_screen": 60 },
 
   "tags": {
     "machine":      { "label": "기계", "color": "#38bdf8" },
@@ -155,9 +156,9 @@ GAME_DATA.config = {
                       "ink": "잉크 번짐: 바닥에 잉크가 번져 밟으면 피해", "layer": "투명 레이어: 탄이 벽에 한 번 튕김", "deadline": "막판: 마감 시계가 2배로 빨라짐" },
   "behavior_labels": { "charge": "돌진형", "shooter": "사격형", "flyer": "비행형", "splitter": "분열형", "burrower": "매복형", "summoner": "소환형" },
   "strike_labels": { "snipe": "저격형", "spin": "회전형", "swing": "휘두르기형", "paint": "이미지 후원형" },
-  "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "summon": "소환", "slam": "내려찍기", "pounce": "덮치기",
+  "pattern_labels": { "aimed_spread": "조준 부채꼴탄", "ring": "원형탄", "charge": "돌진", "rush": "톱니바퀴 돌진", "summon": "소환", "slam": "내려찍기", "pounce": "덮치기",
                       "ink_stream": "먹물 줄기", "ink_lob": "먹물 던지기", "ink_cloud": "먹물 안개",
-                      "stack": "탄 쌓기", "seek": "단풍잎 유도탄", "leaf_shot": "큰 단풍잎", "bounce_ring": "튕기는 원형탄",
+                      "stack": "탄 쌓기", "seek": "단풍잎 유도탄", "leaf_shot": "큰 단풍잎", "snipe": "저격", "log": "통나무", "gust": "떠밀기", "bounce_ring": "튕기는 원형탄",
                       "shock": "포효", "rewind": "되감기" },
   "shot_labels": { "single": "직선 1발", "double": "2발", "spread5": "5갈래", "pierce2": "2회 관통",
                    "pierce_spread3": "2회 관통 3갈래", "homing_double": "약한 유도 2발" },
@@ -231,6 +232,8 @@ GAME_DATA.config = {
     "single":  { "count": 1, "spread_deg": 0,  "pierce": 0 },
     "double":  { "count": 2, "spread_deg": 8,  "pierce": 0 },
     "spread5": { "count": 5, "spread_deg": 12, "pierce": 0 },
+    "bold":    { "count": 1, "spread_deg": 0,  "pierce": 0, "radius": 1.6 },
+    "pierce4": { "count": 1, "spread_deg": 0,  "pierce": 4 },
     "pierce2": { "count": 1, "spread_deg": 0,  "pierce": 2 },
     "pierce_spread3": { "count": 3, "spread_deg": 12, "pierce": 2 },
     "homing_double":  { "count": 2, "spread_deg": 16, "pierce": 0, "homing": 3.0 }
@@ -242,14 +245,13 @@ GAME_DATA.config = {
     "move_left":   ["KeyA"],
     "move_right":  ["KeyD"],
     "move_skill":  ["Space"],
-    "melee":       ["KeyC"],
+    "melee":       ["KeyE"],
     "guard":       ["ShiftLeft", "ShiftRight"],
     "special":     ["KeyR"],
     "lob":         ["KeyF", "ControlRight"],
     "item_1":      ["Digit1", "Numpad1"],
     "item_2":      ["Digit2", "Numpad2"],
     "item_3":      ["Digit3", "Numpad3"],
-    "tool_eraser": ["KeyE"],
     "tool_brush":  ["KeyQ"],
     "map":         ["Tab"],
     "quit":        ["Escape"],
@@ -274,12 +276,14 @@ GAME_DATA.config = {
       "splurt": 0.81, "paintLand": 0.76, "lobLand": 2.7, "fuse": 2.4, "aim": 1.8, "heart": 1.1, "warning": 2.08, "hurt": 2.45, "ouch": 0.81,
       "snipe": 0.71, "roar": 1.34, "bossPhase": 1.78, "bossGone": 1.65, "phaseShift": 0.67, "bossBoom": 0.59, "slimeHit": 0.6, "rubber": 0.85, "dono": 0.77, "tv": 1.17, "wheel": 2.26, "slimeDie": 1.13,
       "bossVoice": 1.02, "bossFan": 0.59, "bossRing": 0.85, "bossBounce": 1.85, "bossCharge": 1.19, "bossRush": 0.91, "bossSlam": 0.77, "bossClaw": 0.92,
-      "bossSummon": 0.61, "bossCloud": 0.92, "bossBurst": 0.62, "bossGather": 1.78, "bossRewind": 1.04, "bossLeaf": 0.38
+      "bossSummon": 0.61, "bossCloud": 0.92, "bossBurst": 0.62, "bossGather": 1.78, "bossRewind": 1.04, "bossLeaf": 0.38, "bossLog": 0.7, "bossLogHop": 0.6, "bossGust": 0.7, "bossWind": 0.7,
+      "bossSpanner": 0.75, "bossGear": 0.75, "bossLetter": 0.7, "bossMaple": 0.7, "bossTwig": 0.75, "bossGold": 0.65, "bossTooth": 0.35, "bossGearRush": 0.85, "bossStep": 0.35, "bossWall": 0.7, "bossRaise": 0.6, "summonRobot": 0.75, "summonCroc": 0.85, "blast": 0.95, "doorBell": 0.6
     }
   },
   "bgm": {
     "volume": 0.35, "voice_duck": 0.4, "fade_time": 0.6,
-    "intro": "logon", "roulette": "casino", "over": "manja_cafe", "clear": "logoff", "boss": "managers",
+    "gain": {"aspirant": 0.997, "battle_slime": 1.093, "casino": 1.043, "ctrlz": 0.963, "deadline_end": 0.909, "deadline_time": 0.941, "goblin": 0.963, "hidden13": 0.909, "isekai": 1.068, "logoff": 0.997, "logon": 0.974, "mak_hae": 0.898, "managers": 1.212, "manja_cafe": 1.105, "memory": 0.898, "next_episode": 0.963, "noisy": 0.952, "prologue": 0.974, "sketchup": 1.093, "ttaekkunasi": 1.105, "two_am": 0.997, "unssitbap": 0.952, "yanggu": 1.068},
+    "intro": "logon", "lesson": "aspirant", "practice": "prologue", "roulette": "casino", "over": "manja_cafe", "clear": "logoff", "boss": "managers",
     "stages": ["goblin", "sketchup", "ctrlz", "battle_slime", "next_episode", "two_am", "deadline_time"]
   },
   "voice": {
@@ -297,7 +301,7 @@ GAME_DATA.config = {
       "pause":       { "files": ["pause_rest"], "priority": 9 },
       "slow":        { "files": ["slow_sleep", "slow_tired"], "in_order": true, "priority": 6 },
       "tool_pen":    { "files": ["tool_pen"], "cooldown": 1, "priority": 3 },
-      "tool_eraser": { "files": ["tool_eraser"], "cooldown": 1, "priority": 3 },
+      "tool_eraser": { "files": ["tool_eraser"], "cooldown": 0, "priority": 3 },
       "tool_brush":  { "files": ["tool_brush"], "cooldown": 1, "priority": 3 },
       "stage_1":     { "files": ["stage_1"], "priority": 7 },
       "stage_2":     { "files": ["stage_2"], "priority": 7 },

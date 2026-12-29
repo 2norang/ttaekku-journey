@@ -1,5 +1,5 @@
 // 마지막 스테이지 뒤의 이야기: 방종 선언 → 큰 문 → 채팅 폭발 → 꽉 찬 화면의 택청자 전원 → 히든: 보스 7명이 한꺼번에(한 번은 반드시 지고, 택청자가 준 백업으로 풀피 부활) → 폭죽 → 울렁이며 캠 화면으로 → 마감 완료.
-// ring: 화면 위(12시)부터 시계방향으로 gap초마다 한 명씩 나타난다. drops: 택청자를 지울 때 하나를 뽑는다(w = 가중치).
+// ring: 화면 위(12시)부터 시계방향으로 gap초마다 한 명씩 나타난다. 택청자를 지우면 클리피 drop_clippy개는 반드시, 그와 따로 drop_chance로 drops에서 하나를 뽑는다(w = 가중치). gear는 장비 하나, boost · focus · clock은 소재장터의 한정판 펜촉 · 헤드셋 · 타이머. once는 한 판에 하나만.
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.finale = {
   "bgm": { "door": "deadline_end", "crowd": "isekai", "hidden": "noisy" },
@@ -7,9 +7,11 @@ GAME_DATA.finale = {
   "crowd": ["doodle_bug", "blank_ghost", "panel_box", "eraser_crumb", "messy_line", "fan_biber", "ink_blot", "smudge", "fan_rolurala", "bubble_mob", "fan_kimeunhui", "slime_sprout", "fan_quokka",
             "paint_drop", "bucket_turret", "fan_neogulkim", "layer_ghost", "pencil_dart", "slime_horn", "fan_sergeant", "nib_bird", "slime_mask", "fan_sh", "notif_popup", "typo_bug"],
   "crowd_gap": 0.12,
-  "drop_chance": 0.65, "drops": [{ "kind": "heart", "amount": 0.5, "w": 4 }, { "kind": "clippy", "amount": 1, "w": 5 }, { "kind": "gear", "amount": 1, "w": 4 }],
+  "drop_clippy": 1, "drop_chance": 0.65, "drops": [{ "kind": "gear", "amount": 1, "w": 7 }, { "kind": "heart", "amount": 0.5, "w": 4 }, { "kind": "heart", "amount": 1, "w": 2 },
+            { "kind": "item", "item": "iced_americano", "amount": 1, "w": 3 }, { "kind": "boost", "amount": 1, "w": 3 }, { "kind": "focus", "amount": 1, "w": 1, "once": true }, { "kind": "clock", "amount": 1, "w": 1, "once": true }],
   "bosses": ["blank_terror", "deadline_demon", "tangle_lump", "mokbird", "layer_knot", "garyang", "shaky_hand"],
-  "boss_gap": 0.35, "boss_hp": 120, "boss_drops": { "heart": 1, "clippy": 2 },
+  "boss_gap": 0.35, "boss_hp": 42, "boss_wait": 1.5, "boss_drops": { "heart": 1, "clippy": 2 },
+  // boss_wait: 히든 보스가 기술을 쓴 뒤 쉬는 시간의 배수(클수록 덜 자주 공격한다). 일반 스테이지 보스는 그대로
   // 첫 판(ambush): rage초 뒤부터 막을 수도 피할 수도 없는 합동 공격이 이어져 체력이 닳아 쓰러진다. gap은 공격 간격(처음 → 가장 빠를 때), dmg는 한 발의 피해. 보스 체력은 floor 비율 밑으로 안 내려간다
   "ambush": { "rage": 3, "gap": [0.8, 0.3], "dmg": 0.5, "floor": 0.6 },
   // 부활 연출 길이(초)

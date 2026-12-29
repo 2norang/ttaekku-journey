@@ -83,7 +83,7 @@ test('마지막 이야기(data/finale.js): 택청자 · 보스 · 음악이 모�
   const F = D.finale, E = Object.fromEntries(D.enemies.map(e => [e.id, e])), B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
   ok(F.crowd.every(id => E[id] && !/택사단|작은/.test(E[id].name)), '명단');
   const all = new Set(D.enemies.filter(e => !/택사단|작은/.test(e.name)).map(e => e.id)); eq(F.crowd.length, all.size); ok(F.crowd.every(id => all.delete(id)), '겹침');
-  eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 120);
+  eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 42);
   for (const id of F.bosses) ok(B[id].phases.every(p => p.patterns.some(q => q.type !== 'summon')), id);
   for (const f of Object.values(F.bgm)) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
 });

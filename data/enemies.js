@@ -3,7 +3,7 @@
 // 원고 1화 적은 팬 캐릭터(assets/ref/fans.webp). 이름은 팬 닉네임.
 // 5단계: summoner(제자리에서 child를 interval마다 소환, 최대 max_children)를 더했다.
 // strike: 예고 공격. aim초 동안 범위를 보여 준 뒤 친다(snipe 레이저 조준 저격 · spin 원형 한 바퀴 · swing 부채꼴 휘두르기 · paint 걸으며 제 둘레에 원을 그려 이미지 후원). 있으면 돌진 · 급강하 대신 쓴다.
-// phantom: 떠다니는 동안(예고 · 급강하가 아닐 때)의 진하기. 그동안은 무적이라 공격이 그냥 지나간다
+// phantom: 떠다니는 동안(예고 · 급강하 · 쉬기가 아닐 때)의 진하기. 그동안은 공격이 그냥 지나가고, 몸에 닿아도 안 다친다. dive_rest: 급강하 뒤 또렷한 채로 머무는 시간(초)
 // dash_start: 돌진을 이 속도로 시작해 dash_speed까지 점점 빨라진다(없으면 처음부터 dash_speed)
 var GAME_DATA = GAME_DATA || {};
 GAME_DATA.enemies = [
@@ -20,7 +20,7 @@ GAME_DATA.enemies = [
   {"id": "smudge_small", "name": "작은 월향미", "behavior": "splitter", "hp": 2, "speed": 42, "contact_damage": 0.5, "size": 24, "code_family": "damaged", "size_mult": 0.55, "draw_size": 28, "sprite": "assets/sprites/fan_wolhyangmi.png", "color": "#374151", "params": {"child": null, "split_count": 0}},
   {"id": "paint_drop", "name": "사슴쿤", "behavior": "splitter", "hp": 8, "speed": 30, "contact_damage": 0.5, "size": 24, "code_family": "noise", "draw_size": 32, "sprite": "assets/sprites/fan_saseumkun.png", "color": "#38bdf8", "params": {"child": "paint_small", "split_count": 3}},
   {"id": "paint_small", "name": "작은 사슴쿤", "behavior": "splitter", "hp": 2, "speed": 48, "contact_damage": 0.5, "size": 24, "code_family": "noise", "size_mult": 0.55, "draw_size": 32, "sprite": "assets/sprites/fan_saseumkun.png", "color": "#7dd3fc", "params": {"child": null, "split_count": 0}},
-  {"id": "layer_ghost", "name": "비옹", "behavior": "flyer", "hp": 6, "speed": 60, "contact_damage": 0.5, "size": 40, "code_family": "noise", "sprite": "assets/sprites/fan_biong.png", "color": "#c4b5fd", "phantom": 0.5, "params": {"hover_height": 14, "dive_interval": 2.4, "telegraph": 0.4, "dive_speed": 170, "dive_dist": 65}},
+  {"id": "layer_ghost", "name": "비옹", "behavior": "flyer", "hp": 6, "speed": 60, "contact_damage": 0.5, "size": 40, "code_family": "noise", "sprite": "assets/sprites/fan_biong.png", "color": "#c4b5fd", "phantom": 0.5, "params": {"hover_height": 14, "dive_interval": 1.85, "telegraph": 0.65, "dive_speed": 170, "dive_dist": 65, "dive_rest": 0.45}},
   {"id": "bucket_turret", "name": "마브방", "behavior": "shooter", "hp": 9, "speed": 12, "contact_damage": 0.5, "size": 40, "code_family": "machine", "sprite": "assets/sprites/fan_mabeubang.png", "color": "#f97316", "shot_range": 175, "params": {"keep_distance": 140, "fire_interval": 1.5, "count": 4, "spread_deg": 14}},
   {"id": "slime_blue", "name": "택사단1", "hop": true, "behavior": "charge", "hp": 3, "speed": 34, "contact_damage": 0.5, "size": 20, "code_family": "noise", "draw_size": 24, "sprite": "assets/sprites/slime_base.png", "color": "#93c5fd", "params": {"trigger_range": 0, "windup": 0.6, "dash_speed": 130, "dash_dist": 40, "rest": 1.0}, "extra": true},
   {"id": "slime_sprout", "name": "고그", "hop": true, "behavior": "charge", "hp": 3, "speed": 22, "contact_damage": 0.5, "size": 24, "code_family": "noise", "draw_size": 36, "sprite": "assets/sprites/fan_gog.png", "color": "#93c5fd", "params": {}, "arm": "#384868", "strike": {"type": "spin", "range": 53, "aim": 1, "time": 0.45, "rest": 0.9, "every": 0.5}, "extra": true},

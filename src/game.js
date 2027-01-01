@@ -1561,7 +1561,7 @@
     for (const o of lay.ops) drawOp(o.r ? { r: [o.r[0] + x + P, o.r[1] + y + Q + pop, o.r[2], o.r[3]], c: o.c } : Object.assign({}, o, { x: o.x + x + P, y: o.y + y + Q + pop }));
   }
   // '다음' 버튼: 대사(이야기 · 보스 · 나이트봇 안내)가 나온 지 SAY_WAIT초 뒤에 게임 화면 오른쪽 위에 뜬다. 이 버튼을 클릭해야만 넘어간다
-  const SAY_WAIT = 3, SAY_HOP = 8; // 기다리는 시간(초) · 튀어 오르는 높이
+  const SAY_WAIT = 2.5, SAY_HOP = 8; // 기다리는 시간(초) · 튀어 오르는 높이
   let sayPass = false; // 이번 프레임에 버튼을 눌렀다
   function sayAge() { // 지금 대사가 떠 있은 시간. 넘길 대사가 없으면 -1
     if (mode !== 'run' || quitMenu) return -1;

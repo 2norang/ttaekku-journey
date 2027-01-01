@@ -82,7 +82,8 @@ test('배경 음악: 스테이지마다 한 곡씩 있고, 적힌 파일이 asse
 test('마지막 이야기(data/finale.js): 택청자 · 보스 · 음악이 모두 있고, 소환을 빼도 페이즈마다 패턴이 남음', () => {
   const F = D.finale, E = Object.fromEntries(D.enemies.map(e => [e.id, e])), B = Object.fromEntries(D.bosses.map(b => [b.id, b]));
   ok(F.crowd.every(id => E[id] && !/택사단|작은/.test(E[id].name)), '명단');
-  const all = new Set(D.enemies.filter(e => !/택사단|작은/.test(e.name)).map(e => e.id)); eq(F.crowd.length, all.size); ok(F.crowd.every(id => all.delete(id)), '겹침');
+  const all = new Set(D.enemies.filter(e => !/택사단|작은/.test(e.name)).map(e => e.id)); eq(F.crowd.length, all.size); ok(F.crowd.every(id => all.delete(id)), '겹침'); eq(F.cheers.map(c => c[0]).sort().join(), F.crowd.slice().sort().join()); // 응원도 전원이 한 번씩
+  ok(F.revive_time > Math.floor(F.cheers.length / 2) * F.cheer_gap + 0.8, '응원이 다 뜨기 전에 부활이 끝남');
   eq(F.bosses.slice().sort().join(), D.worlds[0].floors.map(f => f.boss).sort().join()); eq(F.boss_hp, 42);
   for (const id of F.bosses) ok(B[id].phases.every(p => p.patterns.some(q => q.type !== 'summon')), id);
   for (const f of Object.values(F.bgm)) ok(fs.existsSync(path.join(__dirname, '..', 'assets', 'bgm', f + '.mp3')), f);
@@ -126,6 +127,12 @@ test('형태 크기: 1·2단계 32, 3·4단계 48', () => D.monsters.forEach(m =
 test('적 행동 5종: charge · shooter · flyer · splitter · burrower (summoner 기능은 남겨 둠)', () => {
   const b = [...new Set(D.enemies.map(e => e.behavior))].sort().join(',');
   eq(b, 'burrower,charge,flyer,shooter,splitter');
+});
+test('모드 잠금: 처음에는 스토리만, 스토리 1스테이지를 깨면 모두, 끝까지 깨야 스페셜', () => {
+  const M = Core.Meta, open = s => Object.keys(D.config.difficulty).filter(k => M.difficultyUnlocked(s, D.config.difficulty[k])).join();
+  eq(open(M.newSave()), 'story'); eq(open(M.normalize({ clearsBy: { '0:normal': 3 } })), 'story');
+  const one = M.normalize({ story: 1 }); eq(open(one), Object.keys(D.config.difficulty).join()); ok(!M.storyDone(one) && !M.storyCleared(one, 2));
+  ok(M.storyDone(M.normalize({ clearsBy: { '0:story': 1 } })));
 });
 test('중간 저장(checkpoint)은 저장을 다시 읽어도 남고, 깨진 값은 버린다', () => {
   const M = Core.Meta;

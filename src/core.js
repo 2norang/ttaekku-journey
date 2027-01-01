@@ -240,8 +240,8 @@
   // 저장 형태: { codes:{계열:n}, fragments, gold(판이 끝나고 남은 골드를 모은 것), upgrades:{id:레벨}, dex:{enemies:{id:n}, forms:{id:true}}, runs, clears, clearsBy:{'월드:난이도':n}, options, sound:{sfx · voice · bgm:{on, vol 0~10}}, last, checkpoint }
   const Meta = {
     newSave() {
-      return { codes: {}, fragments: 0, gold: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0,
-        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 5 } }, last: { partner: null, world: 0, difficulty: 'story' } }; // 처음에는 스토리 모드
+      return { codes: {}, fragments: 0, gold: 0, upgrades: {}, dex: { enemies: {}, forms: {} }, runs: 0, clears: 0, story: 0 /* 스토리 모드에서 깬 스테이지 수 */,
+        clearsBy: {}, options: {}, sound: { sfx: { on: true, vol: 10 }, voice: { on: true, vol: 10 }, bgm: { on: true, vol: 5 } }, last: { partner: null, world: 0, difficulty: 'story', level: 'normal' } }; // 처음에는 스토리 모드
     },
     // 예전 저장이나 깨진 값도 받아서 빠진 칸을 채운다
     normalize(raw) {
@@ -268,9 +268,10 @@
       if (typeof last.partner === 'string') s.last.partner = last.partner;
       if (typeof last.world === 'number') s.last.world = last.world;
       if (typeof last.difficulty === 'string') s.last.difficulty = last.difficulty;
+      if (typeof last.level === 'string') s.last.level = last.level;
       s.last.floor = num(last.floor);
-      if (raw.special) s.special = true; // 스페셜 스테이지에 들어가 봤다(작업실에서 고를 수 있다)
-      // 중간 저장(Ctrl+S): 그 층 처음부터 다시 시작할 수 있게 남겨 둔 런 상태
+      s.story = num(raw.story);
+      // 중간 저장(Ctrl+S): 그 자리에서 이어 갈 수 있게 남겨 둔 런 상태
       const cp = raw.checkpoint;
       if (cp && typeof cp === 'object' && typeof cp.floorIndex === 'number' && typeof cp.world === 'number' && typeof cp.form === 'string') {
         s.checkpoint = JSON.parse(JSON.stringify(cp));
@@ -335,11 +336,14 @@
       for (const [k, n] of Object.entries(earned.codes || {})) codes[k] = Math.max(codes[k] || 0, n);
       return { floorsCleared: top('floorsCleared'), bossesKilled: top('bossesKilled'), fragmentsBonus: top('fragmentsBonus'), gold: top('gold'), codes };
     },
-    // 난이도 해금: { clear_on: 'normal' }은 어느 월드든 그 난이도로 깨면
+    // 난이도 해금: { story_stage: n }은 스토리 모드에서 n스테이지를 깨면
     difficultyUnlocked(save, diff) {
       const u = diff.unlock;
-      return !u || Object.keys(save.clearsBy).some(k => k.split(':')[1] === u.clear_on && save.clearsBy[k] > 0);
+      return !u || Meta.storyCleared(save, u.story_stage);
     },
+    // 스토리 모드를 끝(스페셜 스테이지)까지 깼는지 · n스테이지까지 깼는지
+    storyDone(save) { return Object.keys(save.clearsBy).some(k => k.split(':')[1] === 'story' && save.clearsBy[k] > 0); },
+    storyCleared(save, n) { return save.story >= n || Meta.storyDone(save); },
     // 오늘 날짜로 정해지는 시드 (데이터 붕괴 난이도)
     dailySeed(date) {
       const d = date || new Date();

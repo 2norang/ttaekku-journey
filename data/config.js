@@ -19,7 +19,6 @@ GAME_DATA.config = {
     "base_range": 160,
     "base_damage": 1.0,
     "bullet_radius": 3,
-    "hp_per_cell": 1,
     "shoot_directions": 8,
     "accel": 14,
     "decel": 9,
@@ -77,7 +76,7 @@ GAME_DATA.config = {
   "chat_focus_time": 4,
   "item_tip_radius": 12,
   "hurt_flash": { "time": 0.3, "alpha": 0.45 },
-  "press": { "hold": 0.25, "full": 0.79, "reach_min": 0.2, "kb_full": 2, "hit_stop": 0.1, "drag_px": 16, "drag_time": 0.2, "drag_keep": 28 },
+  "press": { "hold": 0.25, "full": 0.66, "reach_min": 0.2, "kb_full": 2, "hit_stop": 0.1, "drag_px": 16, "drag_time": 0.2, "drag_keep": 28 },
   "brush": { "max_len": 420, "width": 10, "hold": { "cooldown": 3.5, "life": 3 }, "erase": { "cooldown": 1.2, "life": 2.5 } },
   "stage_art_alpha": 0.5,
   "stage_light": { "shadow": ["#57534e", "#475569", "#1e293b", "#3b3a6b", "#4c1d95", "#3b0764", "#2e1065"], "light": ["#fffbeb", "#eff6ff", "#f8fafc", "#fef9c3", "#ffedd5", "#fef08a", "#ffe4e6"] },
@@ -167,12 +166,14 @@ GAME_DATA.config = {
 
   "difficulty": {
     "practice": { "label": "평화",   "desc": "맞아도 체력이 닳지 않음 · 이야기 없음 · 기록에 남지 않음", "practice": true,
-                  "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 0, "unlock": null },
-    "story":    { "label": "스토리", "desc": "1단계부터 · 조작 안내와 대화를 건너뛸 수 없음", "story": true, "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": null },
-    "normal":   { "label": "스테이지", "desc": "고른 스테이지부터 · 대화를 건너뛸 수 있음", "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": null },
-    "onepunch": { "label": "원펀맨", "desc": "탄은 쏘기만 하고 안 먹힘 · 스치거나 대시로 타격 · 졸개는 한 방, 보스는 다섯 방 · 체력이 닳지 않음 · 문이 안 잠김 · 아이템 · 이야기 없음 · 기록에 남지 않음", "practice": true, "dash_only": true, "boss_hits": 5,
-                  "one_hit": true, "open_doors": true, "no_items": true,
-                  "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 0, "unlock": null }
+                  "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 0, "unlock": { "story_stage": 1 } },
+    "story":    { "label": "스토리", "desc": "1단계부터 · 조작 안내와 대화는 한 번 깬 스테이지만 건너뛸 수 있음", "story": true, "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": null },
+    "normal":   { "label": "스테이지", "desc": "고른 스테이지부터 · 대화를 건너뛸 수 있음", "enemy_hp": 1.0,  "bullet_speed": 1.0,  "extra_enemies": 0, "fragments": 1.0, "unlock": { "story_stage": 1 } }
+  },
+
+  "levels": {
+    "normal": { "label": "보통",   "hearts": 5 },
+    "hard":   { "label": "어려움", "hearts": 3 }
   },
 
   "options": {
